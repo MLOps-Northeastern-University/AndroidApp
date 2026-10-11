@@ -1,5 +1,130 @@
 # CareLoop
 
-Patient Android app for Mednova (MLOps, Northeastern University).
+The patient app for Mednova (MLOps, Northeastern University). CareLoop collects the health readings a
+patient's care plan asks for, reminds them on time, shows what the care team decided, and sends everything to
+the Mednova API. It follows the **Mednova Android contract, version 1** and the **Mednova GCP architecture**
+page (option C: the same model runs on the phone and on the server).
 
-This first commit imports the source of [Mednova Home](https://github.com/ayushvarma7/mednova-home) at commit 43118c2 unchanged, as the starting point. The following commits turn it into CareLoop, which follows the Mednova Android contract.
+Course project on synthetic data. Not a medical device.
+
+| Today | Medicines | Your medicines changed | Check-in |
+|---|---|---|---|
+| ![Today](docs/screenshots/today.png) | ![Medicines](docs/screenshots/medicines.png) | ![Medicines changed](docs/screenshots/medicines_changed.png) | ![Check-in](docs/screenshots/checkin.png) |
+| **Safety help, offline** | **Care** | **Messages** | **Confirm the care team** |
+| ![Help](docs/screenshots/help.png) | ![Care](docs/screenshots/care.png) | ![Messages](docs/screenshots/messages.png) | ![Confirm](docs/screenshots/confirm_team.png) |
+
+## What it does
+
+The thirteen features of contract version 1:
+
+1. **Enroll**: welcome, consent (what is shared, with whom, until when), the clinic's code, confirm the care
+   team, Health Connect access for the pack metrics only, and notifications.
+2. **Today**: day N of the window, today's medicines with Taken buttons, the check-in, the newest messages,
+   the last sync time, and Sync now.
+3. **Health data sync**: every hour in the background, plus a data check that says what is missing.
+4. **Check-in**: the questions from the patient's condition packs, at the pack's time or when the care team
+   asks. The pack's safety rules check the answers at once, with no network.
+5. **Manual readings**: blood sugar (with the meal), blood pressure, and weight, for what no device sends.
+6. **Medicines**: the prescription, a reminder at each dose time with Taken or Skip, the last 7 days, and
+   "Your medicines changed" with what was added, changed, and stopped.
+7. **Appointments**: place or video link, reminders the day before and 2 hours before, Add to calendar.
+8. **Requests**: an appointment, an urgent appointment (the 911 screen comes first, every time), or a call
+   back, with each request's status.
+9. **Lab results**: value, unit, range, date, the care team's flag and note, and the PDF when there is one.
+10. **Care team**: doctor, hospital, phone, hours, and a Call button.
+11. **Messages**: reviews, nudges, and request and appointment updates.
+12. **Profile and privacy**: contact details, what is shared and until when, notification settings, Stop sharing.
+13. **On-device model**: scores new readings with the condition's LiteRT model, nudges at once, and takes new
+    versions from the API with no app update (download, sha256 and test-case checks, switch, rollback).
+
+## How it connects
+
+```
+ Health Connect ──read──▶ ┌──────────────┐ ──HTTPS + patient token──▶ Mednova API (/v1/me/...)
+ patient taps   ──save──▶ │ local outbox │ ◀──────── care plan, messages, labs, models ────────
+ alarms, nudges ◀──────── │  + Room DB   │
+                          └──────────────┘ ◀── FCM data message: {"type": "..."} (no health data)
+```
+
+Every write goes to a local outbox first. One sync worker sends it and then fetches updates, in the
+contract's order. Four things start it: the hourly timer, a patient action, a push, and opening the app. The
+app talks only to our API and Firebase, never opens a port, and never puts health data in logs, pushes, or
+URLs. Details, and every choice the contract left to the app, are in
+[docs/CONTRACT_NOTES.md](docs/CONTRACT_NOTES.md).
+
+## Build and run
+
+Needs Android Studio (for its JDK), the Android 16 (API 36) SDK, and a phone or emulator on Android 16 or
+later, with Health Connect.
+
+```
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+./gradlew :core:test :app:assembleDebug
+./gradlew :app:installDebug
+```
+
+By default the app uses the **demo server** built into it (`net/FakeServer`), which answers the contract's
+endpoints offline. Enroll with the code **DEMO-CARE** (a patient with the type 2 diabetes and hypertension
+packs). In a debug build, **You > Demo tools** writes demo readings into Health Connect and plays the care
+team: change the prescription, move an appointment, send a message, ask for a check-in, add a lab result,
+roll out or roll back the model, send a bad model file, end monitoring, and turn the connection off.
+
+To use a real API:
+
+```
+./gradlew :app:installDebug -PcareloopApiMode=http -PcareloopApiBaseUrl=http://10.0.2.2:8000
+```
+
+| Gradle property | What it sets |
+|---|---|
+| `careloopApiMode` | `fake` (default, the demo server) or `http` |
+| `careloopApiBaseUrl` | The API base URL. Emulator: `http://10.0.2.2:8000`. Phone over USB: `http://127.0.0.1:8000` with `adb reverse tcp:8000 tcp:8000`. Cloud: the Cloud Run `https://` URL. Only debug builds allow plain HTTP, and only to local hosts. |
+| `careloopFirebaseAppId`, `careloopFirebaseApiKey`, `careloopFirebaseProjectId`, `careloopFirebaseSenderId` | Turn push on. Without them, push is off and the hourly sync does the same work, only slower. No `google-services.json` is needed. |
+
+## Project layout
+
+```
+core/   Pure Java, unit tested: the care plan, condition packs, safety rule evaluator, check-in answers,
+        dose schedule and changes, readings and 15-minute buckets, the outbox rules, error outcomes,
+        and the model checks, features, and decisions. Contract example bodies are test fixtures.
+app/    Android: data (Room, sealed with a Keystore key), net (the 17 calls, HTTP and demo transports),
+        sync (one engine, WorkManager, push handling), health (Health Connect), meds and reminders
+        (alarms with setWindow), checkin, safety, requests, model (LiteRT), push (FCM), privacy
+        (clean-up at the end), and ui.
+tools/  check_contract.py (static checks for the contract's rules) and make_demo_models.py (writes the
+        demo .tflite models).
+docs/   Contract notes, the acceptance checklist, and screenshots.
+```
+
+## Checks
+
+```
+./gradlew :core:test :app:lintDebug
+python3 tools/check_contract.py
+```
+
+`check_contract.py` checks that only one class opens a network connection, that every path is `/v1/enroll`
+or under `/v1/me`, that log calls print no values, that every notification has a lock-screen version, the
+permissions (no exact alarms, phone, calendar, or Health Connect writes in release), plain HTTP only in debug,
+backups off, and that the push service reads only the `type`.
+
+The demo models are logistic regressions written straight into the TFLite format:
+
+```
+pip install flatbuffers ai-edge-litert numpy
+python3 tools/make_demo_models.py
+```
+
+## Privacy
+
+- Health Connect is read only for the metrics in the patient's packs, and only during the monitoring window.
+- Health values, names, and texts are stored encrypted with an Android Keystore key; the patient token too.
+- Notifications are private, with a generic lock-screen version, and never show a reading.
+- At Stop sharing or the end of monitoring, the app destroys the key, deletes its database, files, alarms,
+  work, and push token, and asks Android to remove its Health Connect access.
+
+## Credits
+
+CareLoop started from the source of [Mednova Home](https://github.com/ayushvarma7/mednova-home) (the first
+commit imports it unchanged). It keeps that app's Keystore vault, Health Connect plumbing, notification
+style, and accessibility choices, and replaces the rest to follow the contract.

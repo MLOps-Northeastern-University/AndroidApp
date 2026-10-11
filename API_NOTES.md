@@ -1208,3 +1208,14 @@ public final class android.provider.CalendarContract {
 10. OK (`AlarmManager.setWindow(int, long, long, PendingIntent)`)
 11. OK (`ActivityManager.isBackgroundRestricted()`)
 12. OK (`CalendarContract.EXTRA_EVENT_BEGIN_TIME`, `EXTRA_EVENT_END_TIME`, `Events.CONTENT_URI`; `TITLE`, `EVENT_LOCATION`, `DESCRIPTION` are inherited by `Events` from `CalendarContract.EventsColumns`)
+
+## CareLoop checked
+Platform APIs added for CareLoop, checked against the android-36 android.jar, and LiteRT 2.3.0 checked
+against the litert-api classes.jar.
+1. OK (`BloodGlucoseRecord.getLevel()` returns `BloodGlucose`; `getInMillimolesPerLiter()`, `fromMillimolesPerLiter(double)`; `getRelationToMeal()`; constants in `BloodGlucoseRecord.RelationToMealType`: UNKNOWN 0, GENERAL 1, FASTING 2, BEFORE_MEAL 3, AFTER_MEAL 4)
+2. OK (`BloodGlucoseRecord.Builder(Metadata, Instant, int specimenSource, BloodGlucose, int relationToMeal, int mealType)`; `SpecimenSource.SPECIMEN_SOURCE_CAPILLARY_BLOOD` is 2; `MealType.MEAL_TYPE_UNKNOWN` is 0)
+3. OK (`HealthConnectManager.aggregateGroupByDuration(AggregateRecordsRequest<T>, Duration, Executor, OutcomeReceiver<List<AggregateRecordsGroupedByDurationResponse<T>>, HealthConnectException>)`; each response has `get`, `getDataOrigins`, `getStartTime`, `getEndTime`)
+4. OK (`SleepSessionRecord.StageType`: UNKNOWN 0, AWAKE 1, SLEEPING 2, AWAKE_OUT_OF_BED 3, SLEEPING_LIGHT 4, SLEEPING_DEEP 5, SLEEPING_REM 6, AWAKE_IN_BED 7)
+5. OK (`RespiratoryRateRecord.getRate()` returns double; `RestingHeartRateRecord.getBeatsPerMinute()` returns long)
+6. OK (LiteRT: `CompiledModel.create(String path, CompiledModel.Options)`, `new CompiledModel.Options(Accelerator...)`, `createInputBuffers()`, `createOutputBuffers()`, `run(List<TensorBuffer>, List<TensorBuffer>)`; `TensorBuffer.writeFloat(float[])`, `readFloat()`; `JniHandle` is `AutoCloseable`; failures throw `LiteRtException`)
+7. NOTE: with `Accelerator.NONE` the model does not compile ("Failed to compile model"), so the CPU (XNNPACK) accelerator is required. On an Apple-silicon emulator that reports SME2, XNNPACK crashes with SIGILL while compiling a FULLY_CONNECTED model; the demo models use element-wise ops instead, and `model.LoadGuard` protects against a crash loop.
