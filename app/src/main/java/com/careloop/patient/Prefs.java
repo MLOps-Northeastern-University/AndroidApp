@@ -25,7 +25,6 @@ public final class Prefs {
     private static final String K_REMINDER_PREFIX = "reminder_";
     private static final String K_CHECKIN_TRIGGER = "checkin_trigger";
     private static final String K_CHECKIN_DONE_DATE = "checkin_done_date";
-    private static final String K_MEDS_CHANGED_FROM = "meds_changed_from";
     private static final String K_LAST_NUDGE_MS = "last_nudge_ms";
     private static final String K_SYNC_INTERVAL = "sync_interval_minutes";
 
@@ -123,10 +122,6 @@ public final class Prefs {
 
     public LocalDate checkInDoneDate() { return date(K_CHECKIN_DONE_DATE); }
     public void setCheckInDoneDate(LocalDate d) { sp.edit().putString(K_CHECKIN_DONE_DATE, d.toString()).apply(); }
-
-    /** The prescription version the patient last saw, while a "Your medicines changed" screen is waiting; else -1. */
-    public int medicinesChangedFrom() { return sp.getInt(K_MEDS_CHANGED_FROM, -1); }
-    public void setMedicinesChangedFrom(int v) { sp.edit().putInt(K_MEDS_CHANGED_FROM, v).apply(); }
 
     public long lastNudgeMs() { return sp.getLong(K_LAST_NUDGE_MS, 0L); }
     public void setLastNudgeMs(long v) { sp.edit().putLong(K_LAST_NUDGE_MS, v).apply(); }

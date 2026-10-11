@@ -47,7 +47,6 @@ public final class Config {
     public static final String CH_APPOINTMENTS = "appointments";
     public static final String CH_HELP = "help";
     public static final String CH_NUDGES = "nudges";
-    public static final String CH_STATUS = "status";
     public static final int NOTIF_CHECKIN = 1001;
     public static final int NOTIF_MEDICINES_CHANGED = 1002;
     public static final int NOTIF_LAB = 1003;
@@ -57,7 +56,4 @@ public final class Config {
     public static final int NOTIF_MESSAGE_BASE = 4000;       // + hash bucket
     public static final int NOTIF_REQUEST_BASE = 5000;       // + hash bucket
     public static final int NOTIF_APPOINTMENT_BASE = 6000;   // + hash bucket
-
-    // Fake (offline demo) server
-    public static final String DEMO_CODE = "DEMO-CARE";
 }

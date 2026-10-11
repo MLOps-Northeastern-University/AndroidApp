@@ -39,7 +39,7 @@ public final class Notifications {
         channel(nm, Config.CH_APPOINTMENTS, ctx.getString(R.string.ch_appointments), NotificationManager.IMPORTANCE_DEFAULT);
         channel(nm, Config.CH_HELP, ctx.getString(R.string.ch_help), NotificationManager.IMPORTANCE_HIGH);
         channel(nm, Config.CH_NUDGES, ctx.getString(R.string.ch_nudges), NotificationManager.IMPORTANCE_DEFAULT);
-        channel(nm, Config.CH_STATUS, ctx.getString(R.string.ch_status), NotificationManager.IMPORTANCE_LOW);
+        nm.deleteNotificationChannel("status");   // an empty channel from earlier builds
     }
 
     private static void channel(NotificationManager nm, String id, String name, int importance) {

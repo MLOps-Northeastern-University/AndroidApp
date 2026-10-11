@@ -416,7 +416,6 @@
     <string name="ch_messages">Messages from your care team</string>
     <string name="ch_appointments">Appointments</string>
     <string name="ch_help">Health alerts</string>
-    <string name="ch_status">App status</string>
     <string name="ch_nudges">Tips from your care plan</string>
 
     <!-- Notifications -->
