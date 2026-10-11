@@ -9,6 +9,7 @@ import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.checkin.CheckIns;
 import com.careloop.patient.core.pack.CheckInResponse;
+import com.careloop.patient.core.plan.Appointment;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.plan.Medicine;
 import com.careloop.patient.data.LocalStore;
@@ -51,6 +52,17 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 Notifications.showCheckIn(app, CheckInResponse.TRIGGER_CARE_TEAM.equals(p.pendingCheckInTrigger()));
             }
             Alarms.rescheduleCheckIn(app);
+        } else if (Alarms.KIND_APPOINTMENT.equals(kind)) {
+            int cut = key.lastIndexOf('_');
+            if (cut <= 0) return;
+            String id = key.substring(0, cut);
+            CarePlan plan = store.carePlan();
+            if (plan == null) return;
+            for (Appointment a : plan.appointments) {
+                if (id.equals(a.id) && !a.isCancelled()) {
+                    Notifications.showAppointment(app, a, plan.careTeam.doctor, Alarms.DAY_BEFORE.equals(key.substring(cut + 1)));
+                }
+            }
         }
     }
 }

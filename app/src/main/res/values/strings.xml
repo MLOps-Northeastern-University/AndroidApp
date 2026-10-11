@@ -8,6 +8,7 @@
     <string name="tab_today">Today</string>
     <string name="tab_you">You</string>
     <string name="tab_medicines">Medicines</string>
+    <string name="tab_care">Care</string>
 
     <!-- Onboarding: welcome -->
     <string name="welcome_title">Your care team, closer to home</string>
@@ -211,6 +212,65 @@
     <string name="help_note">CareLoop is not an emergency service and cannot call for you.</string>
     <string name="notif_help_body">Tap to see what to do.</string>
 
+    <!-- Care -->
+    <string name="care_title">Care</string>
+    <string name="care_team_title">Your care team</string>
+    <string name="care_call">Call the clinic</string>
+    <string name="care_hours">Hours: %1$s</string>
+    <string name="care_appointments">Appointments</string>
+    <string name="care_no_appointments">No upcoming appointments.</string>
+    <string name="care_requests">Requests</string>
+    <string name="care_no_requests">You have not sent a request yet.</string>
+    <string name="care_new_request">Ask your care team</string>
+    <string name="care_labs">Lab results</string>
+    <string name="care_labs_body">Results your care team shared, with the normal range.</string>
+    <string name="care_labs_open">See lab results</string>
+    <string name="appt_video">Video visit with %1$s</string>
+    <string name="appt_in_person">Visit with %1$s</string>
+    <string name="appt_join">Join video</string>
+    <string name="appt_calendar">Add to calendar</string>
+    <string name="appt_requested">Requested</string>
+    <string name="appt_calendar_title">Appointment with %1$s</string>
+    <string name="appt_no_calendar">No calendar app found.</string>
+
+    <!-- Requests -->
+    <string name="request_title">Ask your care team</string>
+    <string name="request_type">What do you need?</string>
+    <string name="request_appointment">An appointment</string>
+    <string name="request_urgent">An urgent appointment</string>
+    <string name="request_call_back">A call back</string>
+    <string name="request_reason_hint">Why? For example, what you feel and since when</string>
+    <string name="request_times">Times that work for you (up to 3, optional)</string>
+    <string name="request_add_time">Add a time</string>
+    <string name="request_send">Send request</string>
+    <string name="request_reason_needed">Tell your care team why, in a few words.</string>
+    <string name="request_saved">Saved. It will be sent to your care team.</string>
+    <string name="request_status_sending">Waiting to send</string>
+    <string name="request_status_open">Sent. Waiting for your care team.</string>
+    <string name="request_status_scheduled">Scheduled</string>
+    <string name="request_status_called_back">Called back</string>
+    <string name="request_status_closed">Closed</string>
+    <string name="request_status_not_sent">Could not be sent. Call the clinic.</string>
+    <string name="request_sent_on">Sent %1$s</string>
+    <string name="emergency_title">If this is an emergency, call 911 now</string>
+    <string name="emergency_body">Chest pain, trouble breathing, fainting, signs of a stroke, or very low blood sugar with confusion need help right away. An urgent appointment request is not watched every minute.</string>
+    <string name="emergency_call">Call 911</string>
+    <string name="emergency_continue">It is not an emergency. Continue</string>
+
+    <!-- Labs -->
+    <string name="labs_title">Lab results</string>
+    <string name="labs_none">No lab results yet.</string>
+    <string name="labs_offline">Showing saved results. Connect to the internet to check for new ones.</string>
+    <string name="lab_range">Normal range: %1$s</string>
+    <string name="lab_collected">Collected %1$s</string>
+    <string name="lab_flag_high">High</string>
+    <string name="lab_flag_low">Low</string>
+    <string name="lab_flag_normal">Normal</string>
+    <string name="lab_view_report">View report</string>
+    <string name="lab_pdf_loading">Opening the report</string>
+    <string name="lab_pdf_failed">The report could not be opened. Try again when you are online.</string>
+    <string name="lab_pdf_page">Page %1$d of %2$d</string>
+
     <!-- You -->
     <string name="you_title">You</string>
     <string name="you_phone">Phone: %1$s</string>
@@ -266,6 +326,11 @@
     <string name="notif_dose_body">%1$s, %2$s</string>
     <string name="notif_meds_changed_title">Your medicines changed</string>
     <string name="notif_meds_changed_body">Your care team updated your prescription. Tap to see what is different.</string>
+    <string name="notif_appt_tomorrow">Appointment tomorrow</string>
+    <string name="notif_appt_soon">Appointment in 2 hours</string>
+    <string name="notif_appt_body">With %1$s at %2$s</string>
+    <string name="notif_appts_changed_title">Your appointments changed</string>
+    <string name="notif_appts_changed_body">Tap to see the new times.</string>
     <string name="notif_request_scheduled">Your request was scheduled</string>
     <string name="notif_request_called_back">Your care team called you back</string>
     <string name="notif_request_closed">Your request was closed</string>

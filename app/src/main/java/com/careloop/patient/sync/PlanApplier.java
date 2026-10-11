@@ -3,12 +3,16 @@ package com.careloop.patient.sync;
 import android.content.Context;
 
 import com.careloop.patient.Prefs;
+import com.careloop.patient.core.plan.Appointment;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.plan.PlanSettings;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.meds.Medicines;
 import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.reminders.Alarms;
+
+import java.util.HashSet;
+import java.util.Set;
 
 /** Applies a new care plan on the phone: the window, the sync interval, and everything set from the plan. */
 public final class PlanApplier {
@@ -30,5 +34,15 @@ public final class PlanApplier {
         if (before != null && before.prescription.version != after.prescription.version && store.medicinesChanged()) {
             Notifications.showMedicinesChanged(ctx);
         }
+        if (before != null && !appointmentKeys(before).equals(appointmentKeys(after))) {
+            Notifications.showAppointmentsChanged(ctx);
+        }
+    }
+
+    /** What the patient would notice: which appointments, when, and whether they are cancelled. */
+    static Set<String> appointmentKeys(CarePlan plan) {
+        Set<String> out = new HashSet<>();
+        for (Appointment a : plan.appointments) out.add(a.id + "|" + a.start + "|" + a.isCancelled() + "|" + a.location + "|" + a.videoUrl);
+        return out;
     }
 }

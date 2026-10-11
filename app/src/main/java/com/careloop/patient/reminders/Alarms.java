@@ -9,6 +9,7 @@ import android.net.Uri;
 
 import com.careloop.patient.Prefs;
 import com.careloop.patient.checkin.CheckIns;
+import com.careloop.patient.core.plan.Appointment;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.data.LocalStore;
 
@@ -30,6 +31,9 @@ public final class Alarms {
 
     public static final String KIND_DOSE = "dose";
     public static final String KIND_CHECKIN = "checkin";
+    public static final String KIND_APPOINTMENT = "appointment";
+    static final String DAY_BEFORE = "24h";
+    static final String TWO_HOURS = "2h";
     static final long WINDOW_MS = Duration.ofMinutes(15).toMillis();
     private static final Duration DOSE_HORIZON = Duration.ofHours(48);
     private static final String FILE = "careloop_alarms";
@@ -106,10 +110,25 @@ public final class Alarms {
         set(app, KIND_CHECKIN, day.toString(), at);
     }
 
+    /** The day before and 2 hours before each upcoming appointment that is not cancelled. */
+    public static void rescheduleAppointments(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        cancelKind(app, KIND_APPOINTMENT);
+        Prefs prefs = Prefs.get(app);
+        CarePlan plan = LocalStore.get(app).carePlan();
+        if (!prefs.isEnrolled() || prefs.isEnded() || plan == null) return;
+        for (Appointment a : plan.appointments) {
+            if (a.isCancelled() || a.start == null || a.id == null) continue;
+            set(app, KIND_APPOINTMENT, a.id + "_" + DAY_BEFORE, a.start.minus(Duration.ofHours(24)));
+            set(app, KIND_APPOINTMENT, a.id + "_" + TWO_HOURS, a.start.minus(Duration.ofHours(2)));
+        }
+    }
+
     /** Sets every alarm again: after a boot, a time change, or a new care plan. */
     public static void rescheduleAll(Context ctx) {
         rescheduleDoses(ctx);
         rescheduleCheckIn(ctx);
+        rescheduleAppointments(ctx);
     }
 
     public static void cancelAll(Context ctx) {

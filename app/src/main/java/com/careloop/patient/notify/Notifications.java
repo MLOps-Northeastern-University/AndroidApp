@@ -17,7 +17,9 @@ import com.careloop.patient.MainActivity;
 import com.careloop.patient.R;
 import com.careloop.patient.core.api.Message;
 import com.careloop.patient.core.pack.SafetyRule;
+import com.careloop.patient.core.plan.Appointment;
 import com.careloop.patient.core.plan.Medicine;
+import com.careloop.patient.ui.Format;
 import com.careloop.patient.reminders.DoseActionReceiver;
 
 /**
@@ -137,6 +139,25 @@ public final class Notifications {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setPublicVersion(publicVersion(ctx, Config.CH_HELP));
         post(ctx, Config.NOTIF_SAFETY, b);
+    }
+
+    public static void showAppointment(Context ctx, Appointment a, String doctor, boolean dayBefore) {
+        int id = Config.NOTIF_APPOINTMENT_BASE + Math.floorMod((a.id + dayBefore).hashCode(), 900);
+        String with = a.with == null ? doctor : a.with;
+        String when = Format.time(a.start.atZone(java.time.ZoneId.systemDefault()).toLocalTime());
+        NotificationCompat.Builder b = base(ctx, Config.CH_APPOINTMENTS, id, Config.OPEN_CARE,
+                ctx.getString(dayBefore ? R.string.notif_appt_tomorrow : R.string.notif_appt_soon),
+                ctx.getString(R.string.notif_appt_body, with, when))
+                .setPublicVersion(publicVersion(ctx, Config.CH_APPOINTMENTS));
+        post(ctx, id, b);
+    }
+
+    public static void showAppointmentsChanged(Context ctx) {
+        int id = Config.NOTIF_APPOINTMENT_BASE + 999;
+        NotificationCompat.Builder b = base(ctx, Config.CH_APPOINTMENTS, id, Config.OPEN_CARE,
+                ctx.getString(R.string.notif_appts_changed_title), ctx.getString(R.string.notif_appts_changed_body))
+                .setPublicVersion(publicVersion(ctx, Config.CH_APPOINTMENTS));
+        post(ctx, id, b);
     }
 
     public static void cancel(Context ctx, int id) {

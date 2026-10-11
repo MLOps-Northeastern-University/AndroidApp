@@ -93,6 +93,32 @@
         android:name="com.careloop.patient.ui.help.HelpFragment" />
 
     <fragment
+        android:id="@+id/careFragment"
+        android:name="com.careloop.patient.ui.care.CareFragment" />
+
+    <fragment
+        android:id="@+id/emergencyFragment"
+        android:name="com.careloop.patient.ui.care.EmergencyFragment">
+        <action
+            android:id="@+id/action_emergency_to_form"
+            app:destination="@id/requestFormFragment"
+            app:popUpTo="@id/emergencyFragment"
+            app:popUpToInclusive="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/requestFormFragment"
+        android:name="com.careloop.patient.ui.care.RequestFormFragment" />
+
+    <fragment
+        android:id="@+id/labsFragment"
+        android:name="com.careloop.patient.ui.care.LabsFragment" />
+
+    <fragment
+        android:id="@+id/labPdfFragment"
+        android:name="com.careloop.patient.ui.care.LabPdfFragment" />
+
+    <fragment
         android:id="@+id/youFragment"
         android:name="com.careloop.patient.ui.you.YouFragment" />
 

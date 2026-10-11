@@ -12,6 +12,7 @@ import com.careloop.patient.net.FakeServer;
 import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.sync.PushHandler;
 import com.careloop.patient.sync.WorkScheduler;
+import com.careloop.patient.ui.care.LabPdfFragment;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -31,6 +32,7 @@ public class CareLoopApp extends Application {
     public void onCreate() {
         super.onCreate();
         Notifications.createChannels(this);
+        LabPdfFragment.deleteAll(this);   // a report left open when the process died
         FakeServer fake = ApiProvider.isFake() ? ApiProvider.fake(this) : null;
         if (fake != null) fake.setPushSink(type -> PushHandler.handle(this, type));
         Prefs p = Prefs.get(this);

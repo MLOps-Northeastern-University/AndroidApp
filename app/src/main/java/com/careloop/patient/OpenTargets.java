@@ -15,6 +15,9 @@ final class OpenTargets {
             case Config.OPEN_MEDICINES: nav.navigate(R.id.medicinesFragment); break;
             case Config.OPEN_MEDICINES_CHANGED: nav.navigate(R.id.medicinesChangedFragment); break;
             case Config.OPEN_CHECKIN: nav.navigate(R.id.checkInFragment); break;
+            case Config.OPEN_CARE:
+            case Config.OPEN_REQUESTS: nav.navigate(R.id.careFragment); break;
+            case Config.OPEN_LABS: nav.navigate(R.id.labsFragment); break;
             case Config.OPEN_HELP:
                 nav.navigate(R.id.helpFragment, HelpFragment.args(intent.getStringExtra(Config.EXTRA_RULE_ID)));
                 break;
