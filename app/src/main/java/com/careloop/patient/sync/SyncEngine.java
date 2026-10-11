@@ -58,6 +58,12 @@ public final class SyncEngine {
     public static final int SIGNED_OUT = 4;   // 401 UNAUTHORIZED; local data is gone, enroll again
     public static final int NOT_ENROLLED = 5;
 
+    /**
+     * The 15-minute local run reads only this far back: enough for the model's inputs. Late data and sleep
+     * sessions (written on waking, starting hours earlier) come with the sync's 2-day re-read.
+     */
+    static final Duration LOCAL_LOOKBACK = Duration.ofHours(3);
+
     /** A sync started by a patient action this soon after a full sync only sends the outbox. */
     static final Duration SEND_ONLY_WITHIN = Duration.ofSeconds(60);
     private static final int MAX_CALLS_PER_TYPE = 20;
@@ -119,7 +125,7 @@ public final class SyncEngine {
         boolean sendOnly = WorkScheduler.REASON_ACTION.equals(o.reason)
                 && now.toEpochMilli() - lastFull < SEND_ONLY_WITHIN.toMillis();
         try {
-            if (!sendOnly) report.queued = localSteps(app, store, plan, now);
+            if (!sendOnly) report.queued = localSteps(app, store, plan, now, Duration.ofDays(Config.REREAD_DAYS));
             sendPushToken(app, api, token, store);
             report.sent = sendOutbox(app, api, token, store);
             if (!sendOnly) {
@@ -149,8 +155,8 @@ public final class SyncEngine {
      * and its alarms are rebuilt from the saved plan here, so reminders keep going through days offline (they
      * only reach 48 hours ahead). Returns the number of new readings.
      */
-    private static int localSteps(Context app, LocalStore store, CarePlan plan, Instant now) {
-        int queued = collectReadings(app, store, plan, now);
+    private static int localSteps(Context app, LocalStore store, CarePlan plan, Instant now, Duration lookback) {
+        int queued = collectReadings(app, store, plan, now, lookback);
         if (queued > 0) ModelScorer.score(app, plan, store, now);
         Medicines.markMissed(store, now);
         Medicines.refresh(app, plan);
@@ -169,7 +175,7 @@ public final class SyncEngine {
         LocalStore store = LocalStore.get(app);
         CarePlan plan = store.carePlan();
         if (plan == null) return 0;
-        int queued = localSteps(app, store, plan, Instant.now());
+        int queued = localSteps(app, store, plan, Instant.now(), LOCAL_LOOKBACK);
         Log.i(Config.TAG, "local run: " + queued + " new readings");
         if (queued > 0) CareLoopApp.notifyChanged();
         return queued;
@@ -177,10 +183,10 @@ public final class SyncEngine {
 
     // ---- 1. Health Connect into the outbox
 
-    private static int collectReadings(Context app, LocalStore store, CarePlan plan, Instant now) {
+    private static int collectReadings(Context app, LocalStore store, CarePlan plan, Instant now, Duration lookback) {
         ZoneId zone = ZoneId.systemDefault();
         Instant windowStart = plan.monitoring.startDate.atStartOfDay(zone).toInstant();
-        Instant since = now.minus(Duration.ofDays(Config.REREAD_DAYS));
+        Instant since = now.minus(lookback);
         if (since.isBefore(windowStart)) since = windowStart;
         if (!since.isBefore(now)) return 0;
         ReadingsCollector.Result r = new ReadingsCollector(new HealthConnectGateway(app)).collect(plan.metrics(), since, now);
