@@ -113,7 +113,7 @@ public final class ModelManager {
         if (reason != null) {
             delete(tmp);
             dao.putModel(row(a, ModelRow.FAILED, null, reason));
-            Log.w(Config.TAG, "model " + a.modelId + " failed: " + reason);
+            Log.w(Config.TAG, "model " + a.modelId + " failed: " + reason);   // log-ok: a ModelChecks code
             report(api, token, store, a.modelId, ModelBodies.FAILED, reason, activeId);
             return;
         }
