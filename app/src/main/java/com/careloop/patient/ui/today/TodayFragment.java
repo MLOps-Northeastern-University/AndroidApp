@@ -192,6 +192,7 @@ public class TodayFragment extends Fragment {
         one.setMaximumFractionDigits(1);
         boolean lb = !Prefs.UNIT_KG.equals(Prefs.get(c).weightUnit());
         for (Reading r : latest) {
+            if (r.value() == null || Metric.BLOOD_PRESSURE.equals(r.metric) && r.diastolic() == null) continue;
             String what;
             switch (r.metric) {
                 case Metric.BLOOD_GLUCOSE: what = getString(R.string.latest_glucose, one.format(r.value())); break;

@@ -78,7 +78,12 @@ public class ReadingsFragment extends Fragment {
     private void show(CarePlan plan, List<Reading> readings) {
         if (binding == null || plan == null) return;
         all.clear();
-        for (Reading r : readings) if (KINDS.contains(r.metric)) all.add(r);
+        for (Reading r : readings) {
+            // Another app's record can be incomplete; show only whole values.
+            if (!KINDS.contains(r.metric) || r.value() == null) continue;
+            if (Metric.BLOOD_PRESSURE.equals(r.metric) && r.diastolic() == null) continue;
+            all.add(r);
+        }
         all.sort((a, b) -> b.time.compareTo(a.time));
         if (binding.readingsFilter.getChildCount() == 0) {
             for (String k : KINDS) {
