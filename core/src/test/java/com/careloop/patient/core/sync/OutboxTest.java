@@ -48,6 +48,14 @@ public class OutboxTest {
         assertEquals(CallOutcome.ENDED, CallOutcome.of(401, "ENROLLMENT_ENDED"));
     }
 
+    @Test public void aRedirectKeepsTheOutbox() {
+        assertEquals(CallOutcome.RETRY, CallOutcome.of(301, null));
+        assertEquals(CallOutcome.RETRY, CallOutcome.of(302, null));   // a captive portal
+        assertEquals(CallOutcome.RETRY, CallOutcome.of(307, null));
+        assertEquals(CallOutcome.RETRY, CallOutcome.of(101, null));
+        assertEquals(CallOutcome.DROP, CallOutcome.of(418, null));    // any 4xx still says the call is wrong
+    }
+
     @Test public void eachFailureHalvesTheBatchDownToOne() {
         assertEquals(500, Outbox.batchSize(Outbox.READING, 0));
         assertEquals(250, Outbox.batchSize(Outbox.READING, 1));

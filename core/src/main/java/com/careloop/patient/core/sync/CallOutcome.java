@@ -7,7 +7,7 @@ public final class CallOutcome {
     private CallOutcome() {}
 
     public static final int OK = 0;              // 2xx (or 304): continue
-    public static final int RETRY = 1;           // network, 500, 503: retry with backoff, keep the outbox
+    public static final int RETRY = 1;           // network, 5xx, 3xx: retry with backoff, keep the outbox
     public static final int WAIT = 2;            // 429: wait for Retry-After
     public static final int SPLIT = 3;           // 413: split the batch and send again
     public static final int DROP = 4;            // 400, 404, 422 and other 4xx: do not retry this call
@@ -22,6 +22,9 @@ public final class CallOutcome {
         if (status == 413) return SPLIT;
         if (status == 429) return WAIT;
         if (status >= 500) return RETRY;
-        return DROP;
+        // Only a 4xx says the call itself is wrong. A redirect or any other status comes from something in the
+        // way (a captive portal, a proxy, a wrong base URL), so the outbox is kept and sent again later.
+        if (status >= 400 && status < 500) return DROP;
+        return RETRY;
     }
 }
