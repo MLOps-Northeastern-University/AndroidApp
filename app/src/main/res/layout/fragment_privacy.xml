@@ -29,7 +29,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/data_window_card"
-            style="@style/Widget.Mednova.Card.Filled"
+            style="@style/Widget.CareLoop.Card.Filled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
@@ -43,7 +43,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/data_shared_card"
-            style="@style/Widget.Mednova.Card"
+            style="@style/Widget.CareLoop.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
@@ -88,7 +88,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/data_check_section"
-            style="@style/Widget.Mednova.Card"
+            style="@style/Widget.CareLoop.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
@@ -117,7 +117,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/settings_card"
-            style="@style/Widget.Mednova.Card"
+            style="@style/Widget.CareLoop.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
@@ -201,7 +201,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/data_phone_card"
-            style="@style/Widget.Mednova.Card"
+            style="@style/Widget.CareLoop.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
@@ -239,7 +239,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/data_end_card"
-            style="@style/Widget.Mednova.Card"
+            style="@style/Widget.CareLoop.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
@@ -348,7 +348,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/data_stop_card"
-            style="@style/Widget.Mednova.Card"
+            style="@style/Widget.CareLoop.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:strokeColor="?attr/colorError">
@@ -390,7 +390,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/debug_card"
-            style="@style/Widget.Mednova.Card"
+            style="@style/Widget.CareLoop.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"

@@ -16,7 +16,7 @@
 
     <fragment
         android:id="@+id/welcomeFragment"
-        android:name="com.mednova.patient.ui.onboarding.WelcomeFragment">
+        android:name="com.careloop.patient.ui.onboarding.WelcomeFragment">
         <action
             android:id="@+id/action_welcome_to_enroll"
             app:destination="@id/enrollFragment" />
@@ -24,7 +24,7 @@
 
     <fragment
         android:id="@+id/enrollFragment"
-        android:name="com.mednova.patient.ui.onboarding.EnrollFragment">
+        android:name="com.careloop.patient.ui.onboarding.EnrollFragment">
         <action
             android:id="@+id/action_enroll_to_health_access"
             app:destination="@id/healthAccessFragment" />
@@ -32,7 +32,7 @@
 
     <fragment
         android:id="@+id/healthAccessFragment"
-        android:name="com.mednova.patient.ui.onboarding.HealthAccessFragment">
+        android:name="com.careloop.patient.ui.onboarding.HealthAccessFragment">
         <action
             android:id="@+id/action_health_access_to_notifications"
             app:destination="@id/notificationsFragment" />
@@ -40,7 +40,7 @@
 
     <fragment
         android:id="@+id/notificationsFragment"
-        android:name="com.mednova.patient.ui.onboarding.NotificationsFragment">
+        android:name="com.careloop.patient.ui.onboarding.NotificationsFragment">
         <action
             android:id="@+id/action_notifications_to_today"
             app:destination="@id/todayFragment"
@@ -50,7 +50,7 @@
 
     <fragment
         android:id="@+id/todayFragment"
-        android:name="com.mednova.patient.ui.today.TodayFragment">
+        android:name="com.careloop.patient.ui.today.TodayFragment">
         <action
             android:id="@+id/action_today_to_check_in"
             app:destination="@id/checkInFragment" />
@@ -58,21 +58,21 @@
 
     <fragment
         android:id="@+id/trendsFragment"
-        android:name="com.mednova.patient.ui.trends.TrendsFragment" />
+        android:name="com.careloop.patient.ui.trends.TrendsFragment" />
 
     <fragment
         android:id="@+id/careFragment"
-        android:name="com.mednova.patient.ui.care.CareFragment" />
+        android:name="com.careloop.patient.ui.care.CareFragment" />
 
     <fragment
         android:id="@+id/privacyFragment"
-        android:name="com.mednova.patient.ui.privacy.PrivacyFragment" />
+        android:name="com.careloop.patient.ui.privacy.PrivacyFragment" />
 
     <fragment
         android:id="@+id/checkInFragment"
-        android:name="com.mednova.patient.ui.checkin.CheckInFragment" />
+        android:name="com.careloop.patient.ui.checkin.CheckInFragment" />
 
     <fragment
         android:id="@+id/windowEndedFragment"
-        android:name="com.mednova.patient.ui.ended.WindowEndedFragment" />
+        android:name="com.careloop.patient.ui.ended.WindowEndedFragment" />
 </navigation>

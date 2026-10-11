@@ -45,7 +45,7 @@
             <!-- Recovery window -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/window_card"
-                style="@style/Widget.Mednova.Card.Hero"
+                style="@style/Widget.CareLoop.Card.Hero"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp">
@@ -88,7 +88,7 @@
                         android:textAppearance="?attr/textAppearanceBodyLarge"
                         android:textColor="?attr/colorOnPrimary" />
 
-                    <com.mednova.patient.ui.widget.RecoveryWindowView
+                    <com.careloop.patient.ui.widget.RecoveryWindowView
                         android:id="@+id/window_ticks"
                         android:layout_width="match_parent"
                         android:layout_height="@dimen/ticks_height"
@@ -167,7 +167,7 @@
             <!-- Check-in prompt -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/checkin_card"
-                style="@style/Widget.Mednova.Card.Prompt"
+                style="@style/Widget.CareLoop.Card.Prompt"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:visibility="gone">
@@ -197,7 +197,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/checkin_start"
-                        style="@style/Widget.Mednova.Button.Primary"
+                        style="@style/Widget.CareLoop.Button.Primary"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
@@ -208,7 +208,7 @@
             <!-- Data check (replaces the v1 background and no-data banners) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/data_check_card"
-                style="@style/Widget.Mednova.Card.Filled"
+                style="@style/Widget.CareLoop.Card.Filled"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:visibility="gone">
@@ -246,7 +246,7 @@
             <!-- Walking -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/walk_card"
-                style="@style/Widget.Mednova.Card"
+                style="@style/Widget.CareLoop.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
@@ -289,7 +289,7 @@
                             android:id="@+id/walk_steps"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:textAppearance="@style/TextAppearance.Mednova.BigNumber" />
+                            android:textAppearance="@style/TextAppearance.CareLoop.BigNumber" />
 
                         <TextView
                             android:id="@+id/walk_steps_label"
@@ -327,7 +327,7 @@
             <!-- Today's medicines -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/meds_today_card"
-                style="@style/Widget.Mednova.Card"
+                style="@style/Widget.CareLoop.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:visibility="gone">
@@ -376,7 +376,7 @@
             <!-- Vitals -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/vitals_card"
-                style="@style/Widget.Mednova.Card"
+                style="@style/Widget.CareLoop.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
@@ -427,7 +427,7 @@
             <!-- Weight and blood pressure -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/vitals2_card"
-                style="@style/Widget.Mednova.Card"
+                style="@style/Widget.CareLoop.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:visibility="gone">
@@ -482,7 +482,7 @@
             <!-- Next visit -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/next_visit_card"
-                style="@style/Widget.Mednova.Card"
+                style="@style/Widget.CareLoop.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"

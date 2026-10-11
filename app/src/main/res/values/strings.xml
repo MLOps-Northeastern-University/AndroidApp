@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Mednova Home</string>
+    <string name="app_name">CareLoop</string>
     <string name="tab_today">Today</string>
     <string name="tab_trends">Trends</string>
     <string name="tab_medicines">Medicines</string>
@@ -195,8 +195,8 @@
     <string name="notif_ending_body">After that, the readings this app saved are deleted.</string>
     <string name="notif_public_text">Open the app for an update.</string>
 
-    <string name="rationale_title">How Mednova Home uses your data</string>
-    <string name="privacy_policy_text">Mednova Home is an academic prototype. It reads steps, distance, heart rate, resting heart rate, blood oxygen, breathing rate, sleep, VO2 max, and discharge medicines from Health Connect, only during the recovery window your care team set. It turns these readings into one summary per day and sends those summaries, any changes it notices, and your check-in answers to your care team. Detailed readings stay in Health Connect on your phone. Everything the app saves on your phone is encrypted. When the window ends, or when you stop sharing, the app destroys its encryption key, deletes its saved data, and asks Android to remove its Health Connect access. The app never sells or shares your data with anyone other than your care team, and it is not a medical device.</string>
+    <string name="rationale_title">How CareLoop uses your data</string>
+    <string name="privacy_policy_text">CareLoop is an academic prototype. It reads steps, distance, heart rate, resting heart rate, blood oxygen, breathing rate, sleep, VO2 max, and discharge medicines from Health Connect, only during the recovery window your care team set. It turns these readings into one summary per day and sends those summaries, any changes it notices, and your check-in answers to your care team. Detailed readings stay in Health Connect on your phone. Everything the app saves on your phone is encrypted. When the window ends, or when you stop sharing, the app destroys its encryption key, deletes its saved data, and asks Android to remove its Health Connect access. The app never sells or shares your data with anyone other than your care team, and it is not a medical device.</string>
 
     <!-- v2 feature pack -->
     <string name="tab_care">Care</string>
@@ -375,7 +375,7 @@
     <string name="widget_next_meds">Next medicines %1$s</string>
     <string name="widget_all_taken">All medicines taken today</string>
     <string name="widget_ended">Monitoring ended</string>
-    <string name="widget_setup">Open Mednova Home to set up</string>
+    <string name="widget_setup">Open CareLoop to set up</string>
     <string name="checkin_card_body_weight">Your weight went up quickly. A 1-minute check-in tells your care team how you\'re doing.</string>
     <string name="checkin_card_body_bp">Your blood pressure reading was outside your usual range. A 1-minute check-in tells your care team how you\'re doing.</string>
 </resources>

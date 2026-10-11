@@ -3,17 +3,17 @@ plugins {
 }
 
 android {
-    namespace = "com.mednova.patient"
+    namespace = "com.careloop.patient"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.mednova.patient"
+        applicationId = "com.careloop.patient"
         minSdk = 36
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        val apiMode = (project.findProperty("mednovaApiMode") as String?) ?: "fake"
-        val apiBaseUrl = (project.findProperty("mednovaApiBaseUrl") as String?) ?: "https://api.mednova.invalid"
+        val apiMode = (project.findProperty("careloopApiMode") as String?) ?: "fake"
+        val apiBaseUrl = (project.findProperty("careloopApiBaseUrl") as String?) ?: "https://api.careloop.invalid"
         buildConfigField("String", "API_MODE", "\"$apiMode\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         javaCompileOptions { annotationProcessorOptions { arguments += mapOf("room.schemaLocation" to "$projectDir/schemas") } }

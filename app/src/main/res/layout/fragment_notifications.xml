@@ -28,7 +28,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/notif_allow"
-            style="@style/Widget.Mednova.Button.Primary"
+            style="@style/Widget.CareLoop.Button.Primary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="32dp"

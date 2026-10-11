@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "MednovaPatient"
+rootProject.name = "CareLoop"
 include(":app", ":core")

@@ -48,7 +48,7 @@
             android:textAppearance="?attr/textAppearanceBodyMedium" />
     </LinearLayout>
 
-    <com.mednova.patient.ui.widget.SparklineView
+    <com.careloop.patient.ui.widget.SparklineView
         android:id="@+id/vital_spark"
         android:layout_width="@dimen/spark_width"
         android:layout_height="@dimen/spark_height"

@@ -64,7 +64,7 @@
             android:orientation="vertical">
 
             <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.Mednova.Card"
+                style="@style/Widget.CareLoop.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
@@ -233,7 +233,7 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/nurse_card"
-            style="@style/Widget.Mednova.Card.Filled"
+            style="@style/Widget.CareLoop.Card.Filled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"

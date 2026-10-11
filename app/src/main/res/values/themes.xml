@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.Mednova" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.CareLoop" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/md_primary</item>
         <item name="colorOnPrimary">@color/md_on_primary</item>
         <item name="colorPrimaryContainer">@color/md_primary_container</item>
@@ -29,14 +29,14 @@
         <item name="colorSurfaceContainerHighest">@color/md_surface_container_highest</item>
         <item name="android:colorBackground">@color/md_surface</item>
 
-        <item name="textAppearanceDisplayMedium">@style/TextAppearance.Mednova.DisplayMedium</item>
-        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Mednova.HeadlineSmall</item>
-        <item name="textAppearanceTitleLarge">@style/TextAppearance.Mednova.TitleLarge</item>
-        <item name="textAppearanceTitleMedium">@style/TextAppearance.Mednova.TitleMedium</item>
-        <item name="textAppearanceBodyLarge">@style/TextAppearance.Mednova.BodyLarge</item>
-        <item name="textAppearanceBodyMedium">@style/TextAppearance.Mednova.BodyMedium</item>
-        <item name="textAppearanceLabelLarge">@style/TextAppearance.Mednova.LabelLarge</item>
-        <item name="textAppearanceLabelMedium">@style/TextAppearance.Mednova.LabelMedium</item>
-        <item name="textAppearanceLabelSmall">@style/TextAppearance.Mednova.LabelSmall</item>
+        <item name="textAppearanceDisplayMedium">@style/TextAppearance.CareLoop.DisplayMedium</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.CareLoop.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.CareLoop.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.CareLoop.TitleMedium</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.CareLoop.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.CareLoop.BodyMedium</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.CareLoop.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.CareLoop.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.CareLoop.LabelSmall</item>
     </style>
 </resources>
