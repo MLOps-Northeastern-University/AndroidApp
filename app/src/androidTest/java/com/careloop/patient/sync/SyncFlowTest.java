@@ -1,0 +1,147 @@
+package com.careloop.patient.sync;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.careloop.patient.Config;
+import com.careloop.patient.Prefs;
+import com.careloop.patient.core.api.Bodies;
+import com.careloop.patient.core.plan.CarePlan;
+import com.careloop.patient.core.reading.ClientIds;
+import com.careloop.patient.core.reading.Metric;
+import com.careloop.patient.core.reading.Reading;
+import com.careloop.patient.core.sync.Outbox;
+import com.careloop.patient.crypto.TokenStore;
+import com.careloop.patient.data.AppDatabase;
+import com.careloop.patient.data.LocalStore;
+import com.careloop.patient.net.ApiProvider;
+import com.careloop.patient.net.FakeServer;
+import com.careloop.patient.privacy.Cleanup;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Collections;
+
+/**
+ * The sync engine with the demo server, on a device: the outbox survives a failed sync and is then sent
+ * once; the end of monitoring deletes everything; and nothing private is stored in plain text. Each test
+ * enrolls a fresh demo patient the way onboarding does.
+ */
+@RunWith(AndroidJUnit4.class)
+public class SyncFlowTest {
+    private Context app;
+    private FakeServer fake;
+
+    @Before public void enroll() throws Exception {
+        app = InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
+        Cleanup.run(app, Prefs.FORGOT_CODE);   // start from nothing
+        fake = ApiProvider.fake(app);
+        fake.setOffline(false);
+        fake.setServerErrors(false);
+        Bodies.EnrollResult r = ApiProvider.get(app).enroll("DEMO-CARE");
+        TokenStore.save(app, r.patientToken);
+        LocalStore.get(app).saveCarePlan(r.carePlanJson, null);
+        CarePlan plan = r.carePlan;
+        Prefs.get(app).setEnrolled(plan.monitoring.startDate, plan.monitoring.endDate);
+        Prefs.get(app).setOnboardingDone(true);
+    }
+
+    @After public void tearDown() {
+        fake.setOffline(false);
+        fake.setServerErrors(false);
+        Cleanup.run(app, Prefs.FORGOT_CODE);
+    }
+
+    private static Reading glucose(double mgDl) {
+        return Reading.point(ClientIds.random(), Metric.BLOOD_GLUCOSE, Instant.now(), mgDl, "after_meal", null,
+                Reading.ENTRY_MANUAL);
+    }
+
+    // The device's Health Connect may hold other readings the sync also queues, so these tests follow their own
+    // reading by client_id rather than counting everything.
+
+    @Test public void theOutboxSurvivesAFailedSyncAndIsSentOnce() {
+        LocalStore store = LocalStore.get(app);
+        Reading mine = glucose(150);
+        SyncEngine.queueReadings(store, Collections.singletonList(mine));
+        fake.setOffline(true);
+        SyncEngine.Report r = SyncEngine.run(app, new SyncEngine.Options());
+        assertEquals(SyncEngine.RETRY, r.outcome);
+        assertTrue(store.dao().outboxIds(Outbox.READING).contains(mine.clientId));
+        fake.setOffline(false);
+        r = SyncEngine.run(app, new SyncEngine.Options());
+        assertEquals(SyncEngine.OK, r.outcome);
+        assertEquals(0, store.outboxCount());
+        int received = fake.receivedCounts().get(Outbox.READING);
+        // Sending again changes nothing: the item left the outbox, and the server keeps each client_id once.
+        assertEquals(SyncEngine.OK, SyncEngine.run(app, new SyncEngine.Options()).outcome);
+        assertEquals(received, (int) fake.receivedCounts().get(Outbox.READING));
+    }
+
+    @Test public void serverErrorsKeepTheOutbox() {
+        LocalStore store = LocalStore.get(app);
+        Reading mine = glucose(150);
+        SyncEngine.queueReadings(store, Collections.singletonList(mine));
+        fake.setServerErrors(true);
+        assertEquals(SyncEngine.RETRY, SyncEngine.run(app, new SyncEngine.Options()).outcome);
+        assertTrue(store.dao().outboxIds(Outbox.READING).contains(mine.clientId));
+    }
+
+    @Test public void theEndOfMonitoringDeletesEverything() {
+        assertTrue(fake.simulate(FakeServer.SIM_END));   // the care team ends it: the old token gets ENROLLMENT_ENDED
+        SyncEngine.Report r = SyncEngine.run(app, new SyncEngine.Options());
+        assertEquals(SyncEngine.ENDED, r.outcome);
+        Prefs p = Prefs.get(app);
+        assertTrue(p.isEnded());
+        assertEquals(Prefs.ENDED_BY_CARE_TEAM, p.endedReason());
+        assertNull(TokenStore.get(app));
+        assertFalse(app.getDatabasePath(Config.DB_NAME).exists());
+    }
+
+    /** The database holds the plan, readings, and messages, but no name or value can be read from its files. */
+    @Test public void nothingPrivateIsStoredInPlainText() throws IOException {
+        LocalStore store = LocalStore.get(app);
+        SyncEngine.queueReadings(store, Collections.singletonList(glucose(187)));
+        assertNotNull(store.carePlan());
+        AppDatabase.get(app).getOpenHelper().getWritableDatabase().query("PRAGMA wal_checkpoint(FULL)").close();
+        StringBuilder raw = new StringBuilder();
+        File dir = app.getDatabasePath(Config.DB_NAME).getParentFile();
+        File[] files = dir == null ? null : dir.listFiles();
+        assertNotNull(files);
+        for (File f : files) {
+            if (!f.getName().startsWith(Config.DB_NAME)) continue;
+            byte[] b = new byte[(int) f.length()];
+            try (FileInputStream in = new FileInputStream(f)) {
+                int n = 0;
+                while (n < b.length) {
+                    int k = in.read(b, n, b.length - n);
+                    if (k < 0) break;
+                    n += k;
+                }
+            }
+            raw.append(new String(b, StandardCharsets.ISO_8859_1));
+        }
+        String all = raw.toString();
+        assertTrue("the database was read", all.length() > 0);
+        for (String secret : new String[] {"Ayush", "Metformin", "Priya Raman", "(617) 555", "\"value\":187", "after_meal",
+                "Welcome to CareLoop"}) {
+            assertFalse("found in plain text: " + secret, all.contains(secret));
+        }
+    }
+}

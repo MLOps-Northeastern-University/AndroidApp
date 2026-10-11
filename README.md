@@ -111,9 +111,11 @@ docs/   Contract notes, the acceptance checklist, and screenshots.
 python3 tools/check_contract.py
 ```
 
-Instrumented contract tests run the app's API client against the demo server on a device: the headers on
-every call, ETags and 304, reject codes, 413, 401 UNAUTHORIZED and ENROLLMENT_ENDED, 422, repeated requests,
-and the model file's sha256.
+Instrumented tests run on a device with the demo server. The API tests check the headers on every call,
+ETags and 304, reject codes, 413, 401 UNAUTHORIZED and ENROLLMENT_ENDED, 422, repeated requests, and the model
+file's sha256. The sync tests check that the outbox survives a failed sync and is then sent once, that the end
+of monitoring deletes everything, and that no name, medicine, phone number, reading value, or message text can
+be found in the database files.
 
 ```
 ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest
