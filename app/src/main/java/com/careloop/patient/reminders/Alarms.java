@@ -32,6 +32,9 @@ public final class Alarms {
     public static final String KIND_DOSE = "dose";
     public static final String KIND_CHECKIN = "checkin";
     public static final String KIND_APPOINTMENT = "appointment";
+    /** A dose reminder pushed back by Snooze. Its own kind, so setting the dose alarms again keeps it. */
+    public static final String KIND_SNOOZE = "snooze";
+    static final Duration SNOOZE = Duration.ofMinutes(10);
     static final String DAY_BEFORE = "24h";
     static final String TWO_HOURS = "2h";
     static final long WINDOW_MS = Duration.ofMinutes(15).toMillis();
@@ -122,6 +125,11 @@ public final class Alarms {
             set(app, KIND_APPOINTMENT, a.id + "_" + DAY_BEFORE, a.start.minus(Duration.ofHours(24)));
             set(app, KIND_APPOINTMENT, a.id + "_" + TWO_HOURS, a.start.minus(Duration.ofHours(2)));
         }
+    }
+
+    /** The dose reminder again in 10 minutes. The receiver shows it only if the dose is still not marked. */
+    public static void snooze(Context ctx, String doseClientId) {
+        set(ctx.getApplicationContext(), KIND_SNOOZE, doseClientId, Instant.now().plus(SNOOZE));
     }
 
     /** Sets every alarm again: after a boot, a time change, or a new care plan. */

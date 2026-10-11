@@ -132,6 +132,7 @@
     <string name="meds_reset_reminder">Use the prescribed time</string>
     <string name="dose_taken">Taken</string>
     <string name="dose_skip">Skip</string>
+    <string name="dose_snooze">In 10 min</string>
     <string name="dose_taken_for">Taken: %1$s</string>
     <string name="dose_skip_for">Skip: %1$s</string>
     <string name="dose_status_taken">Taken at %1$s</string>

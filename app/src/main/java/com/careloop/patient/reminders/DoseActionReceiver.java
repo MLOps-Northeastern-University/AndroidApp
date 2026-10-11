@@ -7,16 +7,24 @@ import android.content.Intent;
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.meds.Medicines;
+import com.careloop.patient.notify.Notifications;
 
 /** Taken or Skip pressed on a medicine reminder. */
 public final class DoseActionReceiver extends BroadcastReceiver {
     public static final String ACTION_TAKEN = "com.careloop.patient.DOSE_TAKEN";
     public static final String ACTION_SKIPPED = "com.careloop.patient.DOSE_SKIPPED";
+    public static final String ACTION_SNOOZE = "com.careloop.patient.DOSE_SNOOZE";
     public static final String EXTRA_CLIENT_ID = "client_id";
 
     @Override
     public void onReceive(Context context, Intent intent) {
         String clientId = intent.getStringExtra(EXTRA_CLIENT_ID);
+        if (clientId != null && ACTION_SNOOZE.equals(intent.getAction())) {
+            Context app = context.getApplicationContext();
+            Alarms.snooze(app, clientId);
+            Notifications.cancel(app, Notifications.doseId(clientId));
+            return;
+        }
         String status = ACTION_TAKEN.equals(intent.getAction()) ? Dose.TAKEN
                 : ACTION_SKIPPED.equals(intent.getAction()) ? Dose.SKIPPED : null;
         if (clientId == null || status == null) return;

@@ -99,20 +99,23 @@ public final class Notifications {
         String body = m.instructions == null ? m.dose : ctx.getString(R.string.notif_dose_body, m.dose, m.instructions);
         NotificationCompat.Builder b = base(ctx, Config.CH_DOSES, id, Config.OPEN_MEDICINES,
                 ctx.getString(R.string.notif_dose_title, m.name), body)
-                .addAction(R.drawable.ic_check_circle, ctx.getString(R.string.dose_taken), doseAction(ctx, id, clientId, true))
-                .addAction(R.drawable.ic_close, ctx.getString(R.string.dose_skip), doseAction(ctx, id + 1, clientId, false))
+                .addAction(R.drawable.ic_check_circle, ctx.getString(R.string.dose_taken),
+                        doseAction(ctx, id, 0, clientId, DoseActionReceiver.ACTION_TAKEN))
+                .addAction(R.drawable.ic_close, ctx.getString(R.string.dose_skip),
+                        doseAction(ctx, id, 1, clientId, DoseActionReceiver.ACTION_SKIPPED))
+                .addAction(R.drawable.ic_event, ctx.getString(R.string.dose_snooze),
+                        doseAction(ctx, id, 2, clientId, DoseActionReceiver.ACTION_SNOOZE))
                 .setGroup(Config.CH_DOSES)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setPublicVersion(publicVersion(ctx, Config.CH_DOSES));
         post(ctx, id, b);
     }
 
-    private static PendingIntent doseAction(Context ctx, int requestCode, String clientId, boolean taken) {
+    private static PendingIntent doseAction(Context ctx, int id, int which, String clientId, String action) {
         Intent i = new Intent(ctx, DoseActionReceiver.class)
-                .setAction(taken ? DoseActionReceiver.ACTION_TAKEN : DoseActionReceiver.ACTION_SKIPPED)
+                .setAction(action)
                 .putExtra(DoseActionReceiver.EXTRA_CLIENT_ID, clientId);
-        return PendingIntent.getBroadcast(ctx, requestCode * 2 + (taken ? 0 : 1), i,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return PendingIntent.getBroadcast(ctx, id * 3 + which, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     public static void showMedicinesChanged(Context ctx) {
