@@ -111,6 +111,17 @@ docs/   Contract notes, the acceptance checklist, and screenshots.
 python3 tools/check_contract.py
 ```
 
+Instrumented contract tests run the app's API client against the demo server on a device: the headers on
+every call, ETags and 304, reject codes, 413, 401 UNAUTHORIZED and ENROLLMENT_ENDED, 422, repeated requests,
+and the model file's sha256.
+
+```
+ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest
+```
+
+Run them on an emulator only. The test run installs and then uninstalls CareLoop on the device, so on your own
+phone it would delete your enrollment.
+
 `check_contract.py` checks that only one class opens a network connection, that every path is `/v1/enroll`
 or under `/v1/me`, that log calls print no values, that every notification has a lock-screen version, the
 permissions (no exact alarms, phone, calendar, or Health Connect writes in release), plain HTTP only in debug,

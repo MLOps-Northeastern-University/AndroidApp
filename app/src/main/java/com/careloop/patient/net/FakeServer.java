@@ -77,9 +77,12 @@ public final class FakeServer implements Transport {
     private volatile boolean offline;
     private volatile boolean serverErrors;
 
-    FakeServer(Context app) {
+    FakeServer(Context app) { this(app, "fake_server.json"); }
+
+    /** Tests use their own state file, so they never touch the demo patient. */
+    FakeServer(Context app, String stateFile) {
         this.app = app;
-        this.file = new AtomicFile(new java.io.File(app.getFilesDir(), "fake_server.json"));
+        this.file = new AtomicFile(new java.io.File(app.getFilesDir(), stateFile));
     }
 
     public void setPushSink(PushSink sink) { this.pushSink = sink; }
