@@ -131,15 +131,17 @@ public final class Notifications {
         String title = rule.title != null ? rule.title
                 : ctx.getString(SafetyRule.SHOW_CALL_911.equals(rule.show) ? R.string.help_911_title
                 : SafetyRule.SHOW_CALL_CARE_TEAM.equals(rule.show) ? R.string.help_team_title : R.string.help_info_title);
+        NotificationCompat.Builder b = base(ctx, Config.CH_HELP, Config.NOTIF_SAFETY, Config.OPEN_HELP, title,
+                ctx.getString(R.string.notif_help_body));
+        // base() made a PendingIntent with the same request code, and Android keeps one per code, so this must
+        // come after it: FLAG_UPDATE_CURRENT then leaves the rule id in, and the tap opens Help, not Today.
         Intent intent = new Intent(ctx, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(Config.EXTRA_OPEN, Config.OPEN_HELP)
                 .putExtra(Config.EXTRA_RULE_ID, rule.id);
         PendingIntent pi = PendingIntent.getActivity(ctx, Config.NOTIF_SAFETY, intent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        NotificationCompat.Builder b = base(ctx, Config.CH_HELP, Config.NOTIF_SAFETY, Config.OPEN_TODAY, title,
-                ctx.getString(R.string.notif_help_body))
-                .setContentIntent(pi)
+        b.setContentIntent(pi)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setPublicVersion(publicVersion(ctx, Config.CH_HELP));
