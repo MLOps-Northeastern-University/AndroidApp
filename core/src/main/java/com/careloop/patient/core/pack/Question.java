@@ -1,0 +1,45 @@
+package com.careloop.patient.core.pack;
+
+import com.careloop.patient.core.json.Js;
+
+import org.json.JSONObject;
+
+import java.util.Collections;
+import java.util.List;
+
+/** One question in a pack's questionnaire. */
+public final class Question {
+    public static final String CHOICE = "choice";   // one option, answer is a string
+    public static final String MULTI = "multi";     // any options, answer is a list of strings
+    public static final String NUMBER = "number";   // answer is a number between min and max
+    public static final String TEXT = "text";       // free text, at most 500 characters
+
+    public final String id;
+    public final String type;
+    public final String text;
+    public final List<String> options;
+    public final Double min;   // number questions only, may be null
+    public final Double max;
+    public final String unit;  // number questions only, may be null
+
+    public Question(String id, String type, String text, List<String> options, Double min, Double max, String unit) {
+        this.id = id;
+        this.type = type == null ? CHOICE : type;
+        this.text = text == null ? "" : text;
+        this.options = options == null ? Collections.<String>emptyList() : options;
+        this.min = min;
+        this.max = max;
+        this.unit = unit;
+    }
+
+    public static Question parse(JSONObject o) {
+        return new Question(Js.str(o, "id"), Js.str(o, "type"), Js.str(o, "text"), Js.strings(o, "options"),
+                Js.num(o, "min"), Js.num(o, "max"), Js.str(o, "unit"));
+    }
+
+    /** True for a type this app can render. Unknown types are left out of the check-in. */
+    public boolean isSupported() {
+        if (CHOICE.equals(type) || MULTI.equals(type)) return !options.isEmpty();
+        return NUMBER.equals(type) || TEXT.equals(type);
+    }
+}

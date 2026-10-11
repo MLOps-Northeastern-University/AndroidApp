@@ -1,0 +1,53 @@
+{
+  "version": 7,
+  "patient": { "first_name": "Ayush", "preferred_name": "Ayush",
+               "phone": "(617) 555-0101", "email": null },
+  "monitoring": { "start_date": "2026-11-02", "end_date": "2026-12-31", "status": "active" },
+  "care_team": { "doctor": "Dr. Priya Raman", "hospital": "Charles River Medical Center",
+                 "clinic_phone": "(617) 555-0142", "hours": "8 AM to 8 PM" },
+  "conditions": [ { "pack_id": "diabetes_t2", "pack_version": 1 } ],
+  "packs": [ {
+    "id": "diabetes_t2",
+    "version": 1,
+    "metrics": ["blood_glucose", "steps", "sleep", "heart_rate"],
+    "questionnaire": {
+      "ask": "daily 20:00",
+      "questions": [
+        { "id": "meal_size", "type": "choice",
+          "text": "How big was your last meal?",
+          "options": ["Small", "Medium", "Large"] },
+        { "id": "symptoms", "type": "multi",
+          "text": "Do you feel any of these?",
+          "options": ["Shaky", "Very thirsty", "Blurry vision", "None"] }
+      ]
+    },
+    "safety_rules": [
+      { "id": "GLUCOSE_VERY_HIGH",
+        "when": "glucose_mg_dl > 300",
+        "show": "call_care_team" }
+    ],
+    "model": "diabetes-spike",
+    "score_weights": {
+      "model": 0.4, "rules": 0.2,
+      "self_report": 0.2, "adherence": 0.1,
+      "data_gap": 0.1
+    }
+  } ],
+  "prescription": {
+    "version": 4, "updated_at": "2026-11-14T15:20:00Z", "prescribed_by": "Dr. Priya Raman",
+    "medicines": [
+      { "medicine_id": "med_a", "name": "Metformin", "dose": "500 mg", "times_per_day": 2,
+        "times": ["08:00", "20:00"], "start_date": "2026-11-14", "end_date": null,
+        "instructions": "with food" },
+      { "medicine_id": "med_c", "name": "Example C", "dose": "10 mg", "times_per_day": 3,
+        "times": ["08:00", "14:00", "20:00"], "start_date": "2026-11-14", "end_date": "2026-12-14",
+        "instructions": null }
+    ]
+  },
+  "appointments": [
+    { "id": "apt_31", "start": "2026-11-20T15:30:00Z", "end": "2026-11-20T16:00:00Z",
+      "type": "video", "with": "Dr. Priya Raman", "location": null,
+      "video_url": "https://meet.example.com/abc", "status": "confirmed" }
+  ],
+  "settings": { "checkin_time": "20:00", "sync_interval_minutes": 60 }
+}

@@ -1,0 +1,10 @@
+{ "predictions": [
+  { "client_id": "31c7...uuid",
+    "model_id": "diabetes-spike-v5",
+    "pack_id": "diabetes_t2",
+    "made_at": "2026-11-20T18:15:00Z",
+    "inputs": [182, 1.8, 120, 82, 45],
+    "output": [0.71],
+    "nudged": true,
+    "latency_ms": 14 }
+] }

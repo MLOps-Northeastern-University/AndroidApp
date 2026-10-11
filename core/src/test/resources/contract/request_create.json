@@ -1,0 +1,7 @@
+{ "client_id": "5b6c...uuid",
+  "type": "urgent_appointment",
+  "reason": "Sugar above 300 twice today and I feel dizzy",
+  "preferred_times": [
+    "2026-11-15T14:00:00Z",
+    "2026-11-15T19:00:00Z"
+  ] }

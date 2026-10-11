@@ -1,0 +1,6 @@
+{ "model_id": "diabetes-spike-v5",
+  "status": "active",
+  "reason": null,
+  "previous_model_id": "diabetes-spike-v4",
+  "app_version": "1.0.0",
+  "at": "2026-11-20T14:02:00Z" }

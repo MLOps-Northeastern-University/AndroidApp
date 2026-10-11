@@ -1,0 +1,7 @@
+{
+  "accepted": 4,
+  "rejected": [
+    { "index": 4, "client_id": "e81b...uuid",
+      "code": "OUT_OF_RANGE" }
+  ]
+}

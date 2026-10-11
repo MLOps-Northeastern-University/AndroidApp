@@ -1,0 +1,10 @@
+{ "responses": [
+  { "client_id": "a9f3...uuid",
+    "pack_id": "diabetes_t2", "pack_version": 1,
+    "answered_at": "2026-11-14T01:02:00Z",
+    "trigger": "daily",
+    "answers": {
+      "meal_size": "Large",
+      "symptoms": ["Very thirsty"]
+    } }
+] }
