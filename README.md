@@ -83,6 +83,8 @@ it into Health Connect instead, which tests the full read path; other apps can t
 the emulator, and remove it with **Remove demo readings** (or in the Health Connect app: App permissions >
 CareLoop > Delete data). Uninstalling the app may leave its Health Connect records behind.
 
+[docs/DEMO.md](docs/DEMO.md) is a 15-minute walk through every contract feature with the demo server.
+
 To use a real API:
 
 ```
