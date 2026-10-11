@@ -60,8 +60,9 @@ a network error, 500, or 503, a network-constrained one-time sync is queued with
 2. **Dense buckets settle for 15 minutes.** A steps or heart-rate bucket is read once it ended at least 15
    minutes ago, so a watch that syncs a little late is not cut off. The server keeps the first copy of a
    `client_id`, so a bucket never changes after it is sent.
-3. **`local_readings` is an extra local table.** It holds 3 days of readings (sealed) for the model's inputs,
-   the safety rules' recent facts, and the data check. The contract's eight tables are all there as well.
+3. **`local_readings` is an extra local table.** It holds 8 days of readings (sealed) for the model's inputs,
+   the safety rules' recent facts, the data check, and the Today summaries. The contract's eight tables are
+   all there as well.
 4. **Accepted, rejected, and dropped items leave the outbox.** Rejected items will not get better by retrying,
    as the contract says. A 400, 404, or 422 for a whole call (other than 413) also removes those items, with
    the code logged, because sending them again would fail the same way.
@@ -83,6 +84,20 @@ a network error, 500, or 503, a network-constrained one-time sync is queued with
 13. **Native crashes.** A model that crashes the process inside LiteRT is marked `LOAD_FAILED` on the next
     start (`model/LoadGuard`), and the previous version becomes active again.
 14. **Lab PDFs** are drawn in the app and deleted right after they are drawn, not only when the screen closes.
+
+## Additions beyond version 1
+
+**Today summaries.** "Last night" and "Your day" describe the patient's own data next to their usual (the
+median of up to 7 earlier days, shown only with at least 3): time asleep, stages, wake-ups, heart rate while
+awake and asleep, and steps so far. They are computed on the phone from readings it already read and send
+nothing new. They give no score and no good or bad label, which keeps to "the app does not show the risk
+score, or any diagnosis". Before waking up, the card shows the night before, named by its date.
+
+**Synthetic week replay** (debug builds). `tools/make_replay.py` writes eight days of synthetic data
+(simglucose blood sugar; modelled sleep, heart rate, steps, blood pressure, and weight). By default Demo tools
+replays it straight into the app's store and outbox, so the phone's Health Connect is untouched; the model and
+the safety rules run on it as usual. Writing it to Health Connect instead is a switch, meant for the emulator,
+because Health Connect is shared: other apps with read access can see those records until they are removed.
 
 ## Pack fields the app reads
 

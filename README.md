@@ -20,7 +20,8 @@ The thirteen features of contract version 1:
 1. **Enroll**: welcome, consent (what is shared, with whom, until when), the clinic's code, confirm the care
    team, Health Connect access for the pack metrics only, and notifications.
 2. **Today**: day N of the window, today's medicines with Taken buttons, the check-in, the newest messages,
-   the last sync time, and Sync now.
+   the last sync time, and Sync now. Two descriptive cards (an addition to the contract): last night's sleep,
+   and the day's heart rate and steps, each next to the patient's own usual, with no score.
 3. **Health data sync**: every hour in the background, plus a data check that says what is missing.
 4. **Check-in**: the questions from the patient's condition packs, at the pack's time or when the care team
    asks. The pack's safety rules check the answers at once, with no network.
@@ -69,6 +70,13 @@ packs). In a debug build, **You > Demo tools** writes demo readings into Health 
 team: change the prescription, move an appointment, send a message, ask for a check-in, add a lab result,
 roll out or roll back the model, send a bad model file, end monitoring, and turn the connection off.
 
+**Synthetic week.** Demo tools > **Replay the synthetic week** loads eight days of synthetic data: blood sugar
+from simglucose, with sleep, heart rate, steps, blood pressure, and weight. By default it goes straight into
+the app and never touches Health Connect, so it is safe on your own phone. The switch above the button writes
+it into Health Connect instead, which tests the full read path; other apps can then read it, so use that on
+the emulator, and remove it with **Remove demo readings** (or in the Health Connect app: App permissions >
+CareLoop > Delete data). Uninstalling the app may leave its Health Connect records behind.
+
 To use a real API:
 
 ```
@@ -91,8 +99,8 @@ app/    Android: data (Room, sealed with a Keystore key), net (the 17 calls, HTT
         sync (one engine, WorkManager, push handling), health (Health Connect), meds and reminders
         (alarms with setWindow), checkin, safety, requests, model (LiteRT), push (FCM), privacy
         (clean-up at the end), and ui.
-tools/  check_contract.py (static checks for the contract's rules) and make_demo_models.py (writes the
-        demo .tflite models).
+tools/  check_contract.py (static checks for the contract's rules), make_demo_models.py (writes the
+        demo .tflite models), and make_replay.py (writes the synthetic week).
 docs/   Contract notes, the acceptance checklist, and screenshots.
 ```
 
@@ -113,6 +121,13 @@ The demo models are logistic regressions written straight into the TFLite format
 ```
 pip install flatbuffers ai-edge-litert numpy
 python3 tools/make_demo_models.py
+```
+
+The synthetic week is made with simglucose (type 1 physiology, so demo data only):
+
+```
+pip install simglucose "setuptools<81" numpy
+python3 tools/make_replay.py --seed 7
 ```
 
 ## Privacy
