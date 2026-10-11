@@ -101,11 +101,25 @@ public final class Alarms {
             if (!e.isPending()) continue;
             want.put(e.dose.clientId(), e.dose.date.atTime(prefs.reminderTime(e.dose.medicineId, e.dose.time)).atZone(zone).toInstant());
         }
-        for (String key : new HashSet<>(sp(app).getStringSet(KIND_DOSE, new HashSet<>()))) {
-            if (!want.containsKey(key)) cancel(app, KIND_DOSE, key);
+        reconcile(app, KIND_DOSE, want);
+    }
+
+    /**
+     * Makes the set alarms of one kind match {@code want}: sets the ones ahead (replacing the old time), and
+     * cancels the ones no longer wanted. One whose time passed less than a window ago is left alone, since
+     * setWindow may not have fired it yet; older ones have fired or are stale and are cancelled.
+     */
+    static synchronized void reconcile(Context app, String kind, Map<String, Instant> want) {
+        Instant now = Instant.now();
+        Instant windowStart = now.minusMillis(WINDOW_MS);
+        for (String key : new HashSet<>(sp(app).getStringSet(kind, new HashSet<>()))) {
+            Instant at = want.get(key);
+            boolean ahead = at != null && at.isAfter(now);
+            boolean waiting = at != null && !ahead && at.isAfter(windowStart);
+            if (!ahead && !waiting) cancel(app, kind, key);
         }
         for (Map.Entry<String, Instant> e : want.entrySet()) {
-            if (e.getValue().isAfter(now)) set(app, KIND_DOSE, e.getKey(), e.getValue());
+            if (e.getValue().isAfter(now)) set(app, kind, e.getKey(), e.getValue());
         }
     }
 
@@ -128,34 +142,33 @@ public final class Alarms {
     /** The next daily check-in: today if its time is still ahead and it is not done yet, else tomorrow. */
     public static void rescheduleCheckIn(Context ctx) {
         Context app = ctx.getApplicationContext();
-        cancelKind(app, KIND_CHECKIN);
         Prefs prefs = Prefs.get(app);
         CarePlan plan = LocalStore.get(app).carePlan();
-        if (!prefs.isEnrolled() || prefs.isEnded() || plan == null) return;
-        LocalTime t = CheckIns.dailyTime(plan);
-        if (t == null || plan.questions().isEmpty()) return;
-        ZoneId zone = ZoneId.systemDefault();
-        LocalDate day = LocalDate.now(zone);
-        Instant at = day.atTime(t).atZone(zone).toInstant();
-        if (!at.isAfter(Instant.now()) || CheckIns.doneToday(app)) {
-            day = day.plusDays(1);
-            at = day.atTime(t).atZone(zone).toInstant();
+        LocalTime t = plan == null ? null : CheckIns.dailyTime(plan);
+        Map<String, Instant> want = new HashMap<>();
+        if (prefs.isEnrolled() && !prefs.isEnded() && t != null && !plan.questions().isEmpty()) {
+            ZoneId zone = ZoneId.systemDefault();
+            LocalDate today = LocalDate.now(zone);
+            if (!CheckIns.doneToday(app)) want.put(today.toString(), today.atTime(t).atZone(zone).toInstant());
+            want.put(today.plusDays(1).toString(), today.plusDays(1).atTime(t).atZone(zone).toInstant());
         }
-        set(app, KIND_CHECKIN, day.toString(), at);
+        reconcile(app, KIND_CHECKIN, want);
     }
 
     /** The day before and 2 hours before each upcoming appointment that is not cancelled. */
     public static void rescheduleAppointments(Context ctx) {
         Context app = ctx.getApplicationContext();
-        cancelKind(app, KIND_APPOINTMENT);
         Prefs prefs = Prefs.get(app);
         CarePlan plan = LocalStore.get(app).carePlan();
-        if (!prefs.isEnrolled() || prefs.isEnded() || plan == null) return;
-        for (Appointment a : plan.appointments) {
-            if (a.isCancelled() || a.start == null || a.id == null) continue;
-            set(app, KIND_APPOINTMENT, a.id + "_" + DAY_BEFORE, a.start.minus(Duration.ofHours(24)));
-            set(app, KIND_APPOINTMENT, a.id + "_" + TWO_HOURS, a.start.minus(Duration.ofHours(2)));
+        Map<String, Instant> want = new HashMap<>();
+        if (prefs.isEnrolled() && !prefs.isEnded() && plan != null) {
+            for (Appointment a : plan.appointments) {
+                if (a.isCancelled() || a.start == null || a.id == null) continue;
+                want.put(a.id + "_" + DAY_BEFORE, a.start.minus(Duration.ofHours(24)));
+                want.put(a.id + "_" + TWO_HOURS, a.start.minus(Duration.ofHours(2)));
+            }
         }
+        reconcile(app, KIND_APPOINTMENT, want);
     }
 
     /** The dose reminder again in 10 minutes. The receiver shows it only if the dose is still not marked. */
