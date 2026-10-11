@@ -20,8 +20,9 @@ public final class Config {
 
     // Health Connect: re-read this far back each sync; client ids make it safe.
     public static final int REREAD_DAYS = 2;
-    // Readings kept on the phone for the model's inputs and the Today screen.
-    public static final int LOCAL_READING_DAYS = 3;
+    // Readings kept on the phone (sealed) for the model's inputs, the safety rules, and the Today summaries,
+    // which compare with the patient's usual over the 7 days before.
+    public static final int LOCAL_READING_DAYS = 8;
     // A sync started when the app opens is skipped if the last one was this recent.
     public static final long OPEN_SYNC_MIN_INTERVAL_MS = 2L * 60L * 1000L;
 

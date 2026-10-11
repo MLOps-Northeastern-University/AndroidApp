@@ -175,6 +175,34 @@
     <string name="today_checkin_done">Done for today. Thank you.</string>
     <string name="today_checkin_now">Check in now</string>
     <string name="today_add_reading">Add a reading</string>
+    <string name="sleep_title">Last night</string>
+    <string name="sleep_title_date">Your last sleep, %1$s</string>
+    <string name="sleep_asleep">%1$s asleep</string>
+    <string name="sleep_times">%1$s to %2$s</string>
+    <plurals name="sleep_wakes">
+        <item quantity="one">%1$d wake-up</item>
+        <item quantity="other">%1$d wake-ups</item>
+    </plurals>
+    <string name="sleep_legend">Deep %1$s · Light %2$s · REM %3$s · Awake %4$s</string>
+    <string name="sleep_same">About your usual (%1$s).</string>
+    <string name="sleep_less">%1$s less than your usual (%2$s).</string>
+    <string name="sleep_more">%1$s more than your usual (%2$s).</string>
+    <string name="sleep_no_usual">Your usual shows after 3 nights.</string>
+    <string name="sleep_deep_less">Less deep sleep than your usual.</string>
+    <string name="sleep_deep_more">More deep sleep than your usual.</string>
+    <string name="day_title">Your day</string>
+    <string name="day_heart">Heart rate today: %1$d to %2$d bpm, average %3$d.</string>
+    <string name="day_heart_asleep">While asleep: %1$d bpm on average.</string>
+    <string name="day_heart_asleep_same">While asleep: %1$d bpm on average, about your usual.</string>
+    <string name="day_heart_asleep_more">While asleep: %1$d bpm on average, higher than your usual %2$d.</string>
+    <string name="day_heart_asleep_less">While asleep: %1$d bpm on average, lower than your usual %2$d.</string>
+    <string name="day_steps">%1$s steps so far.</string>
+    <string name="day_steps_usual">%1$s steps so far. By this time you usually have %2$s.</string>
+    <string name="day_steps_same">%1$s steps so far, about your usual for this time of day.</string>
+    <string name="day_note">Your own numbers, compared with your last 7 days. Your care team sees the details.</string>
+    <string name="duration_min">%1$d min</string>
+    <string name="duration_h">%1$d h</string>
+    <string name="duration_h_min">%1$d h %2$d min</string>
 
     <!-- Manual readings -->
     <string name="reading_title">Add a reading</string>

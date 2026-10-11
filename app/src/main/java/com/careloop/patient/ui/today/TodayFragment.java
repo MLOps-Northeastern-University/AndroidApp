@@ -4,6 +4,10 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.content.Context;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -20,6 +24,11 @@ import com.careloop.patient.R;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.plan.Monitoring;
 import com.careloop.patient.core.reading.DataCheck;
+import com.careloop.patient.core.reading.Metric;
+import com.careloop.patient.core.summary.Compare;
+import com.careloop.patient.core.summary.DaySummary;
+import com.careloop.patient.core.summary.SleepSummary;
+import com.careloop.patient.ui.widget.StageBarView;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.databinding.FragmentTodayBinding;
 import com.careloop.patient.databinding.ItemDoseBinding;
@@ -30,8 +39,10 @@ import com.careloop.patient.sync.WorkScheduler;
 import com.careloop.patient.ui.Format;
 import com.careloop.patient.ui.Links;
 
+import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 
 public class TodayFragment extends Fragment {
@@ -100,6 +111,8 @@ public class TodayFragment extends Fragment {
         renderWindow(plan);
         renderMedicines(s);
         renderCheckIn(s);
+        renderSleep(s.sleep);
+        renderDay(s.plan, s.day);
         binding.todayMessages.setVisibility(s.messages.isEmpty() ? View.GONE : View.VISIBLE);
         binding.todayMessagesList.removeAllViews();
         for (LocalStore.MessageEntry e : s.messages) {
@@ -156,6 +169,90 @@ public class TodayFragment extends Fragment {
         else if (s.checkInTime != null) binding.checkinText.setText(getString(R.string.today_checkin_at, Format.time(s.checkInTime)));
         else binding.checkinText.setText(R.string.today_checkin_any);
         binding.checkinNow.setVisibility(hasQuestions && !s.checkInDone ? View.VISIBLE : View.GONE);
+    }
+
+    /**
+     * Descriptive only: what the most recent finished night was, next to the patient's usual. No score. Before
+     * waking up (or with no new session yet) this is the night before, named by its date.
+     */
+    private void renderSleep(SleepSummary sl) {
+        binding.sleepCard.setVisibility(sl == null || sl.asleepMin == 0 ? View.GONE : View.VISIBLE);
+        if (sl == null || sl.asleepMin == 0) return;
+        Context c = requireContext();
+        ZoneId z = ZoneId.systemDefault();
+        LocalDate today = LocalDate.now(z);
+        binding.sleepTitle.setText(sl.endedOn(today, z) ? getString(R.string.sleep_title)
+                : getString(R.string.sleep_title_date, Format.dayDate(sl.end.atZone(z).toLocalDate())));
+        binding.sleepAsleep.setText(getString(R.string.sleep_asleep, Format.duration(c, sl.asleepMin)));
+        ZoneId zone = ZoneId.systemDefault();
+        String times = getString(R.string.sleep_times, Format.time(sl.start.atZone(zone).toLocalTime()),
+                Format.time(sl.end.atZone(zone).toLocalTime()));
+        if (sl.wakeCount != null) {
+            times += " · " + getResources().getQuantityString(R.plurals.sleep_wakes, sl.wakeCount, sl.wakeCount);
+        }
+        binding.sleepTimes.setText(times);
+        binding.sleepBar.setStages(sl.deepMin, sl.lightMin, sl.remMin, sl.awakeMin);
+        binding.sleepLegend.setText(legend(c, sl));
+        StringBuilder cmp = new StringBuilder();
+        String usual = sl.usualAsleepMin == null ? null : Format.duration(c, (int) Math.round(sl.usualAsleepMin));
+        int diff = sl.usualAsleepMin == null ? 0 : (int) Math.round(Math.abs(sl.asleepMin - sl.usualAsleepMin));
+        switch (sl.asleepCompared()) {
+            case Compare.SAME: cmp.append(getString(R.string.sleep_same, usual)); break;
+            case Compare.LESS: cmp.append(getString(R.string.sleep_less, Format.duration(c, diff), usual)); break;
+            case Compare.MORE: cmp.append(getString(R.string.sleep_more, Format.duration(c, diff), usual)); break;
+            default: cmp.append(getString(R.string.sleep_no_usual)); break;
+        }
+        if (sl.deepCompared() == Compare.LESS) cmp.append(' ').append(getString(R.string.sleep_deep_less));
+        else if (sl.deepCompared() == Compare.MORE) cmp.append(' ').append(getString(R.string.sleep_deep_more));
+        binding.sleepCompare.setText(cmp);
+    }
+
+    /** "Deep 1 h 40 min · Light ..." with a coloured square before each stage, matching the bar. */
+    private CharSequence legend(Context c, SleepSummary sl) {
+        String text = getString(R.string.sleep_legend, Format.duration(c, sl.deepMin), Format.duration(c, sl.lightMin),
+                Format.duration(c, sl.remMin), Format.duration(c, sl.awakeMin));
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        int[] colors = StageBarView.colors(binding.getRoot());
+        String[] parts = text.split(" · ");
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) sb.append("   ");
+            int at = sb.length();
+            sb.append("■ ");
+            if (i < colors.length) sb.setSpan(new ForegroundColorSpan(colors[i]), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.append(parts[i].replace(' ', '\u00A0'));   // wrap between stages, never inside one
+        }
+        return sb;
+    }
+
+    private void renderDay(CarePlan plan, DaySummary d) {
+        boolean show = d != null && (d.hasHeart() || d.steps > 0);
+        binding.dayCard.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return;
+        boolean heart = plan.metrics().contains(Metric.HEART_RATE);
+        binding.dayHeart.setVisibility(heart && d.hrAverage != null ? View.VISIBLE : View.GONE);
+        if (d.hrAverage != null) binding.dayHeart.setText(getString(R.string.day_heart, d.hrLow, d.hrHigh, d.hrAverage));
+        binding.dayHeartAsleep.setVisibility(heart && d.hrAsleep != null ? View.VISIBLE : View.GONE);
+        if (d.hrAsleep != null) {
+            int usual = d.usualHrAsleep == null ? 0 : (int) Math.round(d.usualHrAsleep);
+            switch (d.asleepHrCompared()) {
+                case Compare.SAME: binding.dayHeartAsleep.setText(getString(R.string.day_heart_asleep_same, d.hrAsleep)); break;
+                case Compare.MORE: binding.dayHeartAsleep.setText(getString(R.string.day_heart_asleep_more, d.hrAsleep, usual)); break;
+                case Compare.LESS: binding.dayHeartAsleep.setText(getString(R.string.day_heart_asleep_less, d.hrAsleep, usual)); break;
+                default: binding.dayHeartAsleep.setText(getString(R.string.day_heart_asleep, d.hrAsleep)); break;
+            }
+        }
+        boolean steps = plan.metrics().contains(Metric.STEPS);
+        binding.daySteps.setVisibility(steps ? View.VISIBLE : View.GONE);
+        NumberFormat nf = NumberFormat.getIntegerInstance();
+        String now = nf.format(d.steps);
+        switch (d.stepsCompared()) {
+            case Compare.SAME: binding.daySteps.setText(getString(R.string.day_steps_same, now)); break;
+            case Compare.LESS:
+            case Compare.MORE:
+                binding.daySteps.setText(getString(R.string.day_steps_usual, now, nf.format(Math.round(d.usualStepsByNow))));
+                break;
+            default: binding.daySteps.setText(getString(R.string.day_steps, now)); break;
+        }
     }
 
     private void renderCheck(List<DataCheck.Problem> problems) {

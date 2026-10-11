@@ -54,6 +54,14 @@ public final class Format {
         return dayDate(z.toLocalDate()) + ", " + time(z.toLocalTime());
     }
 
+    /** "6 h 40 min", "45 min" */
+    public static String duration(Context ctx, int minutes) {
+        int m = Math.max(0, minutes);
+        if (m < 60) return ctx.getString(R.string.duration_min, m);
+        if (m % 60 == 0) return ctx.getString(R.string.duration_h, m / 60);
+        return ctx.getString(R.string.duration_h_min, m / 60, m % 60);
+    }
+
     /** "just now", "5 minutes ago" */
     public static CharSequence ago(Context ctx, long epochMs) {
         long now = System.currentTimeMillis();

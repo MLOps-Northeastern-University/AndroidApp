@@ -14,9 +14,16 @@ import com.careloop.patient.core.reading.DataCheck;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.health.DataCheckProbe;
 
+import com.careloop.patient.Config;
 import com.careloop.patient.checkin.CheckIns;
+import com.careloop.patient.core.reading.Metric;
+import com.careloop.patient.core.reading.Reading;
+import com.careloop.patient.core.summary.DaySummary;
+import com.careloop.patient.core.summary.SleepSummary;
 import com.careloop.patient.core.pack.CheckInResponse;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -36,6 +43,8 @@ public class TodayViewModel extends AndroidViewModel {
         public boolean checkInDone;
         public LocalTime checkInTime;
         public List<LocalStore.MessageEntry> messages = Collections.emptyList();
+        public SleepSummary sleep;   // null when there is no session from last night, or sleep is not in the plan
+        public DaySummary day;       // null when neither heart rate nor steps is in the plan
     }
 
     private final MutableLiveData<State> state = new MutableLiveData<>();
@@ -64,6 +73,12 @@ public class TodayViewModel extends AndroidViewModel {
             s.checkInAsked = CheckInResponse.TRIGGER_CARE_TEAM.equals(p.pendingCheckInTrigger());
             s.checkInDone = CheckIns.doneToday(app) && !s.checkInAsked;
             s.checkInTime = CheckIns.dailyTime(s.plan);
+            Instant now = Instant.now();
+            List<Reading> recent = store.readingsSince(now.minus(Duration.ofDays(Config.LOCAL_READING_DAYS)));
+            if (s.plan.metrics().contains(Metric.SLEEP_SESSION)) s.sleep = SleepSummary.latest(recent, now);
+            if (s.plan.metrics().contains(Metric.HEART_RATE) || s.plan.metrics().contains(Metric.STEPS)) {
+                s.day = DaySummary.of(recent, now, zone);
+            }
             List<LocalStore.MessageEntry> all = store.messages();
             s.messages = all.subList(0, Math.min(2, all.size()));
             state.postValue(s);

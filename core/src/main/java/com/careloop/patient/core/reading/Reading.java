@@ -183,6 +183,22 @@ public final class Reading {
 
     public Instant start() { return Js.instant(body, "start"); }
 
+    /** Minutes in one sleep stage ("deep", "light", "rem", "awake"), or null when this is not a sleep session. */
+    public Integer stageMinutes(String stage) {
+        JSONObject s = Js.obj(body, "stages_min");
+        Double v = s == null ? null : Js.num(s, stage);
+        return v == null ? null : v.intValue();
+    }
+
+    /** Wake-ups in a sleep session, or null when unknown. */
+    public Integer wakeCount() {
+        Double v = Js.num(body, "wake_count");
+        return v == null ? null : v.intValue();
+    }
+
+    /** The highest value in a heart-rate bucket, or null. */
+    public Double max() { return Js.num(body, "max"); }
+
     public Long count() {
         Double c = Js.num(body, "count");
         return c == null ? null : c.longValue();
