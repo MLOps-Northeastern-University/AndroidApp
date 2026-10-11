@@ -8,10 +8,14 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 
 import com.careloop.patient.Prefs;
+import com.careloop.patient.checkin.CheckIns;
+import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.data.LocalStore;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.Set;
@@ -25,6 +29,7 @@ public final class Alarms {
     private Alarms() {}
 
     public static final String KIND_DOSE = "dose";
+    public static final String KIND_CHECKIN = "checkin";
     static final long WINDOW_MS = Duration.ofMinutes(15).toMillis();
     private static final Duration DOSE_HORIZON = Duration.ofHours(48);
     private static final String FILE = "careloop_alarms";
@@ -82,9 +87,29 @@ public final class Alarms {
         }
     }
 
+    /** The next daily check-in: today if its time is still ahead and it is not done yet, else tomorrow. */
+    public static void rescheduleCheckIn(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        cancelKind(app, KIND_CHECKIN);
+        Prefs prefs = Prefs.get(app);
+        CarePlan plan = LocalStore.get(app).carePlan();
+        if (!prefs.isEnrolled() || prefs.isEnded() || plan == null) return;
+        LocalTime t = CheckIns.dailyTime(plan);
+        if (t == null || plan.questions().isEmpty()) return;
+        ZoneId zone = ZoneId.systemDefault();
+        LocalDate day = LocalDate.now(zone);
+        Instant at = day.atTime(t).atZone(zone).toInstant();
+        if (!at.isAfter(Instant.now()) || CheckIns.doneToday(app)) {
+            day = day.plusDays(1);
+            at = day.atTime(t).atZone(zone).toInstant();
+        }
+        set(app, KIND_CHECKIN, day.toString(), at);
+    }
+
     /** Sets every alarm again: after a boot, a time change, or a new care plan. */
     public static void rescheduleAll(Context ctx) {
         rescheduleDoses(ctx);
+        rescheduleCheckIn(ctx);
     }
 
     public static void cancelAll(Context ctx) {

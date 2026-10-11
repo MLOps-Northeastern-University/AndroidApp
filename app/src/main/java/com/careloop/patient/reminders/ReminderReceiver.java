@@ -7,6 +7,8 @@ import android.net.Uri;
 
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Prefs;
+import com.careloop.patient.checkin.CheckIns;
+import com.careloop.patient.core.pack.CheckInResponse;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.plan.Medicine;
 import com.careloop.patient.data.LocalStore;
@@ -42,6 +44,13 @@ public final class ReminderReceiver extends BroadcastReceiver {
             if (e == null || !e.isPending() || plan == null) return;
             Medicine m = plan.prescription.medicine(e.dose.medicineId);
             if (m != null) Notifications.showDose(app, key, m);
+        } else if (Alarms.KIND_CHECKIN.equals(kind)) {
+            if (!CheckIns.doneToday(app)) {
+                Prefs p = Prefs.get(app);
+                if (p.pendingCheckInTrigger() == null) p.setPendingCheckInTrigger(CheckInResponse.TRIGGER_DAILY);
+                Notifications.showCheckIn(app, CheckInResponse.TRIGGER_CARE_TEAM.equals(p.pendingCheckInTrigger()));
+            }
+            Alarms.rescheduleCheckIn(app);
         }
     }
 }

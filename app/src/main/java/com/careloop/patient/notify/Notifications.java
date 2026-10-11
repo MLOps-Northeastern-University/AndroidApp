@@ -16,6 +16,7 @@ import com.careloop.patient.Config;
 import com.careloop.patient.MainActivity;
 import com.careloop.patient.R;
 import com.careloop.patient.core.api.Message;
+import com.careloop.patient.core.pack.SafetyRule;
 import com.careloop.patient.core.plan.Medicine;
 import com.careloop.patient.reminders.DoseActionReceiver;
 
@@ -116,6 +117,26 @@ public final class Notifications {
                 ctx.getString(R.string.notif_meds_changed_body))
                 .setPublicVersion(publicVersion(ctx, Config.CH_DOSES));
         post(ctx, Config.NOTIF_MEDICINES_CHANGED, b);
+    }
+
+    /** A safety rule matched a new reading. The title comes from the pack; no reading value is shown. */
+    public static void showHelp(Context ctx, SafetyRule rule) {
+        String title = rule.title != null ? rule.title
+                : ctx.getString(SafetyRule.SHOW_CALL_911.equals(rule.show) ? R.string.help_911_title
+                : SafetyRule.SHOW_CALL_CARE_TEAM.equals(rule.show) ? R.string.help_team_title : R.string.help_info_title);
+        Intent intent = new Intent(ctx, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(Config.EXTRA_OPEN, Config.OPEN_HELP)
+                .putExtra(Config.EXTRA_RULE_ID, rule.id);
+        PendingIntent pi = PendingIntent.getActivity(ctx, Config.NOTIF_SAFETY, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        NotificationCompat.Builder b = base(ctx, Config.CH_HELP, Config.NOTIF_SAFETY, Config.OPEN_TODAY, title,
+                ctx.getString(R.string.notif_help_body))
+                .setContentIntent(pi)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPublicVersion(publicVersion(ctx, Config.CH_HELP));
+        post(ctx, Config.NOTIF_SAFETY, b);
     }
 
     public static void cancel(Context ctx, int id) {

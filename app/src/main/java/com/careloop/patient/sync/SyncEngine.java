@@ -20,7 +20,9 @@ import com.careloop.patient.crypto.TokenStore;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.health.HealthConnectGateway;
 import com.careloop.patient.health.ReadingsCollector;
+import com.careloop.patient.checkin.CheckIns;
 import com.careloop.patient.meds.Medicines;
+import com.careloop.patient.safety.Safety;
 import com.careloop.patient.net.ApiException;
 import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.net.CareLoopApi;
@@ -156,6 +158,7 @@ public final class SyncEngine {
         List<Reading> fresh = new ArrayList<>();
         for (Reading x : r.readings) if (!known.contains(x.clientId)) fresh.add(x);
         queueReadings(store, fresh);
+        Safety.checkDeviceReadings(app, plan, fresh, now);
         Log.i(Config.TAG, "health connect: " + r.readings.size() + " read, " + fresh.size() + " new, "
                 + r.notPermitted.size() + " metrics off, " + r.failedMetrics + " failed");
         return fresh.size();
@@ -294,6 +297,7 @@ public final class SyncEngine {
             if (!first) {
                 for (Message m : fresh) {
                     if (Message.REQUEST_UPDATE.equals(m.type)) requestMessage = true;
+                    if (Message.CHECKIN_REQUEST.equals(m.type)) CheckIns.markRequested(app);
                 }
                 if (fresh.size() > 3) Notifications.showMessages(app, fresh.size());
                 else for (Message m : fresh) Notifications.showMessage(app, m);

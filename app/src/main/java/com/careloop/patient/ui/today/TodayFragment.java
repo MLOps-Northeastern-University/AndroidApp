@@ -49,6 +49,8 @@ public class TodayFragment extends Fragment {
         binding.todayRefresh.setOnRefreshListener(this::syncNow);
         binding.todaySyncNow.setOnClickListener(v -> syncNow());
         binding.checkFix.setOnClickListener(v -> Links.openHealthConnect(this));
+        binding.checkinNow.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.checkInFragment));
+        binding.addReading.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.manualReadingFragment));
         binding.todayMedsAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.medicinesFragment));
         binding.todayMedsChanged.medsChangedOpen.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(R.id.medicinesChangedFragment));
@@ -94,6 +96,7 @@ public class TodayFragment extends Fragment {
 
         renderWindow(plan);
         renderMedicines(s);
+        renderCheckIn(s);
         renderCheck(s.problems);
     }
 
@@ -136,6 +139,15 @@ public class TodayFragment extends Fragment {
             done.setPadding(0, 16, 0, 0);
             binding.todayMedsList.addView(done);
         }
+    }
+
+    private void renderCheckIn(TodayViewModel.State s) {
+        boolean hasQuestions = !s.plan.questions().isEmpty();
+        if (s.checkInAsked) binding.checkinText.setText(R.string.today_checkin_asked);
+        else if (s.checkInDone) binding.checkinText.setText(R.string.today_checkin_done);
+        else if (s.checkInTime != null) binding.checkinText.setText(getString(R.string.today_checkin_at, Format.time(s.checkInTime)));
+        else binding.checkinText.setText(R.string.today_checkin_any);
+        binding.checkinNow.setVisibility(hasQuestions && !s.checkInDone ? View.VISIBLE : View.GONE);
     }
 
     private void renderCheck(List<DataCheck.Problem> problems) {

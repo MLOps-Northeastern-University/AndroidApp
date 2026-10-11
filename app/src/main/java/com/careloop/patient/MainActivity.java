@@ -112,8 +112,7 @@ public class MainActivity extends AppCompatActivity {
         String open = intent.getStringExtra(Config.EXTRA_OPEN);
         Prefs p = Prefs.get(this);
         if (open == null || !p.isOnboardingDone() || p.isEnded()) return;
-        int dest = OpenTargets.destination(open);
-        if (dest != 0) nav.navigate(dest);
+        OpenTargets.open(nav, open, intent);
     }
 
     private int resolveStart() {

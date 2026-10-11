@@ -35,6 +35,8 @@ public final class Config {
     public static final String OPEN_CARE = "care";
     public static final String OPEN_LABS = "labs";
     public static final String OPEN_REQUESTS = "requests";
+    public static final String OPEN_HELP = "help";
+    public static final String EXTRA_RULE_ID = "rule_id";
 
     // Notification channels and ids
     public static final String CH_DOSES = "doses";

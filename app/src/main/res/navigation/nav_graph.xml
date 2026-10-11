@@ -69,6 +69,30 @@
         android:name="com.careloop.patient.ui.meds.MedicinesChangedFragment" />
 
     <fragment
+        android:id="@+id/checkInFragment"
+        android:name="com.careloop.patient.ui.checkin.CheckInFragment">
+        <action
+            android:id="@+id/action_check_in_to_help"
+            app:destination="@id/helpFragment"
+            app:popUpTo="@id/checkInFragment"
+            app:popUpToInclusive="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/manualReadingFragment"
+        android:name="com.careloop.patient.ui.reading.ManualReadingFragment">
+        <action
+            android:id="@+id/action_manual_reading_to_help"
+            app:destination="@id/helpFragment"
+            app:popUpTo="@id/manualReadingFragment"
+            app:popUpToInclusive="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/helpFragment"
+        android:name="com.careloop.patient.ui.help.HelpFragment" />
+
+    <fragment
         android:id="@+id/youFragment"
         android:name="com.careloop.patient.ui.you.YouFragment" />
 

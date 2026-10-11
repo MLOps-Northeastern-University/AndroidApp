@@ -1,15 +1,24 @@
 package com.careloop.patient;
 
-/** Maps an "open" value (from a notification or a message's action) to a screen. Unknown values open Today. */
+import android.content.Intent;
+
+import androidx.navigation.NavController;
+
+import com.careloop.patient.ui.help.HelpFragment;
+
+/** Opens the screen named by an "open" value (from a notification or a message's action). Unknown values open Today. */
 final class OpenTargets {
     private OpenTargets() {}
 
-    static int destination(String open) {
+    static void open(NavController nav, String open, Intent intent) {
         switch (open) {
-            case Config.OPEN_TODAY: return R.id.todayFragment;
-            case Config.OPEN_MEDICINES: return R.id.medicinesFragment;
-            case Config.OPEN_MEDICINES_CHANGED: return R.id.medicinesChangedFragment;
-            default: return R.id.todayFragment;
+            case Config.OPEN_MEDICINES: nav.navigate(R.id.medicinesFragment); break;
+            case Config.OPEN_MEDICINES_CHANGED: nav.navigate(R.id.medicinesChangedFragment); break;
+            case Config.OPEN_CHECKIN: nav.navigate(R.id.checkInFragment); break;
+            case Config.OPEN_HELP:
+                nav.navigate(R.id.helpFragment, HelpFragment.args(intent.getStringExtra(Config.EXTRA_RULE_ID)));
+                break;
+            default: nav.navigate(R.id.todayFragment); break;
         }
     }
 }

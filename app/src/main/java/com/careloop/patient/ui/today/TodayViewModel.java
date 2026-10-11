@@ -14,7 +14,11 @@ import com.careloop.patient.core.reading.DataCheck;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.health.DataCheckProbe;
 
+import com.careloop.patient.checkin.CheckIns;
+import com.careloop.patient.core.pack.CheckInResponse;
+
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
@@ -28,6 +32,9 @@ public class TodayViewModel extends AndroidViewModel {
         public List<DataCheck.Problem> problems = Collections.emptyList();
         public List<LocalStore.DoseEntry> dosesToday = Collections.emptyList();
         public boolean medicinesChanged;
+        public boolean checkInAsked;
+        public boolean checkInDone;
+        public LocalTime checkInTime;
     }
 
     private final MutableLiveData<State> state = new MutableLiveData<>();
@@ -53,6 +60,9 @@ public class TodayViewModel extends AndroidViewModel {
             LocalDate today = LocalDate.now(zone);
             s.dosesToday = store.doses(today.atStartOfDay(zone).toInstant(), today.plusDays(1).atStartOfDay(zone).toInstant());
             s.medicinesChanged = store.medicinesChanged();
+            s.checkInAsked = CheckInResponse.TRIGGER_CARE_TEAM.equals(p.pendingCheckInTrigger());
+            s.checkInDone = CheckIns.doneToday(app) && !s.checkInAsked;
+            s.checkInTime = CheckIns.dailyTime(s.plan);
             state.postValue(s);
         });
     }

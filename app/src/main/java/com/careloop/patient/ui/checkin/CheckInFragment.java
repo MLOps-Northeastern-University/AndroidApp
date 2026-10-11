@@ -1,0 +1,248 @@
+package com.careloop.patient.ui.checkin;
+
+import android.content.Context;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.navigation.fragment.NavHostFragment;
+
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.slider.Slider;
+import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
+import com.careloop.patient.CareLoopApp;
+import com.careloop.patient.R;
+import com.careloop.patient.checkin.CheckIns;
+import com.careloop.patient.core.pack.Answers;
+import com.careloop.patient.core.pack.CheckInResponse;
+import com.careloop.patient.core.pack.Question;
+import com.careloop.patient.core.pack.SafetyRule;
+import com.careloop.patient.core.plan.CarePlan;
+import com.careloop.patient.data.LocalStore;
+import com.careloop.patient.databinding.FragmentCheckInBinding;
+import com.careloop.patient.databinding.ItemQuestionBinding;
+import com.careloop.patient.ui.help.HelpFragment;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** The questions from every pack (without duplicates). The safety rules check the answers at once. */
+public class CheckInFragment extends Fragment {
+    private FragmentCheckInBinding binding;
+    private final Answers answers = new Answers();
+    private final List<Question> questions = new ArrayList<>();
+    private final Map<String, ItemQuestionBinding> cards = new HashMap<>();
+    private boolean sending;
+
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        binding = FragmentCheckInBinding.inflate(inflater, container, false);
+        return binding.getRoot();
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        Context app = requireContext().getApplicationContext();
+        boolean asked = CheckInResponse.TRIGGER_CARE_TEAM.equals(CheckIns.trigger(app));
+        binding.checkinIntro.setText(asked ? R.string.checkin_intro_asked : R.string.checkin_intro);
+        binding.checkinSubmit.setOnClickListener(v -> submit());
+        CareLoopApp.db(() -> {
+            CarePlan plan = LocalStore.get(app).carePlan();
+            CareLoopApp.main(() -> build(plan));
+        });
+    }
+
+    private void build(CarePlan plan) {
+        if (binding == null || plan == null) return;
+        questions.clear();
+        questions.addAll(plan.questions());
+        binding.checkinQuestions.removeAllViews();
+        cards.clear();
+        if (questions.isEmpty()) {
+            binding.checkinIntro.setText(R.string.checkin_no_questions);
+            binding.checkinSubmit.setVisibility(View.GONE);
+            return;
+        }
+        LayoutInflater inflater = getLayoutInflater();
+        for (Question q : questions) {
+            ItemQuestionBinding card = ItemQuestionBinding.inflate(inflater, binding.checkinQuestions, true);
+            card.questionText.setText(q.text);
+            cards.put(q.id, card);
+            switch (q.type) {
+                case Question.CHOICE: card.questionInput.addView(chips(q, false), fill()); break;
+                case Question.MULTI: card.questionInput.addView(chips(q, true), fill()); break;
+                case Question.NUMBER: card.questionInput.addView(number(q), fill()); break;
+                case Question.TEXT: card.questionInput.addView(text(q), fill()); break;
+                default: break;
+            }
+        }
+    }
+
+    private View chips(Question q, boolean multi) {
+        ChipGroup g = new ChipGroup(requireContext());
+        g.setSingleSelection(!multi);
+        for (String option : q.options) {
+            Chip c = new Chip(requireContext(), null, com.google.android.material.R.attr.chipStyle);
+            c.setText(option);
+            c.setCheckable(true);
+            c.setMinHeight((int) (48 * getResources().getDisplayMetrics().density));
+            c.setOnCheckedChangeListener((btn, checked) -> {
+                if (multi && checked) exclusiveNone(g, c);
+                List<String> picked = new ArrayList<>();
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    Chip x = (Chip) g.getChildAt(i);
+                    if (x.isChecked()) picked.add(x.getText().toString());
+                }
+                if (picked.isEmpty()) answers.set(q.id, null);
+                else answers.set(q.id, multi ? picked : picked.get(0));
+                answered(q);
+            });
+            g.addView(c);
+        }
+        return g;
+    }
+
+    /** "None" and the other options exclude each other. */
+    private void exclusiveNone(ChipGroup g, Chip picked) {
+        String none = getString(R.string.checkin_none_option);
+        boolean pickedNone = none.equalsIgnoreCase(picked.getText().toString());
+        for (int i = 0; i < g.getChildCount(); i++) {
+            Chip x = (Chip) g.getChildAt(i);
+            if (x == picked || !x.isChecked()) continue;
+            boolean isNone = none.equalsIgnoreCase(x.getText().toString());
+            if (pickedNone != isNone || pickedNone) x.setChecked(false);
+        }
+    }
+
+    private View number(Question q) {
+        boolean slider = q.min != null && q.max != null && q.max - q.min <= 20 && q.max > q.min;
+        if (!slider) {
+            TextInputLayout l = new TextInputLayout(requireContext());
+            TextInputEditText e = new TextInputEditText(l.getContext());
+            e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            e.setMinHeight((int) (56 * getResources().getDisplayMetrics().density));
+            l.setHint(q.unit == null ? getString(R.string.checkin_text_hint) : q.unit);
+            l.addView(e);
+            e.addTextChangedListener(watcher(s -> {
+                try {
+                    answers.set(q.id, s.trim().isEmpty() ? null : Double.parseDouble(s.trim()));
+                } catch (NumberFormatException ex) {
+                    answers.set(q.id, null);
+                }
+                answered(q);
+            }));
+            return l;
+        }
+        LinearLayout col = new LinearLayout(requireContext());
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView value = new TextView(requireContext());
+        value.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+        value.setText(R.string.checkin_slider_hint);
+        Slider s = new Slider(requireContext());
+        s.setValueFrom(q.min.floatValue());
+        s.setValueTo(q.max.floatValue());
+        s.setStepSize(1f);
+        s.setValue(q.min.floatValue());
+        s.addOnChangeListener((sl, v, fromUser) -> {
+            if (!fromUser) return;
+            answers.set(q.id, (double) Math.round(v));
+            value.setText(getString(R.string.checkin_number_value, String.format(Locale.getDefault(), "%d", Math.round(v))));
+            answered(q);
+        });
+        col.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        col.addView(value);
+        return col;
+    }
+
+    private View text(Question q) {
+        TextInputLayout l = new TextInputLayout(requireContext());
+        l.setCounterEnabled(true);
+        l.setCounterMaxLength(Answers.MAX_TEXT);
+        TextInputEditText e = new TextInputEditText(l.getContext());
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        e.setMinHeight((int) (96 * getResources().getDisplayMetrics().density));
+        e.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(Answers.MAX_TEXT)});
+        l.setHint(R.string.checkin_text_hint);
+        l.addView(e);
+        e.addTextChangedListener(watcher(s -> {
+            answers.set(q.id, s.trim().isEmpty() ? null : s);
+            answered(q);
+        }));
+        return l;
+    }
+
+    private static FrameLayout.LayoutParams fill() {
+        return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private interface OnText { void changed(String s); }
+
+    private static TextWatcher watcher(OnText f) {
+        return new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) { f.changed(s.toString()); }
+        };
+    }
+
+    private void answered(Question q) {
+        ItemQuestionBinding card = cards.get(q.id);
+        if (card != null && answers.has(q.id)) card.questionError.setVisibility(View.GONE);
+    }
+
+    private void submit() {
+        if (sending || binding == null) return;
+        List<String> problems = answers.problems(questions);
+        if (!problems.isEmpty()) {
+            for (String id : problems) {
+                ItemQuestionBinding card = cards.get(id);
+                if (card != null) card.questionError.setVisibility(View.VISIBLE);
+            }
+            ItemQuestionBinding first = cards.get(problems.get(0));
+            if (first != null) binding.checkinScroll.smoothScrollTo(0, first.getRoot().getTop());
+            return;
+        }
+        sending = true;
+        binding.checkinSubmit.setEnabled(false);
+        Context app = requireContext().getApplicationContext();
+        CareLoopApp.io(() -> {
+            List<SafetyRule> hits = CheckIns.submit(app, answers);
+            CareLoopApp.main(() -> done(hits));
+        });
+    }
+
+    private void done(List<SafetyRule> hits) {
+        if (binding == null) return;
+        CareLoopApp.notifyChanged();
+        if (!hits.isEmpty()) {
+            NavHostFragment.findNavController(this).navigate(R.id.action_check_in_to_help, HelpFragment.args(hits.get(0).id));
+            return;
+        }
+        Snackbar.make(requireActivity().findViewById(android.R.id.content), R.string.checkin_thanks, Snackbar.LENGTH_LONG).show();
+        NavHostFragment.findNavController(this).popBackStack();
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        cards.clear();
+        binding = null;
+    }
+}

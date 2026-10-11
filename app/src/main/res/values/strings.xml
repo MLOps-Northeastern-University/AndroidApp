@@ -120,7 +120,7 @@
     <string name="meds_prescribed_by">From %1$s, updated %2$s</string>
     <string name="meds_history">Last 7 days</string>
     <string name="meds_history_none">No doses yet.</string>
-    <string name="meds_history_counts">%1$d of %2$d taken</string>
+    <string name="meds_history_counts">Taken: %1$d of %2$d</string>
     <string name="meds_reminders_at">Reminders: %1$s</string>
     <string name="meds_reminder_moved">%1$s (reminder at %2$s)</string>
     <string name="meds_until">Until %1$s</string>
@@ -153,6 +153,63 @@
     <string name="today_meds_title">Medicines today</string>
     <string name="today_meds_done">All done for today.</string>
     <string name="today_meds_all">All medicines</string>
+
+    <!-- Check-in -->
+    <string name="checkin_title">Check-in</string>
+    <string name="checkin_intro">A few questions from your care plan. Your answers go to your care team.</string>
+    <string name="checkin_intro_asked">Your care team asked for your answers.</string>
+    <string name="checkin_submit">Send answers</string>
+    <string name="checkin_unanswered">Please answer this question.</string>
+    <string name="checkin_slider_hint">Move the slider to answer.</string>
+    <string name="checkin_number_value">Your answer: %1$s</string>
+    <string name="checkin_text_hint">Type your answer</string>
+    <string name="checkin_none_option">None</string>
+    <string name="checkin_thanks">Thank you. Your answers will be sent to your care team.</string>
+    <string name="checkin_no_questions">Your care plan has no questions right now.</string>
+    <string name="today_checkin_title">Check-in</string>
+    <string name="today_checkin_asked">Your care team asked you to check in.</string>
+    <string name="today_checkin_at">Today\'s check-in is at %1$s. You can also check in now.</string>
+    <string name="today_checkin_any">You can check in at any time.</string>
+    <string name="today_checkin_done">Done for today. Thank you.</string>
+    <string name="today_checkin_now">Check in now</string>
+    <string name="today_add_reading">Add a reading</string>
+
+    <!-- Manual readings -->
+    <string name="reading_title">Add a reading</string>
+    <string name="reading_intro">For readings no device sends, like a finger-stick blood sugar.</string>
+    <string name="reading_glucose_hint">Blood sugar (mg/dL)</string>
+    <string name="reading_meal_before">Before a meal</string>
+    <string name="reading_meal_after">After a meal</string>
+    <string name="reading_meal_fasting">Fasting</string>
+    <string name="reading_systolic_hint">Top number (systolic)</string>
+    <string name="reading_diastolic_hint">Bottom number (diastolic)</string>
+    <string name="reading_weight_hint">Weight</string>
+    <string name="reading_unit_lb">lb</string>
+    <string name="reading_unit_kg">kg</string>
+    <string name="reading_when">Taken %1$s</string>
+    <string name="reading_when_change">Change time</string>
+    <string name="reading_save">Save</string>
+    <string name="reading_saved">Saved. It will be sent to your care team.</string>
+    <string name="reading_error_number">Enter a number.</string>
+    <string name="reading_error_range">That looks too %1$s. Check the number. Allowed: %2$s to %3$s.</string>
+    <string name="reading_error_low">low</string>
+    <string name="reading_error_high">high</string>
+    <string name="reading_error_bp">The top number must be higher than the bottom number.</string>
+    <string name="reading_error_future">The time cannot be in the future.</string>
+
+    <!-- Safety help -->
+    <string name="help_911_title">Call 911 now</string>
+    <string name="help_911_body">Your answers or reading may mean an emergency. Call 911, or have someone call for you.</string>
+    <string name="help_team_title">Call your care team</string>
+    <string name="help_team_body">Your answers or reading need your care team\'s attention. Call them now.</string>
+    <string name="help_info_title">Please read this</string>
+    <string name="help_info_body">Your care plan has advice for this reading.</string>
+    <string name="help_call_911">Call 911</string>
+    <string name="help_call_team">Call %1$s</string>
+    <string name="help_ok">I understand</string>
+    <string name="help_hours">Clinic hours: %1$s</string>
+    <string name="help_note">CareLoop is not an emergency service and cannot call for you.</string>
+    <string name="notif_help_body">Tap to see what to do.</string>
 
     <!-- You -->
     <string name="you_title">You</string>
