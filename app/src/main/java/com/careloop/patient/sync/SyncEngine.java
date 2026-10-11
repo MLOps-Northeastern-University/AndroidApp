@@ -123,9 +123,7 @@ public final class SyncEngine {
             sendPushToken(app, api, token, store);
             report.sent = sendOutbox(app, api, token, store);
             if (!sendOnly) {
-                CarePlan fetched = fetchCarePlan(app, api, token, store, plan);
-                if (fetched == plan) Medicines.refresh(app, plan);   // unchanged plan: still extend the 7 days
-                plan = fetched;
+                plan = fetchCarePlan(app, api, token, store, plan);   // a new plan resets the schedule itself
                 fetchMessagesAndRequests(app, api, token, store);
                 if (o.models || ModelManager.due(store, now)) checkModels(app, api, token, store);
                 if (o.labs) fetchLabs(app, api, token, store, WorkScheduler.REASON_PUSH.equals(o.reason));
@@ -146,11 +144,16 @@ public final class SyncEngine {
         return report;
     }
 
-    /** Steps 1 and 2 plus missed doses: everything that works with no network. Returns new readings. */
+    /**
+     * Steps 1 and 2, missed doses, and the dose schedule: everything that works with no network. The schedule
+     * and its alarms are rebuilt from the saved plan here, so reminders keep going through days offline (they
+     * only reach 48 hours ahead). Returns the number of new readings.
+     */
     private static int localSteps(Context app, LocalStore store, CarePlan plan, Instant now) {
         int queued = collectReadings(app, store, plan, now);
         if (queued > 0) ModelScorer.score(app, plan, store, now);
         Medicines.markMissed(store, now);
+        Medicines.refresh(app, plan);
         return queued;
     }
 

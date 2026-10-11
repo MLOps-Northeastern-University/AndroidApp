@@ -41,6 +41,10 @@ public final class DoseRows {
         b.doseStatus.setText(status);
         b.doseStatus.setTextColor(color);
 
+        // TalkBack: say which dose each button marks, not just "Taken".
+        String what = b.doseName.getText() + ", " + Format.time(e.dose.time);
+        b.doseTaken.setContentDescription(ctx.getString(R.string.dose_taken_for, what));
+        b.doseSkip.setContentDescription(ctx.getString(R.string.dose_skip_for, what));
         b.doseToggle.clearOnButtonCheckedListeners();
         b.doseToggle.clearChecked();
         if (Dose.TAKEN.equals(e.status)) b.doseToggle.check(R.id.dose_taken);
