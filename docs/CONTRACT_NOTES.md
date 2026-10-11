@@ -173,14 +173,15 @@ allow plain HTTP, and only to those local hosts.
   the safety rule evaluator, answers,
   doses and prescription changes, readings and buckets, the outbox rules, the model checks and decisions,
   the data check, and the Today summaries.
-- Instrumented tests on an emulator (23), with the demo server (and one with a local HTTP server, which checks that PATCH works on Android):
+- Instrumented tests on an emulator (24), with the demo server (and one with a local HTTP server, which checks that PATCH works on Android):
   - the API client: the contract headers on every call, 304, reject codes, 413, the 401s, 422, message paging
     with after, lab files (a PDF, or 404 when there is none), repeated
     requests, and the model file's sha256
   - the sync: the outbox survives a failed sync, 503s keep it, and the end of monitoring deletes everything
   - privacy: no name, medicine, phone number, reading value, or message text in the database files
   - check-ins (one response per pack, safety rules most urgent first), missed doses, snooze, and an Espresso
-    walk through the start of onboarding, and that a refresh keeps an alarm still waiting in its window
+    walk through the start of onboarding, that a refresh keeps an alarm still waiting in its window, and that a
+    model which crashed while loading is marked failed and the previous one restored
 - App JVM tests (3): the real HTTP transport against a local socket server: what it sends, 200 with an ETag,
   304 and 204 with no body, and an error body with Retry-After.
 - `tools/check_contract.py`: static checks for the rules a compiler cannot see.
