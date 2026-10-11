@@ -90,7 +90,7 @@ public class MainActivity extends AppCompatActivity {
         if (p.isEnded() || !p.isEnrolled()) {
             reroute();
         } else if (WindowGuard.isOver(this, LocalDate.now())) {
-            CareLoopApp.io(() -> {
+            CareLoopApp.net(() -> {
                 Cleanup.run(this, Prefs.ENDED_BY_CARE_TEAM);
                 CareLoopApp.main(this::reroute);
             });

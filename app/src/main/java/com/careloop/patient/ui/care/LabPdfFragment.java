@@ -74,7 +74,7 @@ public class LabPdfFragment extends Fragment {
         file = new File(d, "lab_" + Math.abs(id.hashCode()) + ".pdf");
         int width = getResources().getDisplayMetrics().widthPixels;
         File target = file;
-        CareLoopApp.io(() -> {
+        CareLoopApp.net(() -> {
             List<Bitmap> pages = new ArrayList<>();
             try {
                 String token = TokenStore.get(app);

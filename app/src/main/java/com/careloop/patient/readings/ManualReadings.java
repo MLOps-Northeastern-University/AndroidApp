@@ -22,17 +22,27 @@ import java.util.List;
 public final class ManualReadings {
     private ManualReadings() {}
 
-    /** Blocking. Returns the matching safety rules, most urgent first. */
+    /**
+     * Blocking. Saves and queues the reading, then returns the matching safety rules, most urgent first. Call
+     * {@link #scoreAndSend} next: it is kept apart so a model that is slow to load never holds up the help screen.
+     */
     public static List<SafetyRule> save(Context ctx, Reading r) {
         Context app = ctx.getApplicationContext();
         LocalStore store = LocalStore.get(app);
         CarePlan plan = store.carePlan();
         SyncEngine.queueReadings(store, Collections.singletonList(r));
         Log.i(Config.TAG, "manual reading saved: " + r.metric);
-        if (plan != null) ModelScorer.score(app, plan, store, Instant.now());   // typed readings are scored at once
-        WorkScheduler.syncNow(app, WorkScheduler.REASON_ACTION, false, false);
         if (plan == null) return Collections.emptyList();
         return Safety.check(plan, Safety.recentFacts(store, Instant.now()), r.facts());
+    }
+
+    /** Blocking. Typed readings are scored at once, then sent. */
+    public static void scoreAndSend(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        LocalStore store = LocalStore.get(app);
+        CarePlan plan = store.carePlan();
+        if (plan != null) ModelScorer.score(app, plan, store, Instant.now());
+        WorkScheduler.syncNow(app, WorkScheduler.REASON_ACTION, false, false);
     }
 
     public static Reading glucose(Instant at, double mgDl, String meal) {

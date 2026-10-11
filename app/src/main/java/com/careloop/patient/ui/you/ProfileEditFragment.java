@@ -62,7 +62,7 @@ public class ProfileEditFragment extends Fragment {
         binding.profileSave.setEnabled(false);
         binding.profileError.setVisibility(View.GONE);
         Context app = requireContext().getApplicationContext();
-        CareLoopApp.io(() -> {
+        CareLoopApp.net(() -> {
             int result = Profile.save(app, name, phone, email);
             CareLoopApp.main(() -> done(result));
         });

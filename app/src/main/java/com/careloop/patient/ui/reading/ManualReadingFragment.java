@@ -199,6 +199,7 @@ public class ManualReadingFragment extends Fragment {
         CareLoopApp.io(() -> {
             List<SafetyRule> hits = ManualReadings.save(app, reading);
             CareLoopApp.main(() -> done(hits));
+            ManualReadings.scoreAndSend(app);
         });
     }
 

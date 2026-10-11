@@ -63,7 +63,7 @@ public class LabsFragment extends Fragment {
         if (binding == null) return;
         binding.labsRefresh.setRefreshing(true);
         Context app = requireContext().getApplicationContext();
-        CareLoopApp.io(() -> {
+        CareLoopApp.net(() -> {
             int outcome = SyncEngine.refreshLabs(app);
             CareLoopApp.main(() -> {
                 if (binding == null) return;

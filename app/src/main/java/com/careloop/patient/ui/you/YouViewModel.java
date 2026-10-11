@@ -45,7 +45,7 @@ public class YouViewModel extends AndroidViewModel {
         if (busy != null && busy) return;
         stopping.setValue(true);
         Application app = getApplication();
-        CareLoopApp.io(() -> {
+        CareLoopApp.net(() -> {
             String token = TokenStore.get(app);
             boolean done = token == null;
             if (token != null) {

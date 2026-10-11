@@ -52,7 +52,7 @@ public class EnrollViewModel extends AndroidViewModel {
         if (current != null && current == LOADING) return;
         state.setValue(LOADING);
         Application app = getApplication();
-        CareLoopApp.io(() -> {
+        CareLoopApp.net(() -> {
             try {
                 Bodies.EnrollResult r = ApiProvider.get(app).enroll(normalized);
                 CarePlan plan = r.carePlan;

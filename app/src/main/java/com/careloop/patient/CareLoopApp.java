@@ -20,8 +20,14 @@ import java.util.concurrent.Executors;
 
 public class CareLoopApp extends Application {
 
+    /** Local work in order: screen loads, dose taps, check-ins, and the safety checks they run. */
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> new Thread(r, "io"));
     private static final ExecutorService DB = Executors.newSingleThreadExecutor(r -> new Thread(r, "db"));
+    /**
+     * Calls that wait on the network or on a running sync (which can take minutes on a bad connection). Kept
+     * off IO, so a slow call never holds up the screens, a Taken tap, or the call-911 screen.
+     */
+    private static final ExecutorService NET = Executors.newCachedThreadPool(r -> new Thread(r, "net"));
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     /** Bumped when local data changes in the background, so open screens can reload. */
@@ -47,6 +53,7 @@ public class CareLoopApp extends Application {
 
     public static void io(Runnable r) { IO.execute(r); }
     public static void db(Runnable r) { DB.execute(r); }
+    public static void net(Runnable r) { NET.execute(r); }
     public static void main(Runnable r) { MAIN.post(r); }
 
     public static void notifyChanged() { CHANGED.postValue(System.currentTimeMillis()); }

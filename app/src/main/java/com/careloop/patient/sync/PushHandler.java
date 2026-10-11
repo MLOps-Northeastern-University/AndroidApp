@@ -36,7 +36,7 @@ public final class PushHandler {
                 PushActions.checkInRequested(app);
                 break;
             case Push.ENROLLMENT_ENDED:
-                CareLoopApp.io(() -> {
+                CareLoopApp.net(() -> {
                     Cleanup.run(app, Prefs.ENDED_BY_CARE_TEAM);
                     CareLoopApp.main(() -> CareLoopApp.notifyEnded(app));
                 });

@@ -74,7 +74,7 @@ public class ConfirmTeamFragment extends Fragment {
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.confirm_no_ok, (d, w) -> {
                     android.content.Context app = requireContext().getApplicationContext();
-                    CareLoopApp.io(() -> {
+                    CareLoopApp.net(() -> {
                         Cleanup.run(app, Prefs.FORGOT_CODE);
                         CareLoopApp.main(() -> {
                             if (binding != null) NavHostFragment.findNavController(this).navigate(R.id.action_global_welcome);
