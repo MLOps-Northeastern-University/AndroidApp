@@ -27,6 +27,9 @@ public final class Prefs {
     private static final String K_CHECKIN_DONE_DATE = "checkin_done_date";
     private static final String K_LAST_NUDGE_MS = "last_nudge_ms";
     private static final String K_SYNC_INTERVAL = "sync_interval_minutes";
+    private static final String K_PENDING_MODELS = "pending_models";
+    private static final String K_PENDING_LABS = "pending_labs";
+    private static final String K_API_NOT_BEFORE = "api_not_before_ms";
 
     public static final String UNIT_LB = "lb";
     public static final String UNIT_KG = "kg";
@@ -95,6 +98,22 @@ public final class Prefs {
     public long lastSyncMs() { return sp.getLong(K_LAST_SYNC_MS, 0L); }
     public boolean lastSyncOk() { return sp.getBoolean(K_LAST_SYNC_OK, true); }
     public void setLastSync(long ms, boolean ok) { sp.edit().putLong(K_LAST_SYNC_MS, ms).putBoolean(K_LAST_SYNC_OK, ok).apply(); }
+
+    /** Labs to fetch after a push that has not been handled yet. */
+    public static final int LABS_NONE = 0;
+    public static final int LABS_FETCH = 1;
+    public static final int LABS_FETCH_AND_NOTIFY = 2;
+
+    /** Fetches a push asked for, kept until a sync has done them, so a failed sync does not forget them. */
+    public boolean pendingModels() { return sp.getBoolean(K_PENDING_MODELS, false); }
+    public int pendingLabs() { return sp.getInt(K_PENDING_LABS, LABS_NONE); }
+    public void setPending(boolean models, int labs) {
+        sp.edit().putBoolean(K_PENDING_MODELS, models).putInt(K_PENDING_LABS, labs).apply();
+    }
+
+    /** The API asked to wait (429 with Retry-After): no call before this time, whatever starts the sync. */
+    public long apiNotBeforeMs() { return sp.getLong(K_API_NOT_BEFORE, 0L); }
+    public void setApiNotBefore(long ms) { sp.edit().putLong(K_API_NOT_BEFORE, ms).apply(); }
 
     public int syncIntervalMinutes() { return sp.getInt(K_SYNC_INTERVAL, 60); }
     public void setSyncIntervalMinutes(int m) { sp.edit().putInt(K_SYNC_INTERVAL, m).apply(); }

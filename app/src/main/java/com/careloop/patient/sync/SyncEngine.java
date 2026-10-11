@@ -122,18 +122,27 @@ public final class SyncEngine {
         }
         CareLoopApi api = ApiProvider.get(app);
         Instant now = Instant.now();
+        // What a push asked for is kept until done, so a retry after a failed sync, or any later sync, still
+        // fetches the new lab result or model.
+        boolean models = o.models || prefs.pendingModels();
+        int labs = Math.max(!o.labs ? Prefs.LABS_NONE : WorkScheduler.REASON_PUSH.equals(o.reason)
+                ? Prefs.LABS_FETCH_AND_NOTIFY : Prefs.LABS_FETCH, prefs.pendingLabs());
+        prefs.setPending(models, labs);
         long lastFull = store.stateLong(LocalStore.STATE_FULL_SYNC_MS);
-        boolean sendOnly = WorkScheduler.REASON_ACTION.equals(o.reason)
+        boolean sendOnly = WorkScheduler.REASON_ACTION.equals(o.reason) && !models && labs == Prefs.LABS_NONE
                 && now.toEpochMilli() - lastFull < SEND_ONLY_WITHIN.toMillis();
         try {
             if (!sendOnly) report.queued = localSteps(app, store, plan, now, Duration.ofDays(Config.REREAD_DAYS));
+            long wait = prefs.apiNotBeforeMs() - System.currentTimeMillis();
+            if (wait > 0) throw new Stop(WAIT, (wait + 999) / 1000);   // the API asked to wait: no call at all
             sendPushToken(app, api, token, store);
             report.sent = sendOutbox(app, api, token, store);
             if (!sendOnly) {
                 plan = fetchCarePlan(app, api, token, store, plan);   // a new plan resets the schedule itself
                 fetchMessagesAndRequests(app, api, token, store);
-                if (o.models || ModelManager.due(store, now)) checkModels(app, api, token, store);
-                if (o.labs) fetchLabs(app, api, token, store, WorkScheduler.REASON_PUSH.equals(o.reason));
+                if (models || ModelManager.due(store, now)) checkModels(app, api, token, store);
+                if (labs != Prefs.LABS_NONE) fetchLabs(app, api, token, store, labs == Prefs.LABS_FETCH_AND_NOTIFY);
+                prefs.setPending(false, Prefs.LABS_NONE);
                 store.setState(LocalStore.STATE_FULL_SYNC_MS, Long.toString(now.toEpochMilli()));
             }
             store.prune(now);
@@ -142,6 +151,9 @@ public final class SyncEngine {
         } catch (Stop s) {
             report.outcome = s.outcome;
             report.retryAfterSeconds = s.retryAfter;
+            if (s.outcome == WAIT && s.retryAfter > 0) {
+                prefs.setApiNotBefore(Math.max(prefs.apiNotBeforeMs(), System.currentTimeMillis() + s.retryAfter * 1000));
+            }
             if (s.outcome == RETRY || s.outcome == WAIT) prefs.setLastSync(prefs.lastSyncMs(), false);
             Log.i(Config.TAG, "sync stopped: outcome " + s.outcome + ", sent " + report.sent);
         }
@@ -419,6 +431,7 @@ public final class SyncEngine {
         Context app = ctx.getApplicationContext();
         String token = TokenStore.get(app);
         if (token == null || !Prefs.get(app).isEnrolled()) return NOT_ENROLLED;
+        if (Prefs.get(app).apiNotBeforeMs() > System.currentTimeMillis()) return WAIT;   // the API asked to wait
         try {
             fetchLabs(app, ApiProvider.get(app), token, LocalStore.get(app), false);
             return OK;

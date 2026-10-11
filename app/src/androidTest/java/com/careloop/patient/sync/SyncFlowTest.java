@@ -244,4 +244,48 @@ public class SyncFlowTest {
         assertEquals("skipped", server.doseStatus(id));
         assertTrue(store.pending(com.careloop.patient.core.sync.Outbox.DOSE, 500).isEmpty());
     }
+
+    /** After a 429 with Retry-After, no trigger calls the API before that time; the outbox waits. */
+    @Test public void nothingCallsTheApiBeforeRetryAfter() {
+        LocalStore store = LocalStore.get(app);
+        Reading r = glucose(140);
+        SyncEngine.queueReadings(store, Collections.singletonList(r));
+        Prefs.get(app).setApiNotBefore(System.currentTimeMillis() + 600_000);
+        SyncEngine.Report report = SyncEngine.run(app, new SyncEngine.Options());
+        assertEquals(SyncEngine.WAIT, report.outcome);
+        assertTrue(report.retryAfterSeconds > 500);
+        assertTrue(waiting(store, r.clientId));
+        assertEquals(SyncEngine.WAIT, SyncEngine.refreshLabs(app));
+
+        Prefs.get(app).setApiNotBefore(0);
+        assertEquals(SyncEngine.OK, SyncEngine.run(app, new SyncEngine.Options()).outcome);
+        assertFalse(waiting(store, r.clientId));
+    }
+
+    private static boolean waiting(LocalStore store, String clientId) {
+        for (LocalStore.Item it : store.pending(com.careloop.patient.core.sync.Outbox.READING, 5000)) {
+            if (it.clientId.equals(clientId)) return true;
+        }
+        return false;
+    }
+
+    /** A lab_added push whose sync fails is still fetched by the next sync, whatever starts it. */
+    @Test public void aPushFetchSurvivesAFailedSync() {
+        LocalStore store = LocalStore.get(app);
+        assertTrue(fake.simulate(FakeServer.SIM_LAB));
+        fake.setOffline(true);
+        SyncEngine.Options push = new SyncEngine.Options();
+        push.reason = WorkScheduler.REASON_PUSH;
+        push.labs = true;
+        assertEquals(SyncEngine.RETRY, SyncEngine.run(app, push).outcome);
+        assertEquals(Prefs.LABS_FETCH_AND_NOTIFY, Prefs.get(app).pendingLabs());
+        int before = store.labs().size();
+
+        fake.setOffline(false);
+        SyncEngine.Options retry = new SyncEngine.Options();
+        retry.reason = WorkScheduler.REASON_ACTION;   // the retry job: no labs flag of its own
+        assertEquals(SyncEngine.OK, SyncEngine.run(app, retry).outcome);
+        assertTrue(store.labs().size() > before);
+        assertEquals(Prefs.LABS_NONE, Prefs.get(app).pendingLabs());
+    }
 }
