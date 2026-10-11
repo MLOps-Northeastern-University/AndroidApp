@@ -297,8 +297,8 @@ public final class SyncEngine {
             store.requestAccepted(it.clientId, created);
             store.removeFromOutbox(id);
             return 1;
-        } catch (JSONException e) {
-            store.removeFromOutbox(id);
+        } catch (JSONException | IllegalArgumentException | java.time.DateTimeException e) {
+            store.removeFromOutbox(id);   // stored by the API, but its answer does not parse
             return 0;
         } catch (ApiException e) {
             if (e.outcome() == CallOutcome.DROP || e.outcome() == CallOutcome.SPLIT) {
@@ -390,7 +390,7 @@ public final class SyncEngine {
                             app.getString(R.string.notif_request_body));
                 }
             }
-        } catch (JSONException e) {
+        } catch (JSONException | IllegalArgumentException | java.time.DateTimeException e) {
             Log.w(Config.TAG, "requests not merged: bad shape");
         } catch (ApiException e) {
             fail(app, e);
@@ -409,6 +409,8 @@ public final class SyncEngine {
     private static void checkModels(Context app, CareLoopApi api, String token, LocalStore store) throws Stop {
         try {
             ModelManager.check(app, api, token, store);
+        } catch (IllegalArgumentException | java.time.DateTimeException e) {
+            Log.w(Config.TAG, "models not checked: bad shape");
         } catch (ApiException e) {
             fail(app, e);
         }
@@ -421,6 +423,8 @@ public final class SyncEngine {
         try {
             List<String> fresh = store.replaceLabs(Js.arr(api.getLabs(token), "labs"));
             if (notify && !fresh.isEmpty()) Notifications.showLabAdded(app);
+        } catch (IllegalArgumentException | java.time.DateTimeException e) {
+            Log.w(Config.TAG, "labs not saved: bad shape");
         } catch (ApiException e) {
             fail(app, e);
         }
