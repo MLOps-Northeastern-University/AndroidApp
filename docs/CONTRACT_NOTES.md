@@ -89,6 +89,10 @@ a network error, 500, or 503, a network-constrained one-time sync is queued with
 13. **Native crashes.** A model that crashes the process inside LiteRT is marked `LOAD_FAILED` on the next
     start (`model/LoadGuard`), and the previous version becomes active again.
 14. **Lab PDFs** are drawn in the app and deleted right after they are drawn, not only when the screen closes.
+15. **Clean-up holds the sync engine's lock**, so no sync, local run, or model switch writes after the database is
+    deleted. Dose actions on an old notification do nothing once the enrollment is gone.
+16. **Reminders keep going offline.** The dose schedule and its alarms (48 hours ahead) are rebuilt from the
+    saved plan in every local run, not only after a care plan fetch.
 
 ## Additions beyond version 1
 
@@ -162,6 +166,21 @@ To use a real API instead:
 
 On a phone over USB, use `http://127.0.0.1:8000` with `adb reverse tcp:8000 tcp:8000`. Only debug builds
 allow plain HTTP, and only to those local hosts.
+
+## Tests
+
+- `core` unit tests (77): every contract example body as a fixture, plus the safety rule evaluator, answers,
+  doses and prescription changes, readings and buckets, the outbox rules, the model checks and decisions,
+  the data check, and the Today summaries.
+- Instrumented tests on an emulator (19), with the demo server:
+  - the API client: the contract headers on every call, 304, reject codes, 413, the 401s, 422, repeated
+    requests, and the model file's sha256
+  - the sync: the outbox survives a failed sync, 503s keep it, and the end of monitoring deletes everything
+  - privacy: no name, medicine, phone number, reading value, or message text in the database files
+  - check-ins (one response per pack, safety rules most urgent first), missed doses, snooze, and an Espresso
+    walk through the start of onboarding
+- `tools/check_contract.py`: static checks for the rules a compiler cannot see.
+- CI runs the unit tests, lint, both builds, and the checks on every push and pull request.
 
 ## Acceptance checklist
 
