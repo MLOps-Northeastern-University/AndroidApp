@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/todayFragment"
+        android:icon="@drawable/ic_nav_today"
+        android:title="@string/tab_today" />
+    <item
+        android:id="@+id/trendsFragment"
+        android:icon="@drawable/ic_nav_trends"
+        android:title="@string/tab_trends" />
+    <item
+        android:id="@+id/careFragment"
+        android:icon="@drawable/ic_nav_meds"
+        android:title="@string/tab_care" />
+    <item
+        android:id="@+id/privacyFragment"
+        android:icon="@drawable/ic_nav_data"
+        android:title="@string/tab_your_data" />
+</menu>

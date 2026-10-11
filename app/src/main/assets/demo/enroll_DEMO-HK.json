@@ -1,0 +1,124 @@
+{
+  "enrollmentId": "demo-hk-0001",
+  "token": "demo-token",
+  "carePlan": {
+    "patientFirstName": "Ayush",
+    "careTeamName": "Dr. Raman's care team",
+    "doctorShortName": "Dr. Raman",
+    "hospitalName": "Charles River Medical Center",
+    "nurseLinePhone": "(617) 555-0142",
+    "nurseLineHours": "8 AM to 8 PM",
+    "hasIncision": true,
+    "dischargeDate": "RELATIVE:-6",
+    "windowDays": 45,
+    "stepGoal": 3000,
+    "baseline": {
+      "restingHr": 66,
+      "restingHrBand": 5,
+      "respRate": 15.0,
+      "respRateBand": 2.0,
+      "spo2": 96.0,
+      "weightKg": 82.0
+    },
+    "medications": [
+      {
+        "name": "Aspirin",
+        "dose": "81 mg tablet",
+        "schedule": [
+          "Morning"
+        ],
+        "endDate": null
+      },
+      {
+        "name": "Metoprolol tartrate",
+        "dose": "25 mg tablet",
+        "schedule": [
+          "Morning",
+          "Evening"
+        ],
+        "endDate": null
+      },
+      {
+        "name": "Atorvastatin",
+        "dose": "80 mg tablet",
+        "schedule": [
+          "Bedtime"
+        ],
+        "endDate": null
+      },
+      {
+        "name": "Furosemide",
+        "dose": "20 mg tablet",
+        "schedule": [
+          "Morning"
+        ],
+        "endDate": "RELATIVE:+1"
+      },
+      {
+        "name": "Acetaminophen",
+        "dose": "650 mg",
+        "schedule": [
+          "Every 6 hours if needed"
+        ],
+        "endDate": null
+      }
+    ],
+    "procedureGroup": "cardiac_surgery",
+    "monitorWeight": true,
+    "monitorBp": true,
+    "checkInQuestions": null,
+    "appointments": [
+      {
+        "title": "Cardiac surgery follow-up",
+        "clinician": "Dr. Raman",
+        "location": "Charles River Medical Center, Cardiac Clinic, 3rd floor",
+        "start": "RELATIVE_DT:+3T10:30",
+        "notes": "Bring your medicine list."
+      },
+      {
+        "title": "Cardiac rehab intake",
+        "clinician": "Rehab team",
+        "location": "Charles River Medical Center, Rehab Center",
+        "start": "RELATIVE_DT:+10T14:00",
+        "notes": "Wear comfortable shoes."
+      }
+    ],
+    "guide": [
+      {
+        "title": "Demo content",
+        "style": "normal",
+        "items": [
+          "This guide is sample text for a student prototype. Real guidance must come from your care team."
+        ]
+      },
+      {
+        "title": "Call 911 if",
+        "style": "urgent",
+        "items": [
+          "You have chest pain or pressure that does not go away with rest.",
+          "You are short of breath while resting.",
+          "You faint, or have sudden weakness, numbness, confusion, or trouble speaking."
+        ]
+      },
+      {
+        "title": "Call your care team if",
+        "style": "normal",
+        "items": [
+          "Your temperature is above 101 F (38.3 C), or you have chills.",
+          "Your incision is red, warm, swollen, or leaking.",
+          "You gain more than 2 lb (1 kg) in a day or 5 lb (2.3 kg) in a week.",
+          "Your legs or ankles are newly swollen."
+        ]
+      },
+      {
+        "title": "What is usually normal",
+        "style": "normal",
+        "items": [
+          "Feeling tired for several weeks, with energy slowly improving.",
+          "Mild soreness around the incision that gets a little better each day.",
+          "A lower appetite for the first week or two."
+        ]
+      }
+    ]
+  }
+}

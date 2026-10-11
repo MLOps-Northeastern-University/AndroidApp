@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_margin">16dp</dimen>
+    <dimen name="card_padding">20dp</dimen>
+    <dimen name="card_gap">12dp</dimen>
+    <dimen name="chart_height">168dp</dimen>
+    <dimen name="ticks_height">42dp</dimen>
+    <dimen name="spark_width">88dp</dimen>
+    <dimen name="spark_height">36dp</dimen>
+</resources>

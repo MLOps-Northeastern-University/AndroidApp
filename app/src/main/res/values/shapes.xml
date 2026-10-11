@@ -1,0 +1,28 @@
+<resources>
+    <style name="ShapeAppearance.Mednova.Hero" parent=""><item name="cornerFamily">rounded</item><item name="cornerSize">28dp</item></style>
+    <style name="ShapeAppearance.Mednova.Card" parent=""><item name="cornerFamily">rounded</item><item name="cornerSize">20dp</item></style>
+
+    <style name="Widget.Mednova.Card" parent="Widget.Material3.CardView.Outlined">
+        <item name="shapeAppearance">@style/ShapeAppearance.Mednova.Card</item>
+        <item name="android:layout_marginTop">12dp</item>
+    </style>
+    <style name="Widget.Mednova.Card.Filled" parent="Widget.Material3.CardView.Filled">
+        <item name="shapeAppearance">@style/ShapeAppearance.Mednova.Card</item>
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="android:layout_marginTop">12dp</item>
+    </style>
+    <style name="Widget.Mednova.Card.Hero" parent="Widget.Material3.CardView.Filled">
+        <item name="shapeAppearance">@style/ShapeAppearance.Mednova.Hero</item>
+        <item name="cardBackgroundColor">?attr/colorPrimary</item>
+    </style>
+    <style name="Widget.Mednova.Card.Prompt" parent="Widget.Mednova.Card.Filled">
+        <item name="cardBackgroundColor">?attr/colorTertiaryContainer</item>
+    </style>
+    <style name="Widget.Mednova.Card.Danger" parent="Widget.Mednova.Card.Filled">
+        <item name="cardBackgroundColor">?attr/colorErrorContainer</item>
+    </style>
+    <style name="Widget.Mednova.Button.Primary" parent="Widget.Material3.Button">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+    </style>
+</resources>
