@@ -1,0 +1,131 @@
+package com.careloop.patient.core.model;
+
+import com.careloop.patient.core.reading.Metric;
+import com.careloop.patient.core.reading.Reading;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * The model inputs this app can compute (feature spec version 2). Feature code is app code: a model
+ * that needs a name not listed here waits for an app release, and the phone reports it as unsupported.
+ *
+ * <ul>
+ *   <li>glucose_last: the newest glucose value of the last 3 hours, mg/dL.</li>
+ *   <li>glucose_slope_30m: least-squares slope of the glucose values in the 30 minutes up to the newest
+ *       one, mg/dL per minute; 0 with fewer than 2 values.</li>
+ *   <li>steps_60m: steps in the 15-minute buckets that ended in the last 60 minutes.</li>
+ *   <li>hr_avg_60m: average heart rate of the buckets that ended in the last 60 minutes, weighted by
+ *       sample count, bpm.</li>
+ *   <li>minutes_since_meal: minutes since the newest glucose reading tagged after_meal, capped at 720;
+ *       720 when there is none in the last 12 hours.</li>
+ * </ul>
+ * A required value that is missing (no glucose in 3 hours, no heart rate in 60 minutes) means the
+ * model is not run, rather than run on made-up numbers.
+ */
+public final class Features {
+    private Features() {}
+
+    public static final Set<Integer> SUPPORTED_SPECS = Collections.unmodifiableSet(new HashSet<>(Collections.singletonList(2)));
+    public static final List<String> NAMES = Collections.unmodifiableList(Arrays.asList(
+            "glucose_last", "glucose_slope_30m", "steps_60m", "hr_avg_60m", "minutes_since_meal"));
+    static final int MEAL_CAP_MIN = 720;
+
+    public static boolean supports(Collection<String> names) {
+        return names != null && !names.isEmpty() && NAMES.containsAll(names);
+    }
+
+    /** The inputs in the model's order, or null when one of them cannot be computed now. */
+    public static float[] compute(List<String> names, List<Reading> recent, Instant now) {
+        float[] out = new float[names.size()];
+        for (int i = 0; i < names.size(); i++) {
+            Double v = value(names.get(i), recent, now);
+            if (v == null) return null;
+            out[i] = (float) (double) v;
+        }
+        return out;
+    }
+
+    static Double value(String name, List<Reading> recent, Instant now) {
+        switch (name) {
+            case "glucose_last": {
+                Reading g = newest(recent, Metric.BLOOD_GLUCOSE, now.minus(Duration.ofHours(3)), now);
+                return g == null ? null : g.value();
+            }
+            case "glucose_slope_30m": return glucoseSlope(recent, now);
+            case "steps_60m": {
+                double sum = 0;
+                for (Reading r : recent) {
+                    if (Metric.STEPS.equals(r.metric) && within(r.time, now.minus(Duration.ofMinutes(60)), now)) sum += r.value();
+                }
+                return sum;
+            }
+            case "hr_avg_60m": {
+                double sum = 0;
+                long n = 0;
+                for (Reading r : recent) {
+                    if (!Metric.HEART_RATE.equals(r.metric) || !within(r.time, now.minus(Duration.ofMinutes(60)), now)) continue;
+                    long c = r.count() == null ? 1 : r.count();
+                    sum += r.value() * c;
+                    n += c;
+                }
+                return n == 0 ? null : sum / n;
+            }
+            case "minutes_since_meal": {
+                Instant newest = null;
+                for (Reading r : recent) {
+                    if (Metric.BLOOD_GLUCOSE.equals(r.metric) && "after_meal".equals(r.meal())
+                            && within(r.time, now.minus(Duration.ofMinutes(MEAL_CAP_MIN)), now)
+                            && (newest == null || r.time.isAfter(newest))) {
+                        newest = r.time;
+                    }
+                }
+                if (newest == null) return (double) MEAL_CAP_MIN;
+                return (double) Math.min(MEAL_CAP_MIN, Duration.between(newest, now).toMinutes());
+            }
+            default: return null;
+        }
+    }
+
+    private static boolean within(Instant t, Instant fromExclusive, Instant toInclusive) {
+        return t != null && t.isAfter(fromExclusive) && !t.isAfter(toInclusive);
+    }
+
+    private static Reading newest(List<Reading> recent, String metric, Instant from, Instant to) {
+        Reading best = null;
+        for (Reading r : recent) {
+            if (metric.equals(r.metric) && within(r.time, from, to) && r.value() != null
+                    && (best == null || r.time.isAfter(best.time))) {
+                best = r;
+            }
+        }
+        return best;
+    }
+
+    private static Double glucoseSlope(List<Reading> recent, Instant now) {
+        Reading last = newest(recent, Metric.BLOOD_GLUCOSE, now.minus(Duration.ofHours(3)), now);
+        if (last == null) return null;
+        List<double[]> pts = new ArrayList<>();
+        Instant from = last.time.minus(Duration.ofMinutes(30));
+        for (Reading r : recent) {
+            if (Metric.BLOOD_GLUCOSE.equals(r.metric) && r.value() != null && !r.time.isBefore(from) && !r.time.isAfter(last.time)) {
+                pts.add(new double[] {(r.time.getEpochSecond() - last.time.getEpochSecond()) / 60.0, r.value()});
+            }
+        }
+        if (pts.size() < 2) return 0.0;
+        double mx = 0, my = 0;
+        for (double[] p : pts) { mx += p[0]; my += p[1]; }
+        mx /= pts.size();
+        my /= pts.size();
+        double num = 0, den = 0;
+        for (double[] p : pts) { num += (p[0] - mx) * (p[1] - my); den += (p[0] - mx) * (p[0] - mx); }
+        return den == 0 ? 0.0 : num / den;
+    }
+}
