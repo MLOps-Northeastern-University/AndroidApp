@@ -20,6 +20,7 @@ import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
 import com.careloop.patient.core.pack.SafetyRule;
+import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.reading.ManualRanges;
 import com.careloop.patient.core.reading.Metric;
@@ -198,13 +199,18 @@ public class ManualReadingFragment extends Fragment {
         Reading reading = r;
         CareLoopApp.io(() -> {
             List<SafetyRule> hits = ManualReadings.save(app, reading);
-            CareLoopApp.main(() -> done(hits));
+            CareLoopApp.main(() -> done(app, hits));
             ManualReadings.scoreAndSend(app);
         });
     }
 
-    private void done(List<SafetyRule> hits) {
-        if (binding == null) return;
+    private void done(Context app, List<SafetyRule> hits) {
+        if (binding == null || isStateSaved()) {
+            // The patient left the screen (Home, a rotation) before the answer came: Help cannot open here, so
+            // a matched rule comes as the help notification instead of being lost.
+            if (!hits.isEmpty()) Notifications.showHelp(app, hits.get(0));
+            return;
+        }
         CareLoopApp.notifyChanged();
         if (!hits.isEmpty()) {
             NavHostFragment.findNavController(this).navigate(R.id.action_manual_reading_to_help, HelpFragment.args(hits.get(0).id));

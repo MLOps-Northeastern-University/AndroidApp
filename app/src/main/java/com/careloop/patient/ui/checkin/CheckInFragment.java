@@ -30,6 +30,7 @@ import com.careloop.patient.core.pack.Answers;
 import com.careloop.patient.core.pack.CheckInResponse;
 import com.careloop.patient.core.pack.Question;
 import com.careloop.patient.core.pack.SafetyRule;
+import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.databinding.FragmentCheckInBinding;
@@ -231,12 +232,17 @@ public class CheckInFragment extends Fragment {
         Context app = requireContext().getApplicationContext();
         CareLoopApp.io(() -> {
             List<SafetyRule> hits = CheckIns.submit(app, answers);
-            CareLoopApp.main(() -> done(hits));
+            CareLoopApp.main(() -> done(app, hits));
         });
     }
 
-    private void done(List<SafetyRule> hits) {
-        if (binding == null) return;
+    private void done(Context app, List<SafetyRule> hits) {
+        if (binding == null || isStateSaved()) {
+            // The patient left the screen (Home, a rotation) before the answer came: Help cannot open here, so
+            // a matched rule comes as the help notification instead of being lost.
+            if (!hits.isEmpty()) Notifications.showHelp(app, hits.get(0));
+            return;
+        }
         CareLoopApp.notifyChanged();
         if (!hits.isEmpty()) {
             NavHostFragment.findNavController(this).navigate(R.id.action_check_in_to_help, HelpFragment.args(hits.get(0).id));
