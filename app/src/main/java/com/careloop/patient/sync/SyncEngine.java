@@ -436,6 +436,28 @@ public final class SyncEngine {
         }
     }
 
+    /**
+     * After an enrollment_ended push: asks the API before deleting anything. Pushes can come late, so one sent
+     * for an earlier enrollment must not end the one on the phone now. The API answers this token's question:
+     * 401 ENROLLMENT_ENDED runs the clean-up (in {@link #stop}), and a plan means monitoring goes on. Returns
+     * OK, ENDED, SIGNED_OUT, RETRY (no answer: the next sync asks again), or WAIT.
+     */
+    public static synchronized int confirmEnded(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        Prefs prefs = Prefs.get(app);
+        if (!prefs.isEnrolled() || prefs.isEnded()) return NOT_ENROLLED;
+        String token = TokenStore.get(app);
+        if (token == null) return NOT_ENROLLED;
+        LocalStore store = LocalStore.get(app);
+        try {
+            ApiProvider.get(app).getCarePlan(token, store.carePlanEtag());
+            Log.i(Config.TAG, "enrollment_ended push not confirmed: monitoring goes on");
+            return OK;
+        } catch (ApiException e) {
+            return stop(app, e).outcome;
+        }
+    }
+
     /** For the Lab results screen: fetches the list now. Returns OK, RETRY, ENDED, or SIGNED_OUT. */
     public static synchronized int refreshLabs(Context ctx) {
         Context app = ctx.getApplicationContext();

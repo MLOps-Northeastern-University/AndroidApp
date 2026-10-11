@@ -306,4 +306,16 @@ public class SyncFlowTest {
         store.clearStateIf(key, "newer");
         assertNull(store.state(key));
     }
+
+    /** A late enrollment_ended push for an earlier enrollment does not end this one; a real end does. */
+    @Test public void anEndedPushIsCheckedWithTheApiFirst() {
+        assertEquals(SyncEngine.OK, SyncEngine.confirmEnded(app));   // this token's monitoring goes on
+        assertTrue(Prefs.get(app).isEnrolled());
+        assertFalse(Prefs.get(app).isEnded());
+
+        assertTrue(fake.simulate(FakeServer.SIM_END));
+        int outcome = SyncEngine.confirmEnded(app);   // the demo's own push may have asked already
+        assertTrue(outcome == SyncEngine.ENDED || outcome == SyncEngine.NOT_ENROLLED);
+        assertTrue(Prefs.get(app).isEnded());
+    }
 }

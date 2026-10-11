@@ -7,7 +7,6 @@ import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Config;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.core.api.Push;
-import com.careloop.patient.privacy.Cleanup;
 
 /**
  * A push only says what changed, never the details. Each type starts the matching part of a sync, which then
@@ -36,9 +35,14 @@ public final class PushHandler {
                 PushActions.checkInRequested(app);
                 break;
             case Push.ENROLLMENT_ENDED:
+                // Confirmed with the API first: a late push for an earlier enrollment must not end this one.
                 CareLoopApp.net(() -> {
-                    Cleanup.run(app, Prefs.ENDED_BY_CARE_TEAM);
-                    CareLoopApp.main(() -> CareLoopApp.notifyEnded(app));
+                    int outcome = SyncEngine.confirmEnded(app);
+                    if (outcome == SyncEngine.ENDED || outcome == SyncEngine.SIGNED_OUT) {
+                        CareLoopApp.main(() -> CareLoopApp.notifyEnded(app));
+                    } else if (outcome == SyncEngine.RETRY || outcome == SyncEngine.WAIT) {
+                        WorkScheduler.sendWhenOnline(app, 0);   // the next sync gets the same answer
+                    }
                 });
                 break;
             default:

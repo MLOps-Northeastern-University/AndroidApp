@@ -8,6 +8,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertNotNull;
 
 import android.Manifest;
+import android.app.Activity;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -18,6 +19,8 @@ import android.view.View;
 import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import com.careloop.patient.Config;
 import com.careloop.patient.Prefs;
@@ -58,7 +61,15 @@ public class HelpNotificationTest {
         assertNotNull(rule);
     }
 
-    @After public void tearDown() { Cleanup.run(app, Prefs.FORGOT_CODE); }
+    @After public void tearDown() {
+        // The tap started MainActivity outside ActivityScenario: close it, so the next test starts clean.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            for (Stage stage : Stage.values()) {
+                for (Activity a : ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage)) a.finish();
+            }
+        });
+        Cleanup.run(app, Prefs.FORGOT_CODE);
+    }
 
     private static void waitFor(Matcher<View> view) {
         long until = SystemClock.uptimeMillis() + 8000;
