@@ -169,15 +169,19 @@ allow plain HTTP, and only to those local hosts.
 
 ## Tests
 
-- `core` unit tests (78): every contract example body as a fixture, the demo packs (every safety rule parses),
+- `core` unit tests (79): every contract example body as a fixture, the demo packs (every safety rule parses),
   the safety rule evaluator, answers,
   doses and prescription changes, readings and buckets, the outbox rules, the model checks and decisions,
   the data check, and the Today summaries.
-- Instrumented tests on an emulator (24), with the demo server (and one with a local HTTP server, which checks that PATCH works on Android):
+- Instrumented tests on an emulator (29), with the demo server (and one with a local HTTP server, which checks that PATCH works on Android):
   - the API client: the contract headers on every call, 304, reject codes, 413, the 401s, 422, message paging
     with after, lab files (a PDF, or 404 when there is none), repeated
     requests, and the model file's sha256
-  - the sync: the outbox survives a failed sync, 503s keep it, and the end of monitoring deletes everything
+  - the sync: the outbox survives a failed sync, 503s keep it, the end of monitoring deletes everything, the
+    first message notifies when the first fetch had none, and a plan that does not parse keeps the old one
+  - safety: a catch-up batch is judged by its newest value, and tapping the help notification opens Help for
+    the rule that matched
+  - Medicines: a past day lists each dose and what happened to it
   - privacy: no name, medicine, phone number, reading value, or message text in the database files
   - check-ins (one response per pack, safety rules most urgent first), missed doses, snooze, and an Espresso
     walk through the start of onboarding, that a refresh keeps an alarm still waiting in its window, and that a
