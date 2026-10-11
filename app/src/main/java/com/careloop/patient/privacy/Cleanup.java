@@ -14,6 +14,7 @@ import com.careloop.patient.data.AppDatabase;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.health.HealthPerms;
 import com.careloop.patient.notify.Notifications;
+import com.careloop.patient.sync.SyncEngine;
 
 import java.io.File;
 
@@ -25,7 +26,18 @@ import java.io.File;
 public final class Cleanup {
     private Cleanup() {}
 
-    public static synchronized void run(Context ctx, String reason) {
+    /**
+     * Holds the sync engine's lock, so no sync, local run, or model switch can write after the database is
+     * deleted (which would leave an empty database file behind). The lock is reentrant: a sync that ends
+     * monitoring calls this from inside its own run.
+     */
+    public static void run(Context ctx, String reason) {
+        synchronized (SyncEngine.class) {
+            runLocked(ctx, reason);
+        }
+    }
+
+    private static void runLocked(Context ctx, String reason) {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException("cleanup on main thread");
         Context app = ctx.getApplicationContext();
 
