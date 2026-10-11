@@ -135,6 +135,18 @@ public class SummaryTest {
         assertEquals(Compare.LESS, d.stepsCompared());
     }
 
+    @Test public void noStepComparisonEarlyInTheDay() {
+        List<Reading> r = new ArrayList<>();
+        Instant threeAm = TODAY.atTime(3, 0).atZone(ZONE).toInstant();
+        for (int day = 0; day <= 4; day++) {
+            LocalDate date = TODAY.minusDays(day);
+            r.add(steps(date.atTime(day == 0 ? 1 : 9, 0).atZone(ZONE).toInstant(), 900));   // usual days start at 9
+        }
+        DaySummary d = DaySummary.of(r, threeAm, ZONE);
+        assertEquals(900, d.steps);
+        assertEquals(Compare.UNKNOWN, d.stepsCompared());
+    }
+
     @Test public void compareTolerances() {
         assertEquals(Compare.SAME, Compare.of(410, 430.0, SleepSummary.SAME_ASLEEP_MIN));
         assertEquals(Compare.MORE, Compare.of(480, 430.0, SleepSummary.SAME_ASLEEP_MIN));

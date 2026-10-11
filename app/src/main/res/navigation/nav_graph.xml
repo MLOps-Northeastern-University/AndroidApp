@@ -89,6 +89,10 @@
     </fragment>
 
     <fragment
+        android:id="@+id/readingsFragment"
+        android:name="com.careloop.patient.ui.reading.ReadingsFragment" />
+
+    <fragment
         android:id="@+id/helpFragment"
         android:name="com.careloop.patient.ui.help.HelpFragment" />
 

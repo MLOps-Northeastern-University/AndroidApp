@@ -20,6 +20,8 @@ public final class DaySummary {
     static final int DAY_STARTS_HOUR = 5;
     /** Steps within this share of the usual count as "about your usual". */
     public static final double SAME_STEPS_SHARE = 0.15;
+    /** Below this many steps by now on a usual day (early morning), a comparison says nothing useful. */
+    public static final double MIN_USUAL_STEPS = 200;
     static final int USUAL_DAYS = 7;
 
     public final Integer hrLow;          // lowest 15-minute average today while awake
@@ -46,7 +48,7 @@ public final class DaySummary {
     }
 
     public int stepsCompared() {
-        if (usualStepsByNow == null) return Compare.UNKNOWN;
+        if (usualStepsByNow == null || usualStepsByNow < MIN_USUAL_STEPS) return Compare.UNKNOWN;
         return Compare.of(steps, usualStepsByNow, Math.max(200, usualStepsByNow * SAME_STEPS_SHARE));
     }
 

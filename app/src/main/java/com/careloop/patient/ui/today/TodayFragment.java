@@ -72,6 +72,7 @@ public class TodayFragment extends Fragment {
         binding.checkFix.setOnClickListener(v -> Links.openHealthConnect(this));
         binding.checkinNow.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.checkInFragment));
         binding.addReading.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.manualReadingFragment));
+        binding.latestAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.readingsFragment));
         binding.apptAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.careFragment));
         binding.todayMessagesAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.messagesFragment));
         binding.todayMedsAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.medicinesFragment));
