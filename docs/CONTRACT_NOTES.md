@@ -169,7 +169,8 @@ allow plain HTTP, and only to those local hosts.
 
 ## Tests
 
-- `core` unit tests (77): every contract example body as a fixture, plus the safety rule evaluator, answers,
+- `core` unit tests (78): every contract example body as a fixture, the demo packs (every safety rule parses),
+  the safety rule evaluator, answers,
   doses and prescription changes, readings and buckets, the outbox rules, the model checks and decisions,
   the data check, and the Today summaries.
 - Instrumented tests on an emulator (21), with the demo server (and one with a local HTTP server, which checks that PATCH works on Android):

@@ -2,7 +2,12 @@ package com.careloop.patient.sync;
 
 import android.content.Context;
 
+import android.util.Log;
+
+import com.careloop.patient.Config;
 import com.careloop.patient.Prefs;
+import com.careloop.patient.core.pack.SafetyRule;
+import com.careloop.patient.core.pack.SafetyRuleEvaluator;
 import com.careloop.patient.core.plan.Appointment;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.plan.PlanSettings;
@@ -27,6 +32,10 @@ public final class PlanApplier {
             p.setSyncIntervalMinutes(minutes);
             if (before != null) WorkScheduler.ensurePeriodic(ctx);
         }
+        int invalid = 0;
+        for (SafetyRule r : after.safetyRules()) if (!SafetyRuleEvaluator.isValid(r.when)) invalid++;
+        // A rule that does not parse never fires. The server team needs to know; the patient sees nothing.
+        if (invalid > 0) Log.w(Config.TAG, "care plan has " + invalid + " safety rules that do not parse");
         LocalStore store = LocalStore.get(ctx);
         if (before == null) store.markPrescriptionSeen();
         Medicines.refresh(ctx, after);
