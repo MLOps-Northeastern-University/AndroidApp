@@ -27,7 +27,8 @@ import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final Set<Integer> TABS = new HashSet<>(Arrays.asList(R.id.todayFragment, R.id.youFragment));
+    private static final Set<Integer> TABS = new HashSet<>(Arrays.asList(R.id.todayFragment, R.id.medicinesFragment,
+            R.id.youFragment));
 
     private ActivityMainBinding binding;
     private NavController nav;

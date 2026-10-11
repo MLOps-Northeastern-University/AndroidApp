@@ -1,0 +1,33 @@
+package com.careloop.patient.reminders;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+import com.careloop.patient.CareLoopApp;
+import com.careloop.patient.core.dose.Dose;
+import com.careloop.patient.meds.Medicines;
+
+/** Taken or Skip pressed on a medicine reminder. */
+public final class DoseActionReceiver extends BroadcastReceiver {
+    public static final String ACTION_TAKEN = "com.careloop.patient.DOSE_TAKEN";
+    public static final String ACTION_SKIPPED = "com.careloop.patient.DOSE_SKIPPED";
+    public static final String EXTRA_CLIENT_ID = "client_id";
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        String clientId = intent.getStringExtra(EXTRA_CLIENT_ID);
+        String status = ACTION_TAKEN.equals(intent.getAction()) ? Dose.TAKEN
+                : ACTION_SKIPPED.equals(intent.getAction()) ? Dose.SKIPPED : null;
+        if (clientId == null || status == null) return;
+        Context app = context.getApplicationContext();
+        PendingResult pr = goAsync();
+        CareLoopApp.io(() -> {
+            try {
+                Medicines.mark(app, clientId, status);
+            } finally {
+                pr.finish();
+            }
+        });
+    }
+}

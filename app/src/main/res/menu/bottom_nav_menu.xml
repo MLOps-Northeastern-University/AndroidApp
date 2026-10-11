@@ -5,6 +5,10 @@
         android:icon="@drawable/ic_nav_today"
         android:title="@string/tab_today" />
     <item
+        android:id="@+id/medicinesFragment"
+        android:icon="@drawable/ic_nav_meds"
+        android:title="@string/tab_medicines" />
+    <item
         android:id="@+id/youFragment"
         android:icon="@drawable/ic_nav_data"
         android:title="@string/tab_you" />

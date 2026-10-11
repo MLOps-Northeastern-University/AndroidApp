@@ -22,6 +22,7 @@ public interface StoreDao {
     // care plan
     @Insert(onConflict = OnConflictStrategy.REPLACE) void putCarePlan(CarePlanRow r);
     @Query("SELECT * FROM care_plan WHERE id = 1") CarePlanRow carePlan();
+    @Query("SELECT * FROM care_plan WHERE id = :id") CarePlanRow carePlanRow(int id);
 
     // models
     @Insert(onConflict = OnConflictStrategy.REPLACE) void putModel(ModelRow r);

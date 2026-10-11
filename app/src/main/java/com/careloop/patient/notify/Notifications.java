@@ -16,6 +16,8 @@ import com.careloop.patient.Config;
 import com.careloop.patient.MainActivity;
 import com.careloop.patient.R;
 import com.careloop.patient.core.api.Message;
+import com.careloop.patient.core.plan.Medicine;
+import com.careloop.patient.reminders.DoseActionReceiver;
 
 /**
  * Every notification is VISIBILITY_PRIVATE with a generic public version, so medicine names, message text,
@@ -80,6 +82,40 @@ public final class Notifications {
                 ctx.getString(R.string.notif_checkin_body))
                 .setPublicVersion(publicVersion(ctx, Config.CH_CHECKIN));
         post(ctx, Config.NOTIF_CHECKIN, b);
+    }
+
+    public static int doseId(String clientId) {
+        return Config.NOTIF_DOSE_BASE + Math.floorMod(clientId.hashCode(), 1000);
+    }
+
+    /** "Time for Metformin", with Taken and Skip. The medicine name is hidden on the lock screen. */
+    public static void showDose(Context ctx, String clientId, Medicine m) {
+        int id = doseId(clientId);
+        String body = m.instructions == null ? m.dose : ctx.getString(R.string.notif_dose_body, m.dose, m.instructions);
+        NotificationCompat.Builder b = base(ctx, Config.CH_DOSES, id, Config.OPEN_MEDICINES,
+                ctx.getString(R.string.notif_dose_title, m.name), body)
+                .addAction(R.drawable.ic_check_circle, ctx.getString(R.string.dose_taken), doseAction(ctx, id, clientId, true))
+                .addAction(R.drawable.ic_close, ctx.getString(R.string.dose_skip), doseAction(ctx, id + 1, clientId, false))
+                .setGroup(Config.CH_DOSES)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setPublicVersion(publicVersion(ctx, Config.CH_DOSES));
+        post(ctx, id, b);
+    }
+
+    private static PendingIntent doseAction(Context ctx, int requestCode, String clientId, boolean taken) {
+        Intent i = new Intent(ctx, DoseActionReceiver.class)
+                .setAction(taken ? DoseActionReceiver.ACTION_TAKEN : DoseActionReceiver.ACTION_SKIPPED)
+                .putExtra(DoseActionReceiver.EXTRA_CLIENT_ID, clientId);
+        return PendingIntent.getBroadcast(ctx, requestCode * 2 + (taken ? 0 : 1), i,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    public static void showMedicinesChanged(Context ctx) {
+        NotificationCompat.Builder b = base(ctx, Config.CH_DOSES, Config.NOTIF_MEDICINES_CHANGED,
+                Config.OPEN_MEDICINES_CHANGED, ctx.getString(R.string.notif_meds_changed_title),
+                ctx.getString(R.string.notif_meds_changed_body))
+                .setPublicVersion(publicVersion(ctx, Config.CH_DOSES));
+        post(ctx, Config.NOTIF_MEDICINES_CHANGED, b);
     }
 
     public static void cancel(Context ctx, int id) {

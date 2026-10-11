@@ -1,0 +1,156 @@
+package com.careloop.patient.ui.meds;
+
+import android.os.Bundle;
+import android.text.format.DateFormat;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.fragment.NavHostFragment;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.timepicker.MaterialTimePicker;
+import com.google.android.material.timepicker.TimeFormat;
+import com.careloop.patient.CareLoopApp;
+import com.careloop.patient.Prefs;
+import com.careloop.patient.R;
+import com.careloop.patient.core.plan.CarePlan;
+import com.careloop.patient.core.plan.Medicine;
+import com.careloop.patient.data.LocalStore;
+import com.careloop.patient.databinding.FragmentMedicinesBinding;
+import com.careloop.patient.databinding.ItemDoseBinding;
+import com.careloop.patient.databinding.ItemHistoryDayBinding;
+import com.careloop.patient.databinding.ItemMedicineBinding;
+import com.careloop.patient.ui.Format;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The current prescription, today's doses with Taken and Skip, the last 7 days, and reminder times. */
+public class MedicinesFragment extends Fragment {
+    private FragmentMedicinesBinding binding;
+    private MedicinesViewModel vm;
+
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        binding = FragmentMedicinesBinding.inflate(inflater, container, false);
+        return binding.getRoot();
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        vm = new ViewModelProvider(this).get(MedicinesViewModel.class);
+        binding.medsChanged.medsChangedOpen.setOnClickListener(v ->
+                NavHostFragment.findNavController(this).navigate(R.id.medicinesChangedFragment));
+        vm.state().observe(getViewLifecycleOwner(), this::render);
+        CareLoopApp.CHANGED.observe(getViewLifecycleOwner(), t -> vm.load());
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        vm.load();
+    }
+
+    private void render(MedicinesViewModel.State s) {
+        if (binding == null || s == null) return;
+        CarePlan plan = s.plan;
+        LayoutInflater inflater = getLayoutInflater();
+        binding.medsChanged.getRoot().setVisibility(s.changed ? View.VISIBLE : View.GONE);
+
+        binding.medsTodayList.removeAllViews();
+        if (s.today.isEmpty()) binding.medsTodayList.addView(note(R.string.meds_none_today));
+        for (LocalStore.DoseEntry e : s.today) {
+            ItemDoseBinding row = ItemDoseBinding.inflate(inflater, binding.medsTodayList, true);
+            DoseRows.bind(row, e, plan.prescription.medicine(e.dose.medicineId));
+        }
+
+        String updated = plan.prescription.updatedAt == null ? ""
+                : Format.shortDate(plan.prescription.updatedAt.atZone(ZoneId.systemDefault()).toLocalDate());
+        binding.medsPrescribedBy.setText(getString(R.string.meds_prescribed_by,
+                plan.prescription.prescribedBy == null ? plan.careTeam.doctor : plan.prescription.prescribedBy, updated));
+        binding.medsList.removeAllViews();
+        Prefs prefs = Prefs.get(requireContext());
+        LocalDate today = LocalDate.now();
+        for (Medicine m : plan.prescription.medicines) {
+            if (m.endDate != null && today.isAfter(m.endDate)) continue;
+            ItemMedicineBinding card = ItemMedicineBinding.inflate(inflater, binding.medsList, true);
+            card.medName.setText(m.name);
+            card.medDose.setText(m.instructions == null ? m.dose : m.dose + ", " + m.instructions);
+            List<String> times = new ArrayList<>();
+            for (LocalTime t : m.times) {
+                LocalTime r = prefs.reminderTime(m.medicineId, t);
+                times.add(r.equals(t) ? Format.time(t) : getString(R.string.meds_reminder_moved, Format.time(t), Format.time(r)));
+            }
+            card.medTimes.setText(getString(R.string.meds_reminders_at, String.join(", ", times)));
+            card.medUntil.setVisibility(m.endDate == null ? View.GONE : View.VISIBLE);
+            if (m.endDate != null) card.medUntil.setText(getString(R.string.meds_until, Format.shortDate(m.endDate)));
+            card.medReminders.setOnClickListener(v -> pickSlot(m));
+        }
+
+        binding.medsHistoryList.removeAllViews();
+        if (s.history.isEmpty()) binding.medsHistoryList.addView(note(R.string.meds_history_none));
+        for (MedicinesViewModel.Day d : s.history) {
+            ItemHistoryDayBinding row = ItemHistoryDayBinding.inflate(inflater, binding.medsHistoryList, true);
+            row.historyDay.setText(Format.dayDate(d.date));
+            row.historyCounts.setText(getString(R.string.meds_history_counts, d.taken, d.total));
+        }
+    }
+
+    private TextView note(int res) {
+        TextView t = new TextView(requireContext());
+        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+        t.setText(res);
+        int pad = (int) (12 * getResources().getDisplayMetrics().density);
+        t.setPadding(0, pad, 0, pad);
+        return t;
+    }
+
+    private void pickSlot(Medicine m) {
+        if (m.times.size() == 1) {
+            pickTime(m, m.times.get(0));
+            return;
+        }
+        String[] labels = new String[m.times.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = Format.time(m.times.get(i));
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.meds_pick_slot)
+                .setItems(labels, (d, which) -> pickTime(m, m.times.get(which)))
+                .show();
+    }
+
+    private void pickTime(Medicine m, LocalTime slot) {
+        LocalTime current = Prefs.get(requireContext()).reminderTime(m.medicineId, slot);
+        MaterialTimePicker picker = new MaterialTimePicker.Builder()
+                .setTimeFormat(DateFormat.is24HourFormat(requireContext()) ? TimeFormat.CLOCK_24H : TimeFormat.CLOCK_12H)
+                .setHour(current.getHour())
+                .setMinute(current.getMinute())
+                .setTitleText(getString(R.string.meds_reminder_hint))
+                .setNegativeButtonText(R.string.meds_reset_reminder)
+                .build();
+        picker.addOnPositiveButtonClickListener(v -> save(m, slot, LocalTime.of(picker.getHour(), picker.getMinute())));
+        picker.addOnNegativeButtonClickListener(v -> save(m, slot, slot));
+        picker.show(getChildFragmentManager(), "reminder");
+    }
+
+    private void save(Medicine m, LocalTime slot, LocalTime reminder) {
+        Prefs.get(requireContext()).setReminderTime(m.medicineId, slot, reminder);
+        vm.reminderChanged();
+        vm.load();
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
+    }
+}

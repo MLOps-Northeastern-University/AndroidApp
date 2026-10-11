@@ -14,6 +14,8 @@ import com.careloop.patient.core.reading.DataCheck;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.health.DataCheckProbe;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 
@@ -24,6 +26,8 @@ public class TodayViewModel extends AndroidViewModel {
         public boolean lastSyncOk;
         public int waiting;
         public List<DataCheck.Problem> problems = Collections.emptyList();
+        public List<LocalStore.DoseEntry> dosesToday = Collections.emptyList();
+        public boolean medicinesChanged;
     }
 
     private final MutableLiveData<State> state = new MutableLiveData<>();
@@ -45,6 +49,10 @@ public class TodayViewModel extends AndroidViewModel {
             s.lastSyncOk = p.lastSyncOk();
             s.waiting = store.outboxCount();
             s.problems = DataCheckProbe.run(app, s.plan);
+            ZoneId zone = ZoneId.systemDefault();
+            LocalDate today = LocalDate.now(zone);
+            s.dosesToday = store.doses(today.atStartOfDay(zone).toInstant(), today.plusDays(1).atStartOfDay(zone).toInstant());
+            s.medicinesChanged = store.medicinesChanged();
             state.postValue(s);
         });
     }

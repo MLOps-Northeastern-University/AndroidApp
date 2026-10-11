@@ -20,6 +20,7 @@ import com.careloop.patient.crypto.TokenStore;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.health.HealthConnectGateway;
 import com.careloop.patient.health.ReadingsCollector;
+import com.careloop.patient.meds.Medicines;
 import com.careloop.patient.net.ApiException;
 import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.net.CareLoopApi;
@@ -113,10 +114,15 @@ public final class SyncEngine {
         boolean sendOnly = WorkScheduler.REASON_ACTION.equals(o.reason)
                 && now.toEpochMilli() - lastFull < SEND_ONLY_WITHIN.toMillis();
         try {
-            if (!sendOnly) report.queued = collectReadings(app, store, plan, now);
+            if (!sendOnly) {
+                report.queued = collectReadings(app, store, plan, now);
+                Medicines.markMissed(store, now);
+            }
             report.sent = sendOutbox(app, api, token, store);
             if (!sendOnly) {
-                plan = fetchCarePlan(app, api, token, store, plan);
+                CarePlan fetched = fetchCarePlan(app, api, token, store, plan);
+                if (fetched == plan) Medicines.refresh(app, plan);   // unchanged plan: still extend the 7 days
+                plan = fetched;
                 fetchMessagesAndRequests(app, api, token, store);
                 if (o.labs) fetchLabs(app, api, token, store, WorkScheduler.REASON_PUSH.equals(o.reason));
                 store.setState(LocalStore.STATE_FULL_SYNC_MS, Long.toString(now.toEpochMilli()));

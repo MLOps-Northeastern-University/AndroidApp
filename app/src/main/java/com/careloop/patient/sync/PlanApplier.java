@@ -5,6 +5,10 @@ import android.content.Context;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.plan.PlanSettings;
+import com.careloop.patient.data.LocalStore;
+import com.careloop.patient.meds.Medicines;
+import com.careloop.patient.notify.Notifications;
+import com.careloop.patient.reminders.Alarms;
 
 /** Applies a new care plan on the phone: the window, the sync interval, and everything set from the plan. */
 public final class PlanApplier {
@@ -18,6 +22,13 @@ public final class PlanApplier {
         if (minutes != p.syncIntervalMinutes()) {
             p.setSyncIntervalMinutes(minutes);
             if (before != null) WorkScheduler.ensurePeriodic(ctx);
+        }
+        LocalStore store = LocalStore.get(ctx);
+        if (before == null) store.markPrescriptionSeen();
+        Medicines.refresh(ctx, after);
+        Alarms.rescheduleAll(ctx);
+        if (before != null && before.prescription.version != after.prescription.version && store.medicinesChanged()) {
+            Notifications.showMedicinesChanged(ctx);
         }
     }
 }

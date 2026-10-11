@@ -61,6 +61,14 @@
         android:name="com.careloop.patient.ui.today.TodayFragment" />
 
     <fragment
+        android:id="@+id/medicinesFragment"
+        android:name="com.careloop.patient.ui.meds.MedicinesFragment" />
+
+    <fragment
+        android:id="@+id/medicinesChangedFragment"
+        android:name="com.careloop.patient.ui.meds.MedicinesChangedFragment" />
+
+    <fragment
         android:id="@+id/youFragment"
         android:name="com.careloop.patient.ui.you.YouFragment" />
 

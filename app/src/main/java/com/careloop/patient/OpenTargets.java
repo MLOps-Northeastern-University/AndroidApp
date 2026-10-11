@@ -7,6 +7,8 @@ final class OpenTargets {
     static int destination(String open) {
         switch (open) {
             case Config.OPEN_TODAY: return R.id.todayFragment;
+            case Config.OPEN_MEDICINES: return R.id.medicinesFragment;
+            case Config.OPEN_MEDICINES_CHANGED: return R.id.medicinesChangedFragment;
             default: return R.id.todayFragment;
         }
     }

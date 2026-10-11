@@ -113,6 +113,48 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <include
+                android:id="@+id/today_meds_changed"
+                layout="@layout/view_meds_changed_banner"
+                android:visibility="gone" />
+
+            <!-- Medicines today -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/today_meds_card"
+                style="@style/Widget.CareLoop.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/card_padding">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:accessibilityHeading="true"
+                        android:text="@string/today_meds_title"
+                        android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                    <LinearLayout
+                        android:id="@+id/today_meds_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/today_meds_all"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/today_meds_all" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Data check -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/check_card"

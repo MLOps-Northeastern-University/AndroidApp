@@ -4,11 +4,13 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.fragment.NavHostFragment;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 
@@ -18,7 +20,10 @@ import com.careloop.patient.R;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.plan.Monitoring;
 import com.careloop.patient.core.reading.DataCheck;
+import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.databinding.FragmentTodayBinding;
+import com.careloop.patient.databinding.ItemDoseBinding;
+import com.careloop.patient.ui.meds.DoseRows;
 import com.careloop.patient.sync.WorkScheduler;
 import com.careloop.patient.ui.Format;
 import com.careloop.patient.ui.Links;
@@ -44,6 +49,9 @@ public class TodayFragment extends Fragment {
         binding.todayRefresh.setOnRefreshListener(this::syncNow);
         binding.todaySyncNow.setOnClickListener(v -> syncNow());
         binding.checkFix.setOnClickListener(v -> Links.openHealthConnect(this));
+        binding.todayMedsAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.medicinesFragment));
+        binding.todayMedsChanged.medsChangedOpen.setOnClickListener(v ->
+                NavHostFragment.findNavController(this).navigate(R.id.medicinesChangedFragment));
         vm.state().observe(getViewLifecycleOwner(), this::render);
         CareLoopApp.CHANGED.observe(getViewLifecycleOwner(), t -> vm.load());
         WorkManager.getInstance(requireContext()).getWorkInfosForUniqueWorkLiveData(Config.WORK_SYNC_NOW)
@@ -73,7 +81,8 @@ public class TodayFragment extends Fragment {
         if (binding == null || s == null || s.plan == null) return;
         CarePlan plan = s.plan;
         int hour = LocalTime.now().getHour();
-        int hello = hour < 12 ? R.string.today_morning : hour < 18 ? R.string.today_afternoon : R.string.today_evening;
+        int hello = hour >= 5 && hour < 12 ? R.string.today_morning
+                : hour >= 12 && hour < 18 ? R.string.today_afternoon : R.string.today_evening;
         binding.todayHello.setText(getString(hello, plan.patient.displayName()));
 
         StringBuilder synced = new StringBuilder();
@@ -84,6 +93,7 @@ public class TodayFragment extends Fragment {
         binding.todaySynced.setText(synced);
 
         renderWindow(plan);
+        renderMedicines(s);
         renderCheck(s.problems);
     }
 
@@ -105,6 +115,27 @@ public class TodayFragment extends Fragment {
             binding.windowTicks.setWindow(length, day);
         }
         binding.windowWith.setText(getString(R.string.window_with, plan.careTeam.doctor, Format.shortDate(m.endDate)));
+    }
+
+    /** Pending doses first (the next three), or "All done" once every dose today is marked. */
+    private void renderMedicines(TodayViewModel.State s) {
+        binding.todayMedsChanged.getRoot().setVisibility(s.medicinesChanged ? View.VISIBLE : View.GONE);
+        binding.todayMedsCard.setVisibility(s.dosesToday.isEmpty() ? View.GONE : View.VISIBLE);
+        binding.todayMedsList.removeAllViews();
+        int shown = 0;
+        for (LocalStore.DoseEntry e : s.dosesToday) {
+            if (!e.isPending() || shown == 3) continue;
+            ItemDoseBinding row = ItemDoseBinding.inflate(getLayoutInflater(), binding.todayMedsList, true);
+            DoseRows.bind(row, e, s.plan.prescription.medicine(e.dose.medicineId));
+            shown++;
+        }
+        if (shown == 0 && !s.dosesToday.isEmpty()) {
+            TextView done = new TextView(requireContext());
+            done.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+            done.setText(R.string.today_meds_done);
+            done.setPadding(0, 16, 0, 0);
+            binding.todayMedsList.addView(done);
+        }
     }
 
     private void renderCheck(List<DataCheck.Problem> problems) {

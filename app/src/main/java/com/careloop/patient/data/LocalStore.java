@@ -149,6 +149,33 @@ public final class LocalStore {
         }
     }
 
+    /** The plan whose prescription the patient last saw, or null. */
+    public CarePlan seenPlan() {
+        CarePlanRow r = dao().carePlanRow(CarePlanRow.SEEN);
+        JSONObject json = r == null ? null : Sealed.open(r.body);
+        if (json == null) return null;
+        try {
+            return CarePlan.parse(json);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** The patient saw the current prescription ("Got it", or right after enroll). */
+    public void markPrescriptionSeen() {
+        CarePlanRow r = dao().carePlanRow(CarePlanRow.CURRENT);
+        if (r == null) return;
+        r.id = CarePlanRow.SEEN;
+        dao().putCarePlan(r);
+    }
+
+    /** True when the prescription changed since the patient last saw it. */
+    public boolean medicinesChanged() {
+        CarePlan now = carePlan();
+        CarePlan seen = seenPlan();
+        return now != null && seen != null && now.prescription.version != seen.prescription.version;
+    }
+
     public String carePlanEtag() {
         CarePlanRow r = dao().carePlan();
         return r == null ? null : r.etag;
@@ -229,15 +256,17 @@ public final class LocalStore {
     }
 
     /**
-     * Saves the schedule built from the prescription. Doses already on the phone keep their status. Future
-     * doses that are no longer in the schedule (a removed medicine, a moved time) are deleted.
+     * Saves the schedule built from the prescription. Doses already on the phone keep their status. Doses
+     * after {@code from} that are no longer in the schedule (a removed medicine, a moved time) are deleted, and
+     * new rows start at {@code from}, so a dose that was due before the app knew about it is never reported
+     * as missed.
      */
     public void replaceSchedule(List<Dose> schedule, Instant from) {
         List<DoseRow> rows = new ArrayList<>();
         List<String> keep = new ArrayList<>();
         for (Dose d : schedule) {
             keep.add(d.clientId());
-            if (dao().dose(d.clientId()) != null) continue;
+            if (d.scheduledFor.isBefore(from) || dao().dose(d.clientId()) != null) continue;
             DoseRow r = new DoseRow();
             r.clientId = d.clientId();
             r.prescriptionVersion = d.prescriptionVersion;

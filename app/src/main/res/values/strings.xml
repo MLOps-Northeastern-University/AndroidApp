@@ -7,6 +7,7 @@
     <!-- Tabs -->
     <string name="tab_today">Today</string>
     <string name="tab_you">You</string>
+    <string name="tab_medicines">Medicines</string>
 
     <!-- Onboarding: welcome -->
     <string name="welcome_title">Your care team, closer to home</string>
@@ -111,6 +112,48 @@
     <string name="check_watch_silent">No readings from your watch or phone in the last day. Check that it is on and syncing to Health Connect.</string>
     <string name="check_fix">Fix in Health Connect</string>
 
+    <!-- Medicines -->
+    <string name="meds_title">Medicines</string>
+    <string name="meds_today">Today</string>
+    <string name="meds_none_today">No medicines today.</string>
+    <string name="meds_prescription">Your prescription</string>
+    <string name="meds_prescribed_by">From %1$s, updated %2$s</string>
+    <string name="meds_history">Last 7 days</string>
+    <string name="meds_history_none">No doses yet.</string>
+    <string name="meds_history_counts">%1$d of %2$d taken</string>
+    <string name="meds_reminders_at">Reminders: %1$s</string>
+    <string name="meds_reminder_moved">%1$s (reminder at %2$s)</string>
+    <string name="meds_until">Until %1$s</string>
+    <string name="meds_change_reminder">Change reminder time</string>
+    <string name="meds_pick_slot">Which dose?</string>
+    <string name="meds_reminder_hint">The dose stays at its prescribed time. Only the reminder moves.</string>
+    <string name="meds_reset_reminder">Use the prescribed time</string>
+    <string name="dose_taken">Taken</string>
+    <string name="dose_skip">Skip</string>
+    <string name="dose_status_taken">Taken at %1$s</string>
+    <string name="dose_status_skipped">Skipped</string>
+    <string name="dose_status_missed">Missed. You can still mark it.</string>
+    <string name="meds_changed_title">Your medicines changed</string>
+    <string name="meds_changed_banner">Your care team updated your prescription. See what is different.</string>
+    <string name="meds_changed_open">See what changed</string>
+    <string name="meds_changed_by">%1$s updated your prescription on %2$s.</string>
+    <string name="meds_changed_footer">Your reminders already follow the new prescription. Call your care team if anything is unclear.</string>
+    <string name="meds_changed_ok">Got it</string>
+    <string name="meds_changed_call">Call the clinic</string>
+    <string name="change_new">New</string>
+    <string name="change_stopped">Stopped</string>
+    <string name="change_changed">Changed</string>
+    <string name="change_dose">Dose: %1$s, was %2$s</string>
+    <string name="change_times">Times: %1$s, was %2$s</string>
+    <string name="change_instructions">How to take it: %1$s, was %2$s</string>
+    <string name="change_until">Until: %1$s, was %2$s</string>
+    <string name="change_no_end">no end date</string>
+    <string name="change_none">none</string>
+    <string name="change_new_detail">%1$s at %2$s</string>
+    <string name="today_meds_title">Medicines today</string>
+    <string name="today_meds_done">All done for today.</string>
+    <string name="today_meds_all">All medicines</string>
+
     <!-- You -->
     <string name="you_title">You</string>
     <string name="you_phone">Phone: %1$s</string>
@@ -162,6 +205,10 @@
     <string name="notif_checkin_title">Time to check in</string>
     <string name="notif_checkin_asked_title">Your care team asks you to check in</string>
     <string name="notif_checkin_body">A few short questions. It takes about a minute.</string>
+    <string name="notif_dose_title">Time for %1$s</string>
+    <string name="notif_dose_body">%1$s, %2$s</string>
+    <string name="notif_meds_changed_title">Your medicines changed</string>
+    <string name="notif_meds_changed_body">Your care team updated your prescription. Tap to see what is different.</string>
     <string name="notif_request_scheduled">Your request was scheduled</string>
     <string name="notif_request_called_back">Your care team called you back</string>
     <string name="notif_request_closed">Your request was closed</string>

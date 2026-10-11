@@ -16,6 +16,9 @@
 
     <!-- Reminders and messages. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Sets the alarms again after a restart (reminders.BootReceiver). No exact-alarm permission: alarms use
+         AlarmManager.setWindow with a 15-minute window. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Talk to the API (net.HttpTransport); sync only with a network. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -74,5 +77,14 @@
             </intent-filter>
         </activity-alias>
 
+        <receiver android:name=".reminders.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".reminders.DoseActionReceiver" android:exported="false" />
+        <receiver android:name=".reminders.BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
