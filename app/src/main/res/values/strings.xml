@@ -168,7 +168,7 @@
     <string name="checkin_intro_asked">Your care team asked for your answers.</string>
     <string name="checkin_submit">Send answers</string>
     <string name="checkin_unanswered">Please answer this question.</string>
-    <string name="checkin_slider_hint">Move the slider to answer.</string>
+    <string name="checkin_slider_hint">Tap or move the slider to answer.</string>
     <string name="checkin_number_value">Your answer: %1$s</string>
     <string name="checkin_text_hint">Type your answer</string>
     <string name="checkin_none_option">None</string>

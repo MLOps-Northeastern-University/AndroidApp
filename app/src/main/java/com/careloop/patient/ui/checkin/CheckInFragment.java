@@ -160,11 +160,18 @@ public class CheckInFragment extends Fragment {
         s.setValueTo(q.max.floatValue());
         s.setStepSize(1f);
         s.setValue(q.min.floatValue());
-        s.addOnChangeListener((sl, v, fromUser) -> {
-            if (!fromUser) return;
+        java.util.function.Consumer<Float> record = v -> {
             answers.set(q.id, (double) Math.round(v));
             value.setText(getString(R.string.checkin_number_value, String.format(Locale.getDefault(), "%d", Math.round(v))));
             answered(q);
+        };
+        s.addOnChangeListener((sl, v, fromUser) -> {
+            if (fromUser) record.accept(v);
+        });
+        // A touch that leaves the value where it was (0 is a real answer) fires no change, so record it here too.
+        s.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+            @Override public void onStartTrackingTouch(@NonNull Slider sl) {}
+            @Override public void onStopTrackingTouch(@NonNull Slider sl) { record.accept(sl.getValue()); }
         });
         col.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         col.addView(value);
