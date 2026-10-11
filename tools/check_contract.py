@@ -81,7 +81,23 @@ check("allowBackup is false", 'android:allowBackup="false"' in MAIN_MANIFEST)
 svc = text(APP / "main" / "java" / "com" / "careloop" / "patient" / "push" / "CareLoopMessagingService.java")
 check("push service reads only the type", re.findall(r'getData\(\)\.get\("(\w+)"\)', svc) == ["type"])
 
-# 9. No em or en dashes in source, resources, or docs (house style).
+# 9. Every PendingIntent is immutable, so another app cannot change what a notification or alarm does.
+mutable = []
+for p in JAVA:
+    src = text(p)
+    for m in re.finditer(r"PendingIntent\.get(Activity|Broadcast|Service)\(", src):
+        stmt = src[m.start():src.find(";", m.start())]
+        if "FLAG_IMMUTABLE" not in stmt:
+            mutable.append(f"{p.name}:{src[:m.start()].count(chr(10)) + 1}")
+check("every PendingIntent is FLAG_IMMUTABLE", not mutable, ", ".join(mutable))
+
+# 10. Only the components that must be reachable from outside are exported.
+EXPORTED_OK = {".MainActivity", ".PermissionsRationaleActivity", "ViewPermissionUsageActivity",
+               "HealthConnectOnboardingActivity", ".reminders.BootReceiver"}
+exported = set(re.findall(r'android:name="([^"]+)"(?:(?!/>|</)[^>])*?android:exported="true"', MAIN_MANIFEST, re.S))
+check("only the expected components are exported", exported <= EXPORTED_OK, str(sorted(exported - EXPORTED_OK)))
+
+# 11. No em or en dashes in source, resources, or docs (house style).
 dash = []
 for p in list(ROOT.rglob("*.java")) + list(ROOT.rglob("*.xml")) + list(ROOT.rglob("*.md")) + list(ROOT.rglob("*.py")):
     if "build" in p.parts or ".gradle" in p.parts:

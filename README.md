@@ -147,7 +147,8 @@ phone it would delete your enrollment.
 `check_contract.py` checks that only one class opens a network connection, that every path is `/v1/enroll`
 or under `/v1/me`, that log calls print no values, that every notification has a lock-screen version, the
 permissions (no exact alarms, phone, calendar, or Health Connect writes in release), plain HTTP only in debug,
-backups off, and that the push service reads only the `type`.
+backups off, that the push service reads only the `type`, that every PendingIntent is immutable, and that only
+the components Android must reach are exported.
 
 The demo models are logistic regressions written straight into the TFLite format:
 
