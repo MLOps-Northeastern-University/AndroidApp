@@ -23,6 +23,8 @@ import com.careloop.patient.core.reading.DataCheck;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.databinding.FragmentTodayBinding;
 import com.careloop.patient.databinding.ItemDoseBinding;
+import com.careloop.patient.databinding.ItemMessageBinding;
+import com.careloop.patient.ui.messages.MessagesFragment;
 import com.careloop.patient.ui.meds.DoseRows;
 import com.careloop.patient.sync.WorkScheduler;
 import com.careloop.patient.ui.Format;
@@ -51,6 +53,7 @@ public class TodayFragment extends Fragment {
         binding.checkFix.setOnClickListener(v -> Links.openHealthConnect(this));
         binding.checkinNow.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.checkInFragment));
         binding.addReading.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.manualReadingFragment));
+        binding.todayMessagesAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.messagesFragment));
         binding.todayMedsAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.medicinesFragment));
         binding.todayMedsChanged.medsChangedOpen.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(R.id.medicinesChangedFragment));
@@ -97,6 +100,11 @@ public class TodayFragment extends Fragment {
         renderWindow(plan);
         renderMedicines(s);
         renderCheckIn(s);
+        binding.todayMessages.setVisibility(s.messages.isEmpty() ? View.GONE : View.VISIBLE);
+        binding.todayMessagesList.removeAllViews();
+        for (LocalStore.MessageEntry e : s.messages) {
+            MessagesFragment.bind(this, ItemMessageBinding.inflate(getLayoutInflater(), binding.todayMessagesList, true), e);
+        }
         renderCheck(s.problems);
     }
 

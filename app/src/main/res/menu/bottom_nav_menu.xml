@@ -13,6 +13,10 @@
         android:icon="@drawable/ic_event"
         android:title="@string/tab_care" />
     <item
+        android:id="@+id/messagesFragment"
+        android:icon="@drawable/ic_nav_messages"
+        android:title="@string/tab_messages" />
+    <item
         android:id="@+id/youFragment"
         android:icon="@drawable/ic_nav_data"
         android:title="@string/tab_you" />

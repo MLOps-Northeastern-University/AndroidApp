@@ -176,6 +176,18 @@ public final class LocalStore {
         return now != null && seen != null && now.prescription.version != seen.prescription.version;
     }
 
+    /**
+     * The API accepted a profile change (endpoint 3). The saved plan gets the new contact details now; its ETag is
+     * cleared so the next sync fetches the new version.
+     */
+    public synchronized void updatePatient(JSONObject patient) throws JSONException {
+        CarePlanRow r = dao().carePlanRow(CarePlanRow.CURRENT);
+        JSONObject json = r == null ? null : Sealed.open(r.body);
+        if (json == null || patient == null) return;
+        json.put("patient", patient);
+        saveCarePlan(json, null);
+    }
+
     public String carePlanEtag() {
         CarePlanRow r = dao().carePlan();
         return r == null ? null : r.etag;

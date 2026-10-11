@@ -138,6 +138,7 @@ public final class SyncEngine {
             if (s.outcome == RETRY || s.outcome == WAIT) prefs.setLastSync(prefs.lastSyncMs(), false);
             Log.i(Config.TAG, "sync stopped: outcome " + s.outcome + ", sent " + report.sent);
         }
+        if (report.outcome != ENDED && report.outcome != SIGNED_OUT) CareLoopApp.UNREAD.postValue(store.unreadCount());
         CareLoopApp.notifyChanged();
         if (report.outcome == ENDED || report.outcome == SIGNED_OUT) CareLoopApp.notifyEnded(app);
         return report;

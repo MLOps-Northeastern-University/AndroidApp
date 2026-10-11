@@ -9,6 +9,7 @@
     <string name="tab_you">You</string>
     <string name="tab_medicines">Medicines</string>
     <string name="tab_care">Care</string>
+    <string name="tab_messages">Messages</string>
 
     <!-- Onboarding: welcome -->
     <string name="welcome_title">Your care team, closer to home</string>
@@ -270,6 +271,27 @@
     <string name="lab_pdf_loading">Opening the report</string>
     <string name="lab_pdf_failed">The report could not be opened. Try again when you are online.</string>
     <string name="lab_pdf_page">Page %1$d of %2$d</string>
+
+    <!-- Messages -->
+    <string name="messages_title">Messages</string>
+    <string name="messages_none">No messages yet. Your care team\'s reviews, nudges, and updates show here.</string>
+    <string name="messages_open">Open</string>
+    <string name="today_messages_title">Newest messages</string>
+    <string name="today_messages_all">All messages</string>
+
+    <!-- Profile -->
+    <string name="profile_edit">Edit contact details</string>
+    <string name="profile_title">Contact details</string>
+    <string name="profile_body">Only these can change from the phone. Your name, conditions, and dates come from your care team.</string>
+    <string name="profile_preferred_name">Preferred name</string>
+    <string name="profile_phone">Phone</string>
+    <string name="profile_email">Email</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_saved">Saved.</string>
+    <string name="profile_nothing">Nothing changed.</string>
+    <string name="profile_offline">Saving needs an internet connection. Try again when you are online.</string>
+    <string name="profile_invalid">Check the phone number and email.</string>
+    <string name="profile_failed">Could not save. Try again in a minute.</string>
 
     <!-- You -->
     <string name="you_title">You</string>

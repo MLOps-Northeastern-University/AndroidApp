@@ -15,6 +15,7 @@ import androidx.navigation.NavGraph;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
+import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.databinding.ActivityMainBinding;
 import com.careloop.patient.privacy.Cleanup;
 import com.careloop.patient.privacy.WindowGuard;
@@ -28,7 +29,7 @@ import java.util.Set;
 public class MainActivity extends AppCompatActivity {
 
     private static final Set<Integer> TABS = new HashSet<>(Arrays.asList(R.id.todayFragment, R.id.medicinesFragment,
-            R.id.careFragment, R.id.youFragment));
+            R.id.careFragment, R.id.messagesFragment, R.id.youFragment));
 
     private ActivityMainBinding binding;
     private NavController nav;
@@ -61,6 +62,10 @@ public class MainActivity extends AppCompatActivity {
             return insets;   // BottomNavigationView pads itself for the nav bar
         });
 
+        CareLoopApp.UNREAD.observe(this, n -> {
+            if (n != null && n > 0) binding.bottomNav.getOrCreateBadge(R.id.messagesFragment).setNumber(n);
+            else binding.bottomNav.removeBadge(R.id.messagesFragment);
+        });
         CareLoopApp.ENDED.observe(this, ended -> {
             if (ended != null && ended) {
                 CareLoopApp.ENDED.setValue(false);
@@ -89,9 +94,12 @@ public class MainActivity extends AppCompatActivity {
                 Cleanup.run(this, Prefs.ENDED_BY_CARE_TEAM);
                 CareLoopApp.main(this::reroute);
             });
-        } else if (p.isOnboardingDone()
-                && System.currentTimeMillis() - p.lastSyncMs() > Config.OPEN_SYNC_MIN_INTERVAL_MS) {
-            WorkScheduler.syncNow(this, WorkScheduler.REASON_OPEN, false, false);
+        } else if (p.isOnboardingDone()) {
+            if (System.currentTimeMillis() - p.lastSyncMs() > Config.OPEN_SYNC_MIN_INTERVAL_MS) {
+                WorkScheduler.syncNow(this, WorkScheduler.REASON_OPEN, false, false);
+            }
+            android.content.Context app = getApplicationContext();
+            CareLoopApp.db(() -> CareLoopApp.UNREAD.postValue(LocalStore.get(app).unreadCount()));
         }
     }
 

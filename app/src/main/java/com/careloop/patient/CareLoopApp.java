@@ -27,6 +27,8 @@ public class CareLoopApp extends Application {
     public static final MutableLiveData<Long> CHANGED = new MutableLiveData<>(0L);
     /** Set when monitoring ended in the background, so the open screen can switch to the ended screen. */
     public static final MutableLiveData<Boolean> ENDED = new MutableLiveData<>(false);
+    /** Unread messages, for the badge on the Messages tab. */
+    public static final MutableLiveData<Integer> UNREAD = new MutableLiveData<>(0);
 
     @Override
     public void onCreate() {

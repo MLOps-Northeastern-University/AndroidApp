@@ -36,6 +36,8 @@ public class YouFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         vm = new ViewModelProvider(this).get(YouViewModel.class);
         binding.openHc.setOnClickListener(v -> Links.openHealthConnect(this));
+        binding.profileEdit.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.profileEditFragment));
+        com.careloop.patient.CareLoopApp.CHANGED.observe(getViewLifecycleOwner(), t -> vm.load());
         binding.openNotifications.setOnClickListener(v -> Links.notificationSettings(this));
         binding.stopSharing.setOnClickListener(v -> confirmStop());
         binding.youVersion.setText(getString(R.string.you_version, BuildConfig.VERSION_NAME, BuildConfig.API_MODE));

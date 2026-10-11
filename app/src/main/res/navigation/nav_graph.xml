@@ -119,6 +119,14 @@
         android:name="com.careloop.patient.ui.care.LabPdfFragment" />
 
     <fragment
+        android:id="@+id/messagesFragment"
+        android:name="com.careloop.patient.ui.messages.MessagesFragment" />
+
+    <fragment
+        android:id="@+id/profileEditFragment"
+        android:name="com.careloop.patient.ui.you.ProfileEditFragment" />
+
+    <fragment
         android:id="@+id/youFragment"
         android:name="com.careloop.patient.ui.you.YouFragment" />
 

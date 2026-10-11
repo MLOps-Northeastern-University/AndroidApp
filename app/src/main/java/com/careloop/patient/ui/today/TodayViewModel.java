@@ -35,6 +35,7 @@ public class TodayViewModel extends AndroidViewModel {
         public boolean checkInAsked;
         public boolean checkInDone;
         public LocalTime checkInTime;
+        public List<LocalStore.MessageEntry> messages = Collections.emptyList();
     }
 
     private final MutableLiveData<State> state = new MutableLiveData<>();
@@ -63,6 +64,8 @@ public class TodayViewModel extends AndroidViewModel {
             s.checkInAsked = CheckInResponse.TRIGGER_CARE_TEAM.equals(p.pendingCheckInTrigger());
             s.checkInDone = CheckIns.doneToday(app) && !s.checkInAsked;
             s.checkInTime = CheckIns.dailyTime(s.plan);
+            List<LocalStore.MessageEntry> all = store.messages();
+            s.messages = all.subList(0, Math.min(2, all.size()));
             state.postValue(s);
         });
     }
