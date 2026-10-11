@@ -181,7 +181,8 @@ public final class DemoSeeder {
             return "Removed demo readings";
         } catch (RuntimeException e) {
             Log.w(Config.TAG, "demo remove failed: " + e.getClass().getSimpleName());
-            return "Removing failed: " + e.getClass().getSimpleName();
+            return "Removing failed. Allow CareLoop to write to Health Connect, or delete its data in the Health "
+                    + "Connect app (App permissions > CareLoop).";
         }
     }
 }

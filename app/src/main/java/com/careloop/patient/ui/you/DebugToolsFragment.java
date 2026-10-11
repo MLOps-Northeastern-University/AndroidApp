@@ -37,6 +37,7 @@ public class DebugToolsFragment extends Fragment {
     private FragmentDebugToolsBinding binding;
     private ActivityResultLauncher<String[]> writeLauncher;
     private ActivityResultLauncher<String[]> replayLauncher;
+    private ActivityResultLauncher<String[]> removeLauncher;
 
     private static final Object[][] SIMS = {
             {FakeServer.SIM_PRESCRIPTION, R.string.debug_sim_prescription},
@@ -55,6 +56,11 @@ public class DebugToolsFragment extends Fragment {
         super.onCreate(savedInstanceState);
         writeLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> seed());
         replayLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> replay(true));
+        // Health Connect deletes an app's own records only while it still has write access to that type.
+        removeLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> {
+            Context app = requireContext().getApplicationContext();
+            CareLoopApp.io(() -> say(DemoSeeder.remove(app)));
+        });
     }
 
     @Override
@@ -68,7 +74,7 @@ public class DebugToolsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         Context app = requireContext().getApplicationContext();
         binding.debugSeed.setOnClickListener(v -> writeLauncher.launch(DemoSeeder.writePermissions()));
-        binding.debugUnseed.setOnClickListener(v -> CareLoopApp.io(() -> say(DemoSeeder.remove(app))));
+        binding.debugUnseed.setOnClickListener(v -> removeLauncher.launch(DemoSeeder.writePermissions()));
         binding.debugReplay.setEnabled(Replay.isAvailable());
         binding.debugReplay.setOnClickListener(v -> {
             if (binding.debugReplayHc.isChecked()) replayLauncher.launch(DemoSeeder.writePermissions());
