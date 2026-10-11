@@ -27,7 +27,7 @@ public final class DoseActionReceiver extends BroadcastReceiver {
         if (clientId != null && ACTION_SNOOZE.equals(intent.getAction())) {
             Context app = context.getApplicationContext();
             Alarms.snooze(app, clientId);
-            Notifications.cancel(app, Notifications.doseId(clientId));
+            Notifications.cancelDose(app, clientId);
             return;
         }
         String status = ACTION_TAKEN.equals(intent.getAction()) ? Dose.TAKEN

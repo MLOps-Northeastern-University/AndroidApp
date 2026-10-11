@@ -52,7 +52,7 @@ public final class Medicines {
             return;
         }
         store.setDoseStatus(clientId, status, now);
-        Notifications.cancel(app, Notifications.doseId(clientId));
+        Notifications.cancelDose(app, clientId);
         Alarms.rescheduleDoses(app);
         WorkScheduler.syncNow(app, WorkScheduler.REASON_ACTION, false, false);
         CareLoopApp.notifyChanged();

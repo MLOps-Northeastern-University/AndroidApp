@@ -89,13 +89,45 @@ public final class Notifications {
         post(ctx, Config.NOTIF_CHECKIN, b);
     }
 
-    public static int doseId(String clientId) {
-        return Config.NOTIF_DOSE_BASE + Math.floorMod(clientId.hashCode(), 1000);
+    private static final String DOSE_IDS = "careloop_dose_notifications";
+    private static final String NEXT_DOSE_SLOT = "next";
+    private static final int DOSE_SLOTS = 1000;
+    /** More doses than this remembered (missed ones are never marked) and the oldest ids are let go. */
+    private static final int DOSE_IDS_KEPT = 200;
+
+    private static android.content.SharedPreferences doseIds(Context ctx) {
+        return ctx.getApplicationContext().getSharedPreferences(DOSE_IDS, Context.MODE_PRIVATE);
+    }
+
+    /**
+     * The notification id of a dose: handed out in turn and kept until the dose is marked, so two pending doses
+     * never share one. With a hash they could, and then one reminder replaced the other and its Taken and Skip
+     * buttons marked the wrong dose.
+     */
+    public static synchronized int doseId(Context ctx, String clientId) {
+        android.content.SharedPreferences sp = doseIds(ctx);
+        int slot = sp.getInt(clientId, -1);
+        if (slot < 0) {
+            slot = sp.getInt(NEXT_DOSE_SLOT, 0);
+            android.content.SharedPreferences.Editor e = sp.edit();
+            if (sp.getAll().size() > DOSE_IDS_KEPT) e.clear();
+            e.putInt(clientId, slot).putInt(NEXT_DOSE_SLOT, (slot + 1) % DOSE_SLOTS).apply();
+        }
+        return Config.NOTIF_DOSE_BASE + slot;
+    }
+
+    /** The dose's reminder is no longer needed: removes it and frees its id. */
+    public static synchronized void cancelDose(Context ctx, String clientId) {
+        android.content.SharedPreferences sp = doseIds(ctx);
+        int slot = sp.getInt(clientId, -1);
+        if (slot < 0) return;
+        cancel(ctx, Config.NOTIF_DOSE_BASE + slot);
+        sp.edit().remove(clientId).apply();
     }
 
     /** "Time for Metformin", with Taken and Skip. The medicine name is hidden on the lock screen. */
     public static void showDose(Context ctx, String clientId, Medicine m) {
-        int id = doseId(clientId);
+        int id = doseId(ctx, clientId);
         String body = m.instructions == null ? m.dose : ctx.getString(R.string.notif_dose_body, m.dose, m.instructions);
         NotificationCompat.Builder b = base(ctx, Config.CH_DOSES, id, Config.OPEN_MEDICINES,
                 ctx.getString(R.string.notif_dose_title, m.name), body)
@@ -180,6 +212,7 @@ public final class Notifications {
 
     public static void cancelAll(Context ctx) {
         NotificationManagerCompat.from(ctx).cancelAll();
+        doseIds(ctx).edit().clear().apply();
     }
 
     /** The lock-screen version: the app name and a generic line, nothing else. */

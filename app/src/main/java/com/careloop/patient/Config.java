@@ -52,7 +52,7 @@ public final class Config {
     public static final int NOTIF_LAB = 1003;
     public static final int NOTIF_SAFETY = 1004;
     public static final int NOTIF_NUDGE = 1005;
-    public static final int NOTIF_DOSE_BASE = 2000;          // + minute of the day
+    public static final int NOTIF_DOSE_BASE = 2000;          // + a slot handed out in turn
     public static final int NOTIF_MESSAGE_BASE = 4000;       // + hash bucket
     public static final int NOTIF_REQUEST_BASE = 5000;       // + hash bucket
     public static final int NOTIF_APPOINTMENT_BASE = 6000;   // + hash bucket
