@@ -113,4 +113,25 @@ public class DoseTest {
         c = PrescriptionChange.between(before, new Prescription(5, null, null, withRenamed));
         assertTrue(c.changed.get(0).nameChanged);
     }
+
+    @Test public void aReminderMovedLaterDelaysMissed() {
+        LocalDate day = LocalDate.of(2026, 11, 14);
+        Dose d = new Dose(4, "med_a", day, LocalTime.of(8, 0), day.atTime(8, 0).atZone(NY).toInstant());
+        Instant reminder = d.reminderAt(LocalTime.of(11, 30), NY);
+        assertEquals(day.atTime(11, 30).atZone(NY).toInstant(), reminder);
+        Instant elevenAm = day.atTime(11, 0).atZone(NY).toInstant();
+        assertTrue(d.isMissedAt(elevenAm));                    // by the slot alone
+        assertFalse(d.isMissedAt(elevenAm, reminder));         // not before the moved reminder has rung
+        assertTrue(d.isMissedAt(day.atTime(14, 30).atZone(NY).toInstant(), reminder));
+        // A reminder moved earlier does not make the dose missed earlier.
+        assertFalse(d.isMissedAt(day.atTime(10, 0).atZone(NY).toInstant(), d.reminderAt(LocalTime.of(6, 0), NY)));
+    }
+
+    @Test public void aReminderMovedPastMidnightRingsThatNight() {
+        LocalDate day = LocalDate.of(2026, 11, 14);
+        Dose late = new Dose(4, "med_c", day, LocalTime.of(22, 0), day.atTime(22, 0).atZone(NY).toInstant());
+        assertEquals(day.plusDays(1).atTime(0, 15).atZone(NY).toInstant(), late.reminderAt(LocalTime.of(0, 15), NY));
+        Dose early = new Dose(4, "med_a", day, LocalTime.of(0, 30), day.atTime(0, 30).atZone(NY).toInstant());
+        assertEquals(day.minusDays(1).atTime(23, 45).atZone(NY).toInstant(), early.reminderAt(LocalTime.of(23, 45), NY));
+    }
 }

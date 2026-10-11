@@ -81,8 +81,8 @@ public final class Alarms {
         sp(ctx).edit().remove(kind).apply();
     }
 
-    /** A reminder for each pending dose in the next 48 hours, at the patient's reminder time for that slot. */
     /**
+     * A reminder for each pending dose in the next 48 hours, at the patient's reminder time for that slot.
      * Cancels the alarms of doses that are marked or gone, and sets the ones ahead. An alarm whose time has
      * just passed is left alone: with a 15-minute window it may still be waiting to fire, and cancelling it
      * there would lose the reminder. A fired alarm forgets itself (see {@link #fired}).
@@ -99,7 +99,7 @@ public final class Alarms {
         Map<String, Instant> want = new HashMap<>();
         for (LocalStore.DoseEntry e : LocalStore.get(app).doses(now.minus(Duration.ofHours(12)), now.plus(DOSE_HORIZON))) {
             if (!e.isPending()) continue;
-            want.put(e.dose.clientId(), e.dose.date.atTime(prefs.reminderTime(e.dose.medicineId, e.dose.time)).atZone(zone).toInstant());
+            want.put(e.dose.clientId(), e.dose.reminderAt(prefs.reminderTime(e.dose.medicineId, e.dose.time), zone));
         }
         reconcile(app, KIND_DOSE, want);
     }

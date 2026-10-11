@@ -122,8 +122,8 @@ public class CareFlowsTest {
         store.dao().putDoses(Collections.singletonList(row));
         store.setDoseStatus(d.clientId(), Dose.PENDING, null);
 
-        assertEquals(1, Medicines.markMissed(store, Instant.now()));
-        assertEquals(0, Medicines.markMissed(store, Instant.now()));   // only once
+        assertEquals(1, Medicines.markMissed(app, store, Instant.now()));
+        assertEquals(0, Medicines.markMissed(app, store, Instant.now()));   // only once
         List<LocalStore.Item> q = store.pending(Outbox.DOSE, 10);
         assertEquals(1, q.size());
         assertEquals("missed", Js.str(q.get(0).body, "status"));
@@ -150,5 +150,27 @@ public class CareFlowsTest {
         Reading bp = Reading.bloodPressure(ClientIds.random(), now, 122, 78, null, Reading.ENTRY_DEVICE);
         SyncEngine.queueReadings(store, Collections.singletonList(bp));
         assertNull(Safety.ruleForNewReadings(plan, Safety.recentFacts(store, now), Collections.singletonList(bp), now));
+    }
+
+    @Test public void aPendingDoseFollowsANewTimeZone() {
+        java.util.TimeZone old = java.util.TimeZone.getDefault();
+        ZoneId ny = ZoneId.of("America/New_York");
+        ZoneId honolulu = ZoneId.of("Pacific/Honolulu");
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(ny));
+            Medicines.refresh(app, store.carePlan());
+            LocalDate tomorrow = LocalDate.now(ny).plusDays(1);
+            LocalStore.DoseEntry e = store.doses(tomorrow.atStartOfDay(ny).toInstant(),
+                    tomorrow.plusDays(1).atStartOfDay(ny).toInstant()).get(0);
+            assertEquals(e.dose.date.atTime(e.dose.time).atZone(ny).toInstant(), e.dose.scheduledFor);
+
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(honolulu));   // the patient flies west
+            Medicines.refresh(app, store.carePlan());
+            LocalStore.DoseEntry after = store.dose(e.dose.clientId());
+            assertEquals(e.dose.date.atTime(e.dose.time).atZone(honolulu).toInstant(), after.dose.scheduledFor);
+            assertTrue(after.isPending());
+        } finally {
+            java.util.TimeZone.setDefault(old);
+        }
     }
 }

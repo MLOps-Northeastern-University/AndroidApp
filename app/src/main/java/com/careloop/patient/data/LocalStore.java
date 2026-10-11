@@ -289,14 +289,23 @@ public final class LocalStore {
      * Saves the schedule built from the prescription. Doses already on the phone keep their status. Doses
      * after {@code from} that are no longer in the schedule (a removed medicine, a moved time) are deleted, and
      * new rows start at {@code from}, so a dose that was due before the app knew about it is never reported
-     * as missed.
+     * as missed. A pending dose takes the schedule's time, so after a time zone change it follows the phone's
+     * new zone (08:00 stays 08:00 local) instead of being missed before its reminder.
      */
     public void replaceSchedule(List<Dose> schedule, Instant from) {
         List<DoseRow> rows = new ArrayList<>();
         List<String> keep = new ArrayList<>();
         for (Dose d : schedule) {
             keep.add(d.clientId());
-            if (d.scheduledFor.isBefore(from) || dao().dose(d.clientId()) != null) continue;
+            DoseRow existing = dao().dose(d.clientId());
+            if (existing != null) {
+                if (existing.scheduledForMs != d.scheduledFor.toEpochMilli() && entry(existing).isPending()) {
+                    existing.scheduledForMs = d.scheduledFor.toEpochMilli();
+                    rows.add(existing);
+                }
+                continue;
+            }
+            if (d.scheduledFor.isBefore(from)) continue;
             DoseRow r = new DoseRow();
             r.clientId = d.clientId();
             r.prescriptionVersion = d.prescriptionVersion;

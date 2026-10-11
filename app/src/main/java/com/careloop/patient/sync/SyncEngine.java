@@ -32,6 +32,7 @@ import com.careloop.patient.net.CareLoopApi;
 import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.privacy.Cleanup;
 import com.careloop.patient.privacy.WindowGuard;
+import com.careloop.patient.reminders.Alarms;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -158,8 +159,11 @@ public final class SyncEngine {
     private static int localSteps(Context app, LocalStore store, CarePlan plan, Instant now, Duration lookback) {
         int queued = collectReadings(app, store, plan, now, lookback);
         if (queued > 0) ModelScorer.score(app, plan, store, now);
-        Medicines.markMissed(store, now);
-        Medicines.refresh(app, plan);
+        Medicines.refresh(app, plan);   // first: after a time zone change, pending doses take the new zone's times
+        Medicines.markMissed(app, store, now);
+        // Every kind, not only doses: a force-stop clears all alarms and sends no broadcast, so the check-in and
+        // appointment reminders would otherwise stay gone until the plan changes or the phone restarts.
+        Alarms.rescheduleAll(app);
         return queued;
     }
 

@@ -5,9 +5,12 @@ import com.careloop.patient.core.json.Js;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.Locale;
 
 /**
@@ -49,7 +52,28 @@ public final class Dose {
 
     /** True when the dose is still unmarked 3 hours after its time. */
     public boolean isMissedAt(Instant now) {
-        return !now.isBefore(scheduledFor.plusSeconds(MISSED_AFTER_HOURS * 3600));
+        return isMissedAt(now, null);
+    }
+
+    /**
+     * True when the dose is still unmarked 3 hours after its time: the slot, or the patient's reminder when they
+     * moved it later, so a dose is never missed before its reminder rings.
+     */
+    public boolean isMissedAt(Instant now, Instant reminder) {
+        Instant from = reminder != null && reminder.isAfter(scheduledFor) ? reminder : scheduledFor;
+        return !now.isBefore(from.plusSeconds(MISSED_AFTER_HOURS * 3600));
+    }
+
+    /**
+     * When the reminder rings: the patient's reminder time on the dose's date, or on the day before or after when
+     * that is nearer the slot, so a 22:00 dose moved to 00:15 rings that night, not 22 hours early.
+     */
+    public Instant reminderAt(LocalTime reminder, ZoneId zone) {
+        LocalDateTime slot = date.atTime(time);
+        LocalDateTime at = date.atTime(reminder);
+        if (Duration.between(slot, at).toMinutes() > 12 * 60) at = at.minusDays(1);
+        else if (Duration.between(at, slot).toMinutes() > 12 * 60) at = at.plusDays(1);
+        return at.atZone(zone).toInstant();
     }
 
     /** One item of POST /v1/me/doses (endpoint 7). */

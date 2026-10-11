@@ -5,6 +5,7 @@ import android.util.Log;
 
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Config;
+import com.careloop.patient.Prefs;
 import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.core.dose.DoseSchedule;
 import com.careloop.patient.core.plan.CarePlan;
@@ -57,11 +58,15 @@ public final class Medicines {
         CareLoopApp.notifyChanged();
     }
 
-    /** Doses still unmarked 3 hours after their time are sent as missed. Returns how many. */
-    public static int markMissed(LocalStore store, Instant now) {
+    /** Doses still unmarked 3 hours after their time (or after a reminder moved later) are sent as missed. */
+    public static int markMissed(Context ctx, LocalStore store, Instant now) {
+        Prefs prefs = Prefs.get(ctx.getApplicationContext());
+        ZoneId zone = ZoneId.systemDefault();
         int n = 0;
         for (LocalStore.DoseEntry e : store.doses(now.minus(Duration.ofDays(7)), now)) {
-            if (!e.isPending() || !e.dose.isMissedAt(now)) continue;
+            if (!e.isPending()) continue;
+            Instant reminder = e.dose.reminderAt(prefs.reminderTime(e.dose.medicineId, e.dose.time), zone);
+            if (!e.dose.isMissedAt(now, reminder)) continue;
             try {
                 store.enqueue(Outbox.DOSE, e.dose.clientId(), e.dose.toJson(Dose.MISSED, now));
                 store.setDoseStatus(e.dose.clientId(), Dose.MISSED, now);
