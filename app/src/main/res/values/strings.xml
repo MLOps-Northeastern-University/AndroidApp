@@ -151,9 +151,12 @@
     <string name="change_new">New</string>
     <string name="change_stopped">Stopped</string>
     <string name="change_changed">Changed</string>
+    <string name="change_name">Name: %1$s, was %2$s</string>
     <string name="change_dose">Dose: %1$s, was %2$s</string>
     <string name="change_times">Times: %1$s, was %2$s</string>
     <string name="change_instructions">How to take it: %1$s, was %2$s</string>
+    <string name="change_starts">Starts: %1$s, was %2$s</string>
+    <string name="change_starts_now">now</string>
     <string name="change_until">Until: %1$s, was %2$s</string>
     <string name="change_no_end">no end date</string>
     <string name="change_none">none</string>

@@ -93,4 +93,24 @@ public class DoseTest {
         assertFalse(c.changed.get(0).timesChanged);
         assertTrue(PrescriptionChange.between(before, before).isEmpty());
     }
+
+    @Test public void aNewStartDateOrNameIsAChange() throws Exception {
+        Prescription before = contractPrescription();
+        Medicine a = before.medicine("med_a");
+        Medicine later = new Medicine("med_a", a.name, a.dose, a.timesPerDay, a.times, LocalDate.of(2026, 12, 1),
+                a.endDate, a.instructions);
+        Medicine renamed = new Medicine("med_a", "Metformin XR", a.dose, a.timesPerDay, a.times, a.startDate,
+                a.endDate, a.instructions);
+        List<Medicine> others = new java.util.ArrayList<>(before.medicines);
+        others.remove(a);
+        List<Medicine> withLater = new java.util.ArrayList<>(others);
+        withLater.add(later);
+        List<Medicine> withRenamed = new java.util.ArrayList<>(others);
+        withRenamed.add(renamed);
+        PrescriptionChange c = PrescriptionChange.between(before, new Prescription(5, null, null, withLater));
+        assertEquals(1, c.changed.size());
+        assertTrue(c.changed.get(0).startDateChanged);
+        c = PrescriptionChange.between(before, new Prescription(5, null, null, withRenamed));
+        assertTrue(c.changed.get(0).nameChanged);
+    }
 }

@@ -14,21 +14,28 @@ public final class PrescriptionChange {
     public static final class Changed {
         public final Medicine before;
         public final Medicine after;
+        public final boolean nameChanged;
         public final boolean doseChanged;
         public final boolean timesChanged;
         public final boolean instructionsChanged;
+        public final boolean startDateChanged;
         public final boolean endDateChanged;
 
         Changed(Medicine before, Medicine after) {
             this.before = before;
             this.after = after;
+            this.nameChanged = !Objects.equals(before.name, after.name);
             this.doseChanged = !Objects.equals(before.dose, after.dose);
             this.timesChanged = !before.times.equals(after.times);
             this.instructionsChanged = !Objects.equals(before.instructions, after.instructions);
+            this.startDateChanged = !Objects.equals(before.startDate, after.startDate);
             this.endDateChanged = !Objects.equals(before.endDate, after.endDate);
         }
 
-        boolean any() { return doseChanged || timesChanged || instructionsChanged || endDateChanged; }
+        /** Every field the patient sees or the schedule uses, so a change that moves doses is never silent. */
+        boolean any() {
+            return nameChanged || doseChanged || timesChanged || instructionsChanged || startDateChanged || endDateChanged;
+        }
     }
 
     public final int fromVersion;

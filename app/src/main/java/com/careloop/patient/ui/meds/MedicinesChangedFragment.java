@@ -84,10 +84,14 @@ public class MedicinesChangedFragment extends Fragment {
         }
         for (PrescriptionChange.Changed c : change.changed) {
             List<String> lines = new ArrayList<>();
+            if (c.nameChanged) lines.add(getString(R.string.change_name, c.after.name, c.before.name));
             if (c.doseChanged) lines.add(getString(R.string.change_dose, c.after.dose, c.before.dose));
             if (c.timesChanged) lines.add(getString(R.string.change_times, times(c.after.times), times(c.before.times)));
             if (c.instructionsChanged) {
                 lines.add(getString(R.string.change_instructions, orNone(c.after.instructions), orNone(c.before.instructions)));
+            }
+            if (c.startDateChanged) {
+                lines.add(getString(R.string.change_starts, starts(c.after), starts(c.before)));
             }
             if (c.endDateChanged) {
                 lines.add(getString(R.string.change_until, until(c.after), until(c.before)));
@@ -115,6 +119,10 @@ public class MedicinesChangedFragment extends Fragment {
     }
 
     private String orNone(String s) { return s == null ? getString(R.string.change_none) : s; }
+
+    private String starts(Medicine m) {
+        return m.startDate == null ? getString(R.string.change_starts_now) : Format.shortDate(m.startDate);
+    }
 
     private String until(Medicine m) {
         return m.endDate == null ? getString(R.string.change_no_end) : Format.shortDate(m.endDate);
