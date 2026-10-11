@@ -231,11 +231,13 @@ public final class SyncEngine {
 
     // ---- 3. Send the outbox
 
-    private static int sendOutbox(Context app, CareLoopApi api, String token, LocalStore store) throws Stop {
+    static int sendOutbox(Context app, CareLoopApi api, String token, LocalStore store) throws Stop {
         int sent = 0;
         for (String type : Outbox.SEND_ORDER) {
             for (int call = 0; call < MAX_CALLS_PER_TYPE; call++) {
-                List<LocalStore.Item> batch = store.pending(type, Outbox.maxPerCall(type));
+                List<LocalStore.Item> head = store.pending(type, 1);
+                if (head.isEmpty()) break;
+                List<LocalStore.Item> batch = store.pending(type, Outbox.batchSize(type, head.get(0).tries));
                 if (batch.isEmpty()) break;
                 sent += Outbox.REQUEST.equals(type) ? sendRequest(app, api, token, store, batch.get(0))
                         : sendBatch(app, api, token, store, type, batch);
@@ -247,15 +249,11 @@ public final class SyncEngine {
     private static int sendBatch(Context app, CareLoopApi api, String token, LocalStore store, String type,
                                  List<LocalStore.Item> batch) throws Stop {
         JSONArray items = new JSONArray();
-        List<String> ids = new ArrayList<>();
-        for (LocalStore.Item it : batch) {
-            items.put(it.body);
-            ids.add(it.clientId);
-        }
+        for (LocalStore.Item it : batch) items.put(it.body);
         try {
             UploadResult r = api.upload(token, type, items);
             // Accepted and rejected items both leave the outbox: a rejected item will not get better by retrying.
-            store.removeFromOutbox(ids);
+            store.removeFromOutbox(batch);
             if (!r.rejected.isEmpty()) {
                 StringBuilder codes = new StringBuilder();
                 for (UploadResult.Rejection x : r.rejected) codes.append(' ').append(x.code);
@@ -270,18 +268,18 @@ public final class SyncEngine {
                 return n;
             }
             if (outcome == CallOutcome.DROP || outcome == CallOutcome.SPLIT) {
-                store.removeFromOutbox(ids);
-                Log.w(Config.TAG, type + ": " + ids.size() + " dropped: " + e.brief());
+                store.removeFromOutbox(batch);
+                Log.w(Config.TAG, type + ": " + batch.size() + " dropped: " + e.brief());
                 return 0;
             }
-            store.bumpTries(ids);
+            store.retryLater(batch);
             throw stop(app, e);
         }
     }
 
     private static int sendRequest(Context app, CareLoopApi api, String token, LocalStore store, LocalStore.Item it)
             throws Stop {
-        List<String> id = java.util.Collections.singletonList(it.clientId);
+        List<LocalStore.Item> id = java.util.Collections.singletonList(it);
         try {
             PatientRequest created = api.postRequest(token, it.body);
             store.requestAccepted(it.clientId, created);
@@ -301,7 +299,7 @@ public final class SyncEngine {
                 Log.w(Config.TAG, "request dropped: " + e.brief());
                 return 0;
             }
-            store.bumpTries(id);
+            store.retryLater(id);
             throw stop(app, e);
         }
     }

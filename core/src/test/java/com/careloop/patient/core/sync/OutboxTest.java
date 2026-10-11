@@ -47,4 +47,13 @@ public class OutboxTest {
         assertEquals(CallOutcome.ENROLL_AGAIN, CallOutcome.of(401, "UNAUTHORIZED"));
         assertEquals(CallOutcome.ENDED, CallOutcome.of(401, "ENROLLMENT_ENDED"));
     }
+
+    @Test public void eachFailureHalvesTheBatchDownToOne() {
+        assertEquals(500, Outbox.batchSize(Outbox.READING, 0));
+        assertEquals(250, Outbox.batchSize(Outbox.READING, 1));
+        assertEquals(1, Outbox.batchSize(Outbox.READING, 9));
+        assertEquals(1, Outbox.batchSize(Outbox.READING, 200));
+        assertEquals(1, Outbox.batchSize(Outbox.REQUEST, 0));
+        assertEquals(50, Outbox.batchSize(Outbox.RESPONSE, -1));
+    }
 }

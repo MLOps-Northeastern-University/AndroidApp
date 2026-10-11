@@ -14,8 +14,8 @@ public interface StoreDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) long putOutbox(OutboxRow r);
     @Insert(onConflict = OnConflictStrategy.REPLACE) void putOutboxAll(List<OutboxRow> rows);
     @Query("SELECT * FROM outbox WHERE type = :type ORDER BY id LIMIT :limit") List<OutboxRow> outbox(String type, int limit);
-    @Query("DELETE FROM outbox WHERE client_id IN (:clientIds)") int removeOutbox(List<String> clientIds);
-    @Query("UPDATE outbox SET tries = tries + 1 WHERE client_id IN (:clientIds)") void bumpTries(List<String> clientIds);
+    @Query("DELETE FROM outbox WHERE id IN (:ids)") int removeOutboxRows(List<Long> ids);
+    @Query("SELECT * FROM outbox WHERE id = :id") OutboxRow outboxRow(long id);
     @Query("SELECT COUNT(*) FROM outbox") int outboxCount();
     @Query("SELECT COUNT(*) FROM outbox WHERE type = :type") int outboxCount(String type);
     @Query("SELECT client_id FROM outbox WHERE type = :type") List<String> outboxIds(String type);

@@ -33,6 +33,15 @@ public final class Outbox {
         }
     }
 
+    /**
+     * How many to send in one call when the oldest waiting item has failed {@code tries} times: the contract's
+     * limit, halved for each failure. An item the server keeps failing (a 5xx on that item alone) ends up sent
+     * by itself, so it can no longer hold back the items sent with it.
+     */
+    public static int batchSize(String type, int tries) {
+        return Math.max(1, maxPerCall(type) >> Math.min(Math.max(tries, 0), 30));
+    }
+
     /** The key that wraps a batch in the request body, for example {"readings": [...]}. */
     public static String bodyKey(String type) {
         switch (type) {

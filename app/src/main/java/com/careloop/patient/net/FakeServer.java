@@ -228,6 +228,11 @@ public final class FakeServer implements Transport {
                 continue;
             }
             accepted++;
+            if (Outbox.DOSE.equals(type)) {   // the contract: the server keeps the latest status of a dose
+                JSONObject latest = p.optJSONObject("dose_status");
+                if (latest == null) p.put("dose_status", latest = new JSONObject());
+                latest.put(cid, Js.str(it, "status"));
+            }
             if (seenSet.add(cid)) {
                 seen.put(cid);
                 JSONObject counts = p.getJSONObject("received");
@@ -467,6 +472,16 @@ public final class FakeServer implements Transport {
     // ---------------------------------------------------------------- demo switches
 
     /** Changes the demo patient the way the care team would, then pushes. Returns false when nobody is enrolled. */
+    /** The latest status the demo server holds for a dose, or null. For tests. */
+    public synchronized String doseStatus(String clientId) {
+        try {
+            JSONObject latest = patient().optJSONObject("dose_status");
+            return latest == null ? null : Js.str(latest, clientId);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
     public synchronized boolean simulate(String what) {
         load();
         try {

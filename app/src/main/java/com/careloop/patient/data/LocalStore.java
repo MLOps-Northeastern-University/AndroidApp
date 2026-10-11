@@ -78,10 +78,16 @@ public final class LocalStore {
     // ---- outbox ----
 
     public static final class Item {
+        /**
+         * The row, not the client_id: saving the same client_id again (Taken changed to Skip while a send is
+         * on its way) makes a new row, which a finished send must not remove.
+         */
+        final long rowId;
         public final String clientId;
         public final JSONObject body;
         public final int tries;
-        Item(String clientId, JSONObject body, int tries) {
+        Item(long rowId, String clientId, JSONObject body, int tries) {
+            this.rowId = rowId;
             this.clientId = clientId;
             this.body = body;
             this.tries = tries;
@@ -117,22 +123,39 @@ public final class LocalStore {
     /** The oldest items of a type. Items that cannot be opened any more are dropped. */
     public List<Item> pending(String type, int limit) {
         List<Item> out = new ArrayList<>();
-        List<String> broken = new ArrayList<>();
+        List<Long> broken = new ArrayList<>();
         for (OutboxRow r : dao().outbox(type, limit)) {
             JSONObject body = Sealed.open(r.body);
-            if (body == null) broken.add(r.clientId);
-            else out.add(new Item(r.clientId, body, r.tries));
+            if (body == null) broken.add(r.id);
+            else out.add(new Item(r.id, r.clientId, body, r.tries));
         }
-        if (!broken.isEmpty()) dao().removeOutbox(broken);
+        if (!broken.isEmpty()) dao().removeOutboxRows(broken);
         return out;
     }
 
-    public void removeFromOutbox(Collection<String> clientIds) {
-        if (!clientIds.isEmpty()) dao().removeOutbox(new ArrayList<>(clientIds));
+    /** Sent, or turned down for good. An item saved again since it was read stays. */
+    public void removeFromOutbox(Collection<Item> items) {
+        List<Long> ids = new ArrayList<>();
+        for (Item it : items) ids.add(it.rowId);
+        if (!ids.isEmpty()) dao().removeOutboxRows(ids);
     }
 
-    public void bumpTries(Collection<String> clientIds) {
-        if (!clientIds.isEmpty()) dao().bumpTries(new ArrayList<>(clientIds));
+    /**
+     * Not sent this time (a 5xx, 429, or no network): counts the try and moves the items behind the others of
+     * their type, so the next sync sends those first. Nothing is dropped. An item saved again since it was
+     * read is left as it is.
+     */
+    public void retryLater(Collection<Item> items) {
+        AppDatabase.get(app).runInTransaction(() -> {
+            for (Item it : items) {
+                OutboxRow r = dao().outboxRow(it.rowId);
+                if (r == null) continue;
+                dao().removeOutboxRows(Collections.singletonList(r.id));
+                r.id = 0;   // a new row id: the back of the queue
+                r.tries++;
+                dao().putOutbox(r);
+            }
+        });
     }
 
     public int outboxCount() { return dao().outboxCount(); }

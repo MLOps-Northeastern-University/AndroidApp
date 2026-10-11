@@ -211,4 +211,37 @@ public class SyncFlowTest {
         assertEquals(before.version, store.carePlan().version);
         new java.io.File(app.getFilesDir(), file).delete();
     }
+
+    /** Taken is on its way when the patient taps Skip: Skip stays queued, is sent next, and the server keeps it. */
+    @Test public void aChangeMadeWhileASendIsOnItsWayIsSentNext() throws Exception {
+        String file = "in_flight_server.json";
+        new java.io.File(app.getFilesDir(), file).delete();
+        FakeServer server = new FakeServer(app, file);
+        String[] tapSkipOn = {null};
+        com.careloop.patient.net.CareLoopApi api = new com.careloop.patient.net.CareLoopApi(r -> {
+            String id = tapSkipOn[0];
+            if (id != null && "POST".equals(r.method) && r.path.startsWith("/v1/me/doses")) {
+                tapSkipOn[0] = null;
+                com.careloop.patient.meds.Medicines.mark(app, id, com.careloop.patient.core.dose.Dose.SKIPPED);
+            }
+            return server.send(r);
+        }, "1.0.0");
+        String token = api.enroll("DEMO-CARE").patientToken;
+        LocalStore store = LocalStore.get(app);
+        com.careloop.patient.meds.Medicines.refresh(app, store.carePlan());
+        LocalStore.DoseEntry dose = null;
+        for (LocalStore.DoseEntry e : store.doses(Instant.now(), Instant.now().plus(java.time.Duration.ofDays(2)))) {
+            if (e.isPending()) { dose = e; break; }
+        }
+        assertTrue(dose != null);
+        String id = dose.dose.clientId();
+        synchronized (SyncEngine.class) {
+            com.careloop.patient.meds.Medicines.mark(app, id, com.careloop.patient.core.dose.Dose.TAKEN);
+            tapSkipOn[0] = id;
+            SyncEngine.sendOutbox(app, api, token, store);
+        }
+        new java.io.File(app.getFilesDir(), file).delete();
+        assertEquals("skipped", server.doseStatus(id));
+        assertTrue(store.pending(com.careloop.patient.core.sync.Outbox.DOSE, 500).isEmpty());
+    }
 }
