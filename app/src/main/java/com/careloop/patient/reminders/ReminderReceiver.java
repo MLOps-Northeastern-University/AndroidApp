@@ -38,6 +38,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
     }
 
     private static void handle(Context app, String kind, String key) {
+        Alarms.fired(app, kind, key);
         LocalStore store = LocalStore.get(app);
         if (Alarms.KIND_DOSE.equals(kind) || Alarms.KIND_SNOOZE.equals(kind)) {
             LocalStore.DoseEntry e = store.dose(key);

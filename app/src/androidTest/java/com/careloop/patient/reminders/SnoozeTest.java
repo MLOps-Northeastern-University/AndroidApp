@@ -67,4 +67,29 @@ public class SnoozeTest {
         Alarms.cancelAll(app);
         assertTrue(alarm(Alarms.KIND_SNOOZE, id) == null);
     }
+
+    /** A refresh must not cancel an alarm whose time just passed: it may still be waiting in its window. */
+    @Test public void aRefreshKeepsAnAlarmWaitingInItsWindow() {
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        Instant at = Instant.now().minus(Duration.ofMinutes(2));
+        java.time.LocalDate day = at.atZone(zone).toLocalDate();
+        java.time.LocalTime time = at.atZone(zone).toLocalTime().withSecond(0).withNano(0);
+        com.careloop.patient.core.dose.Dose d = new com.careloop.patient.core.dose.Dose(4, "med_a", day, time,
+                day.atTime(time).atZone(zone).toInstant());
+        com.careloop.patient.data.DoseRow row = new com.careloop.patient.data.DoseRow();
+        row.clientId = d.clientId();
+        row.prescriptionVersion = 4;
+        row.medicineId = "med_a";
+        row.date = day.toString();
+        row.slot = com.careloop.patient.core.json.Js.hhmm(time);
+        row.scheduledForMs = d.scheduledFor.toEpochMilli();
+        LocalStore store = LocalStore.get(app);
+        store.dao().putDoses(java.util.Collections.singletonList(row));
+        store.setDoseStatus(d.clientId(), com.careloop.patient.core.dose.Dose.PENDING, null);
+        Alarms.set(app, Alarms.KIND_DOSE, d.clientId(), Instant.now().plusSeconds(30));   // set earlier, not fired yet
+        Alarms.rescheduleDoses(app);
+        assertNotNull("still waiting", alarm(Alarms.KIND_DOSE, d.clientId()));
+        Medicines.mark(app, d.clientId(), com.careloop.patient.core.dose.Dose.TAKEN);
+        assertNull("marked: cancelled", alarm(Alarms.KIND_DOSE, d.clientId()));
+    }
 }

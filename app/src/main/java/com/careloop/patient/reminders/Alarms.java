@@ -18,7 +18,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -80,18 +82,47 @@ public final class Alarms {
     }
 
     /** A reminder for each pending dose in the next 48 hours, at the patient's reminder time for that slot. */
-    public static void rescheduleDoses(Context ctx) {
+    /**
+     * Cancels the alarms of doses that are marked or gone, and sets the ones ahead. An alarm whose time has
+     * just passed is left alone: with a 15-minute window it may still be waiting to fire, and cancelling it
+     * there would lose the reminder. A fired alarm forgets itself (see {@link #fired}).
+     */
+    public static synchronized void rescheduleDoses(Context ctx) {
         Context app = ctx.getApplicationContext();
-        cancelKind(app, KIND_DOSE);
         Prefs prefs = Prefs.get(app);
-        if (!prefs.isEnrolled() || prefs.isEnded()) return;
+        if (!prefs.isEnrolled() || prefs.isEnded()) {
+            cancelKind(app, KIND_DOSE);
+            return;
+        }
         Instant now = Instant.now();
         ZoneId zone = ZoneId.systemDefault();
+        Map<String, Instant> want = new HashMap<>();
         for (LocalStore.DoseEntry e : LocalStore.get(app).doses(now.minus(Duration.ofHours(12)), now.plus(DOSE_HORIZON))) {
             if (!e.isPending()) continue;
-            Instant at = e.dose.date.atTime(prefs.reminderTime(e.dose.medicineId, e.dose.time)).atZone(zone).toInstant();
-            set(app, KIND_DOSE, e.dose.clientId(), at);
+            want.put(e.dose.clientId(), e.dose.date.atTime(prefs.reminderTime(e.dose.medicineId, e.dose.time)).atZone(zone).toInstant());
         }
+        for (String key : new HashSet<>(sp(app).getStringSet(KIND_DOSE, new HashSet<>()))) {
+            if (!want.containsKey(key)) cancel(app, KIND_DOSE, key);
+        }
+        for (Map.Entry<String, Instant> e : want.entrySet()) {
+            if (e.getValue().isAfter(now)) set(app, KIND_DOSE, e.getKey(), e.getValue());
+        }
+    }
+
+    /** An alarm went off: it is no longer waiting, so the next refresh will not count it as set. */
+    static synchronized void fired(Context ctx, String kind, String key) {
+        Set<String> keys = new HashSet<>(sp(ctx).getStringSet(kind, new HashSet<>()));
+        if (keys.remove(key)) sp(ctx).edit().putStringSet(kind, keys).apply();
+    }
+
+    static synchronized void cancel(Context ctx, String kind, String key) {
+        AlarmManager am = ctx.getSystemService(AlarmManager.class);
+        PendingIntent pi = pending(ctx, uri(kind, key), PendingIntent.FLAG_NO_CREATE);
+        if (pi != null && am != null) {
+            am.cancel(pi);
+            pi.cancel();
+        }
+        fired(ctx, kind, key);
     }
 
     /** The next daily check-in: today if its time is still ahead and it is not done yet, else tomorrow. */
