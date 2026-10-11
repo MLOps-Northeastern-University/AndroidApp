@@ -13,6 +13,7 @@ public final class Config {
     // Background work
     public static final String WORK_TAG = "careloop";
     public static final String WORK_PERIODIC_SYNC = "careloop_periodic_sync";
+    public static final String WORK_LOCAL_RUN = "careloop_local_run";
     public static final String WORK_SYNC_NOW = "careloop_sync_now";
     public static final String WORK_SEND_WHEN_ONLINE = "careloop_send_when_online";
     public static final String WORK_STOP_RETRY = "careloop_stop_retry";

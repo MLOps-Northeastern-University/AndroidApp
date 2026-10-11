@@ -26,6 +26,7 @@ import com.careloop.patient.debugtools.Replay;
 import com.careloop.patient.model.ModelManager;
 import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.net.FakeServer;
+import com.careloop.patient.sync.SyncEngine;
 import com.careloop.patient.sync.WorkScheduler;
 import com.careloop.patient.ui.Format;
 
@@ -73,6 +74,8 @@ public class DebugToolsFragment extends Fragment {
             if (binding.debugReplayHc.isChecked()) replayLauncher.launch(DemoSeeder.writePermissions());
             else replay(false);
         });
+        binding.debugLocal.setOnClickListener(v -> CareLoopApp.io(() ->
+                say(getString(R.string.debug_local_done, SyncEngine.runLocal(app)))));
         binding.debugSync.setOnClickListener(v -> WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, true, true));
         FakeServer fake = ApiProvider.fake(app);
         for (Object[] sim : SIMS) {

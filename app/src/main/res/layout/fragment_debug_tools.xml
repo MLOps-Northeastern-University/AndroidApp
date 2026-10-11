@@ -121,6 +121,15 @@
             android:text="@string/debug_errors" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/debug_local"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="48dp"
+            android:text="@string/debug_local" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/debug_sync"
             style="@style/Widget.CareLoop.Button.Primary"
             android:layout_width="match_parent"

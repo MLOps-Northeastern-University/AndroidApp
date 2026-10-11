@@ -119,11 +119,7 @@ public final class SyncEngine {
         boolean sendOnly = WorkScheduler.REASON_ACTION.equals(o.reason)
                 && now.toEpochMilli() - lastFull < SEND_ONLY_WITHIN.toMillis();
         try {
-            if (!sendOnly) {
-                report.queued = collectReadings(app, store, plan, now);
-                if (report.queued > 0) ModelScorer.score(app, plan, store, now);
-                Medicines.markMissed(store, now);
-            }
+            if (!sendOnly) report.queued = localSteps(app, store, plan, now);
             sendPushToken(app, api, token, store);
             report.sent = sendOutbox(app, api, token, store);
             if (!sendOnly) {
@@ -148,6 +144,32 @@ public final class SyncEngine {
         CareLoopApp.notifyChanged();
         if (report.outcome == ENDED || report.outcome == SIGNED_OUT) CareLoopApp.notifyEnded(app);
         return report;
+    }
+
+    /** Steps 1 and 2 plus missed doses: everything that works with no network. Returns new readings. */
+    private static int localSteps(Context app, LocalStore store, CarePlan plan, Instant now) {
+        int queued = collectReadings(app, store, plan, now);
+        if (queued > 0) ModelScorer.score(app, plan, store, now);
+        Medicines.markMissed(store, now);
+        return queued;
+    }
+
+    /**
+     * The 15-minute local run: reads Health Connect, runs the model, and checks the safety rules, with no
+     * network, so nudges and help come between hourly syncs. The next sync sends what it queued.
+     */
+    public static synchronized int runLocal(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        Prefs prefs = Prefs.get(app);
+        if (!prefs.isEnrolled() || prefs.isEnded() || !prefs.isOnboardingDone()) return 0;
+        if (WindowGuard.isOver(app, LocalDate.now())) return 0;   // the next sync cleans up
+        LocalStore store = LocalStore.get(app);
+        CarePlan plan = store.carePlan();
+        if (plan == null) return 0;
+        int queued = localSteps(app, store, plan, Instant.now());
+        Log.i(Config.TAG, "local run: " + queued + " new readings");
+        if (queued > 0) CareLoopApp.notifyChanged();
+        return queued;
     }
 
     // ---- 1. Health Connect into the outbox

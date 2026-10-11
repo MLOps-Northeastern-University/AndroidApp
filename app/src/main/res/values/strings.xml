@@ -369,6 +369,8 @@
     <string name="debug_sim_model_rollback">Roll back to model v1</string>
     <string name="debug_sim_model_bad">Send a bad model file</string>
     <string name="debug_sim_end">End monitoring</string>
+    <string name="debug_local">Run the 15-minute check now (no network)</string>
+    <string name="debug_local_done">15-minute check: %1$d new readings</string>
     <string name="debug_network">Network</string>
     <string name="debug_offline">No connection to the server</string>
     <string name="debug_errors">Server errors (503)</string>
