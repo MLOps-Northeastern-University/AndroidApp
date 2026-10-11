@@ -47,6 +47,8 @@ public class TodayViewModel extends AndroidViewModel {
         public SleepSummary sleep;   // null when there is no session from last night, or sleep is not in the plan
         public DaySummary day;       // null when neither heart rate nor steps is in the plan
         public Appointment nextAppointment;
+        /** The newest blood sugar, blood pressure, and weight in the plan, in that order (8 days at most). */
+        public List<Reading> latest = Collections.emptyList();
     }
 
     private final MutableLiveData<State> state = new MutableLiveData<>();
@@ -80,6 +82,7 @@ public class TodayViewModel extends AndroidViewModel {
             s.nextAppointment = upcoming.isEmpty() ? null : upcoming.get(0);
             List<Reading> recent = store.readingsSince(now.minus(Duration.ofDays(Config.LOCAL_READING_DAYS)));
             if (s.plan.metrics().contains(Metric.SLEEP_SESSION)) s.sleep = SleepSummary.latest(recent, now);
+            s.latest = newest(recent, s.plan.metrics());
             if (s.plan.metrics().contains(Metric.HEART_RATE) || s.plan.metrics().contains(Metric.STEPS)) {
                 s.day = DaySummary.of(recent, now, zone);
             }
@@ -87,5 +90,18 @@ public class TodayViewModel extends AndroidViewModel {
             s.messages = all.subList(0, Math.min(2, all.size()));
             state.postValue(s);
         });
+    }
+
+    private static final List<String> LATEST = java.util.Arrays.asList(Metric.BLOOD_GLUCOSE, Metric.BLOOD_PRESSURE, Metric.WEIGHT);
+
+    static List<Reading> newest(List<Reading> recent, java.util.Set<String> metrics) {
+        List<Reading> out = new java.util.ArrayList<>();
+        for (String m : LATEST) {
+            if (!metrics.contains(m)) continue;
+            Reading best = null;
+            for (Reading r : recent) if (m.equals(r.metric) && (best == null || r.time.isAfter(best.time))) best = r;
+            if (best != null) out.add(best);
+        }
+        return out;
     }
 }

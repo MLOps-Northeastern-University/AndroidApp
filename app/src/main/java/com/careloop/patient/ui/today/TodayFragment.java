@@ -24,7 +24,11 @@ import com.careloop.patient.R;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.plan.Monitoring;
 import com.careloop.patient.core.reading.DataCheck;
+import com.careloop.patient.Prefs;
 import com.careloop.patient.core.reading.Metric;
+import com.careloop.patient.core.reading.Reading;
+import com.careloop.patient.core.reading.Units;
+import com.google.android.material.color.MaterialColors;
 import com.careloop.patient.core.summary.Compare;
 import com.careloop.patient.core.summary.DaySummary;
 import com.careloop.patient.core.summary.SleepSummary;
@@ -117,6 +121,7 @@ public class TodayFragment extends Fragment {
         renderMedicines(s);
         renderCheckIn(s);
         renderAppointment(s);
+        renderLatest(s.latest);
         renderSleep(s.sleep);
         renderDay(s.plan, s.day);
         binding.todayMessages.setVisibility(s.messages.isEmpty() ? View.GONE : View.VISIBLE);
@@ -175,6 +180,51 @@ public class TodayFragment extends Fragment {
         else if (s.checkInTime != null) binding.checkinText.setText(getString(R.string.today_checkin_at, Format.time(s.checkInTime)));
         else binding.checkinText.setText(R.string.today_checkin_any);
         binding.checkinNow.setVisibility(hasQuestions && !s.checkInDone ? View.VISIBLE : View.GONE);
+    }
+
+    /** The patient's own newest values, with when they were taken. No judgement of the numbers. */
+    private void renderLatest(List<Reading> latest) {
+        binding.latestCard.setVisibility(latest.isEmpty() ? View.GONE : View.VISIBLE);
+        binding.latestList.removeAllViews();
+        Context c = requireContext();
+        NumberFormat one = NumberFormat.getNumberInstance();
+        one.setMaximumFractionDigits(1);
+        boolean lb = !Prefs.UNIT_KG.equals(Prefs.get(c).weightUnit());
+        for (Reading r : latest) {
+            String what;
+            switch (r.metric) {
+                case Metric.BLOOD_GLUCOSE: what = getString(R.string.latest_glucose, one.format(r.value())); break;
+                case Metric.BLOOD_PRESSURE:
+                    what = getString(R.string.latest_bp, r.value().intValue(), r.diastolic().intValue());
+                    break;
+                default:
+                    what = lb ? getString(R.string.latest_weight_lb, one.format(Units.kgToLb(r.value())))
+                            : getString(R.string.latest_weight_kg, one.format(r.value()));
+                    break;
+            }
+            String when = Format.ago(c, r.time.toEpochMilli()).toString();
+            StringBuilder line = new StringBuilder(when);
+            if (Reading.ENTRY_MANUAL.equals(r.entry())) line.append(" · ").append(getString(R.string.latest_typed));
+            String meal = mealLabel(r.meal());
+            if (meal != null) line.append(" · ").append(meal);
+            TextView a = new TextView(c);
+            a.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
+            a.setText(what);
+            a.setPadding(0, (int) (8 * getResources().getDisplayMetrics().density), 0, 0);
+            TextView b = new TextView(c);
+            b.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+            b.setTextColor(MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorOnSurfaceVariant));
+            b.setText(line);
+            binding.latestList.addView(a);
+            binding.latestList.addView(b);
+        }
+    }
+
+    private String mealLabel(String meal) {
+        if ("after_meal".equals(meal)) return getString(R.string.reading_meal_after);
+        if ("before_meal".equals(meal)) return getString(R.string.reading_meal_before);
+        if ("fasting".equals(meal)) return getString(R.string.reading_meal_fasting);
+        return null;
     }
 
     /** The contract's Today shows the next appointment: when, with whom, where or a Join button. */
@@ -242,7 +292,7 @@ public class TodayFragment extends Fragment {
         for (int i = 0; i < parts.length; i++) {
             if (i > 0) sb.append("   ");
             int at = sb.length();
-            sb.append("■ ");
+            sb.append("\u25A0\u00A0");   // the square stays with its stage
             if (i < colors.length) sb.setSpan(new ForegroundColorSpan(colors[i]), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sb.append(parts[i].replace(' ', '\u00A0'));   // wrap between stages, never inside one
         }

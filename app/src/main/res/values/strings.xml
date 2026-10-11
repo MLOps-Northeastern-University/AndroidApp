@@ -200,6 +200,12 @@
     <string name="sleep_no_usual">Your usual shows after 3 nights.</string>
     <string name="sleep_deep_less">Less deep sleep than your usual.</string>
     <string name="sleep_deep_more">More deep sleep than your usual.</string>
+    <string name="latest_title">Latest readings</string>
+    <string name="latest_glucose">Blood sugar: %1$s mg/dL</string>
+    <string name="latest_bp">Blood pressure: %1$d/%2$d mmHg</string>
+    <string name="latest_weight_kg">Weight: %1$s kg</string>
+    <string name="latest_weight_lb">Weight: %1$s lb</string>
+    <string name="latest_typed">typed in</string>
     <string name="day_title">Your day</string>
     <string name="day_heart">Heart rate today: %1$d to %2$d bpm, average %3$d.</string>
     <string name="day_heart_asleep">While asleep: %1$d bpm on average.</string>
