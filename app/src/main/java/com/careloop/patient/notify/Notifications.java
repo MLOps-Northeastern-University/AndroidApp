@@ -16,6 +16,7 @@ import com.careloop.patient.Config;
 import com.careloop.patient.MainActivity;
 import com.careloop.patient.R;
 import com.careloop.patient.core.api.Message;
+import com.careloop.patient.core.pack.Nudge;
 import com.careloop.patient.core.pack.SafetyRule;
 import com.careloop.patient.core.plan.Appointment;
 import com.careloop.patient.core.plan.Medicine;
@@ -37,6 +38,7 @@ public final class Notifications {
         channel(nm, Config.CH_MESSAGES, ctx.getString(R.string.ch_messages), NotificationManager.IMPORTANCE_DEFAULT);
         channel(nm, Config.CH_APPOINTMENTS, ctx.getString(R.string.ch_appointments), NotificationManager.IMPORTANCE_DEFAULT);
         channel(nm, Config.CH_HELP, ctx.getString(R.string.ch_help), NotificationManager.IMPORTANCE_HIGH);
+        channel(nm, Config.CH_NUDGES, ctx.getString(R.string.ch_nudges), NotificationManager.IMPORTANCE_DEFAULT);
         channel(nm, Config.CH_STATUS, ctx.getString(R.string.ch_status), NotificationManager.IMPORTANCE_LOW);
     }
 
@@ -158,6 +160,13 @@ public final class Notifications {
                 ctx.getString(R.string.notif_appts_changed_title), ctx.getString(R.string.notif_appts_changed_body))
                 .setPublicVersion(publicVersion(ctx, Config.CH_APPOINTMENTS));
         post(ctx, id, b);
+    }
+
+    /** A nudge from the on-device model, in the pack's words. Never the score. */
+    public static void showNudge(Context ctx, Nudge n) {
+        NotificationCompat.Builder b = base(ctx, Config.CH_NUDGES, Config.NOTIF_NUDGE, Config.OPEN_TODAY, n.title, n.body)
+                .setPublicVersion(publicVersion(ctx, Config.CH_NUDGES));
+        post(ctx, Config.NOTIF_NUDGE, b);
     }
 
     public static void cancel(Context ctx, int id) {

@@ -22,6 +22,8 @@ android {
         buildConfigField("String", "FIREBASE_API_KEY", "\"${prop("careloopFirebaseApiKey")}\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${prop("careloopFirebaseProjectId")}\"")
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"${prop("careloopFirebaseSenderId")}\"")
+        // Real phones are arm64; x86_64 is for desktop emulators. LiteRT ships native code for each ABI.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         javaCompileOptions { annotationProcessorOptions { arguments += mapOf("room.schemaLocation" to "$projectDir/schemas") } }
     }
 
@@ -60,6 +62,8 @@ dependencies {
     implementation("androidx.work:work-runtime:2.9.1")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    // The on-device model: LiteRT's CompiledModel runs the .tflite file the API assigns.
+    implementation("com.google.ai.edge.litert:litert:2.3.0")
     implementation(platform("com.google.firebase:firebase-bom:35.0.0"))
     implementation("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")

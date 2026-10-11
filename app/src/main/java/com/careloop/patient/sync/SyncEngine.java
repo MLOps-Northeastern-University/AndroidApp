@@ -22,6 +22,8 @@ import com.careloop.patient.health.HealthConnectGateway;
 import com.careloop.patient.health.ReadingsCollector;
 import com.careloop.patient.checkin.CheckIns;
 import com.careloop.patient.meds.Medicines;
+import com.careloop.patient.model.ModelManager;
+import com.careloop.patient.model.ModelScorer;
 import com.careloop.patient.push.PushSetup;
 import com.careloop.patient.safety.Safety;
 import com.careloop.patient.net.ApiException;
@@ -119,6 +121,7 @@ public final class SyncEngine {
         try {
             if (!sendOnly) {
                 report.queued = collectReadings(app, store, plan, now);
+                if (report.queued > 0) ModelScorer.score(app, plan, store, now);
                 Medicines.markMissed(store, now);
             }
             sendPushToken(app, api, token, store);
@@ -128,6 +131,7 @@ public final class SyncEngine {
                 if (fetched == plan) Medicines.refresh(app, plan);   // unchanged plan: still extend the 7 days
                 plan = fetched;
                 fetchMessagesAndRequests(app, api, token, store);
+                if (o.models || ModelManager.due(store, now)) checkModels(app, api, token, store);
                 if (o.labs) fetchLabs(app, api, token, store, WorkScheduler.REASON_PUSH.equals(o.reason));
                 store.setState(LocalStore.STATE_FULL_SYNC_MS, Long.toString(now.toEpochMilli()));
             }
@@ -340,6 +344,16 @@ public final class SyncEngine {
         if (PatientRequest.CALLED_BACK.equals(status)) return app.getString(R.string.notif_request_called_back);
         if (PatientRequest.CLOSED.equals(status)) return app.getString(R.string.notif_request_closed);
         return app.getString(R.string.notif_request_updated);
+    }
+
+    // ---- 6. Model assignment
+
+    private static void checkModels(Context app, CareLoopApi api, String token, LocalStore store) throws Stop {
+        try {
+            ModelManager.check(app, api, token, store);
+        } catch (ApiException e) {
+            fail(app, e);
+        }
     }
 
     // ---- 7. Labs

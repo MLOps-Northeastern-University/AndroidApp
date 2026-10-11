@@ -44,6 +44,7 @@ public final class Config {
     public static final String CH_MESSAGES = "messages";
     public static final String CH_APPOINTMENTS = "appointments";
     public static final String CH_HELP = "help";
+    public static final String CH_NUDGES = "nudges";
     public static final String CH_STATUS = "status";
     public static final int NOTIF_CHECKIN = 1001;
     public static final int NOTIF_MEDICINES_CHANGED = 1002;

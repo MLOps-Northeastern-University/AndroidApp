@@ -9,6 +9,7 @@ import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.reading.ClientIds;
 import com.careloop.patient.core.reading.Reading;
 import com.careloop.patient.data.LocalStore;
+import com.careloop.patient.model.ModelScorer;
 import com.careloop.patient.safety.Safety;
 import com.careloop.patient.sync.SyncEngine;
 import com.careloop.patient.sync.WorkScheduler;
@@ -28,6 +29,7 @@ public final class ManualReadings {
         CarePlan plan = store.carePlan();
         SyncEngine.queueReadings(store, Collections.singletonList(r));
         Log.i(Config.TAG, "manual reading saved: " + r.metric);
+        if (plan != null) ModelScorer.score(app, plan, store, Instant.now());   // typed readings are scored at once
         WorkScheduler.syncNow(app, WorkScheduler.REASON_ACTION, false, false);
         if (plan == null) return Collections.emptyList();
         return Safety.check(plan, Safety.recentFacts(store, Instant.now()), r.facts());

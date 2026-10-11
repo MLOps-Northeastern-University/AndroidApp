@@ -331,6 +331,7 @@
     <string name="ch_appointments">Appointments</string>
     <string name="ch_help">Health alerts</string>
     <string name="ch_status">App status</string>
+    <string name="ch_nudges">Tips from your care plan</string>
 
     <!-- Notifications -->
     <string name="notif_public_text">CareLoop has an update</string>

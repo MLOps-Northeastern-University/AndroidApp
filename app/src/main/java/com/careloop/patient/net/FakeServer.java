@@ -55,6 +55,13 @@ public final class FakeServer implements Transport {
     public static final String SIM_CHECKIN = "checkin";
     public static final String SIM_LAB = "lab";
     public static final String SIM_END = "end";
+    public static final String SIM_MODEL_NEW = "model_new";
+    public static final String SIM_MODEL_ROLLBACK = "model_rollback";
+    public static final String SIM_MODEL_BAD = "model_bad";
+
+    private static final String MODEL_V1 = "diabetes-spike-v1";
+    private static final String MODEL_V2 = "diabetes-spike-v2";
+    private static final String MODEL_BAD = "diabetes-spike-v3";
 
     private static final String DEMO_CODE = "DEMO-CARE";
     private static final long FUTURE_SLACK_S = 10 * 60;
@@ -287,10 +294,13 @@ public final class FakeServer implements Transport {
                 return null;
             }
             case Outbox.PREDICTION: {
-                JSONObject model = assignedModel(Js.str(it, "model_id"));
-                if (model == null) return "UNKNOWN_MODEL";
+                String modelId = Js.str(it, "model_id");
+                JSONObject model = assignedModel(modelId);
+                boolean previous = modelId != null && modelId.equals(patient().optString("previous_model_id"));
+                if (model == null && !previous) return "UNKNOWN_MODEL";
+                int expected = model == null ? 5 : model.getJSONArray("inputs").length();
                 JSONArray in = it.optJSONArray("inputs");
-                if (in == null || in.length() != model.getJSONArray("inputs").length()) return "INPUT_MISMATCH";
+                if (in == null || in.length() != expected) return "INPUT_MISMATCH";
                 Instant t = Js.instant(it, "made_at");
                 if (t != null && t.isAfter(now.plusSeconds(FUTURE_SLACK_S))) return "FUTURE_TIME";
                 return null;
@@ -431,8 +441,8 @@ public final class FakeServer implements Transport {
         if (assignedModel(modelId) == null && !modelId.equals(patient().optString("previous_model_id"))) {
             return error(404, "NOT_FOUND", "No such model for this patient.");
         }
-        try (InputStream in = app.getAssets().open("demo/models/" + modelId + ".tflite")) {
-            byte[] b = readAll(in);
+        try {
+            byte[] b = modelBytes(modelId);
             Map<String, String> h = new HashMap<>();
             h.put("Content-Type", "application/octet-stream");
             h.put("X-Model-SHA256", sha256(b));
@@ -473,6 +483,9 @@ public final class FakeServer implements Transport {
                     break;
                 case SIM_LAB: addLab(); push = "lab_added"; break;
                 case SIM_END: endCurrentPatient(); push = "enrollment_ended"; break;
+                case SIM_MODEL_NEW: assignModel(MODEL_V2, MODEL_V1); push = "model_available"; break;
+                case SIM_MODEL_ROLLBACK: assignModel(MODEL_V1, MODEL_V2); push = "model_available"; break;
+                case SIM_MODEL_BAD: assignModel(MODEL_BAD, currentModelId()); push = "model_available"; break;
                 default: return false;
             }
             save();
@@ -533,6 +546,58 @@ public final class FakeServer implements Transport {
                 "Taken this morning. Keep logging your readings.", false));
     }
 
+    /** The demo model assignment, as endpoint 14 sends it. v3 is a bad file: its sha256 does not match. */
+    private JSONObject modelEntry(String modelId) throws JSONException {
+        int version = Integer.parseInt(modelId.substring(modelId.lastIndexOf('v') + 1));
+        byte[] file;
+        try {
+            file = modelBytes(modelId);
+        } catch (IOException e) {
+            throw new JSONException("missing model asset");
+        }
+        String sha;
+        try {
+            sha = MODEL_BAD.equals(modelId) ? sha256(modelBytes(MODEL_V1)) : sha256(file);
+        } catch (IOException e) {
+            throw new JSONException("missing model asset");
+        }
+        boolean v2 = MODEL_V2.equals(modelId);
+        JSONArray inputs = new JSONArray();
+        for (String n : new String[] {"glucose_last", "glucose_slope_30m", "steps_60m", "hr_avg_60m", "minutes_since_meal"}) {
+            inputs.put(n);
+        }
+        JSONArray cases = new JSONArray()
+                .put(new JSONObject().put("inputs", new JSONArray("[182, 1.8, 120, 82, 45]"))
+                        .put("expected", new JSONArray().put(v2 ? 0.74 : 0.71)).put("tolerance", 0.01))
+                .put(new JSONObject().put("inputs", new JSONArray("[104, -0.2, 900, 74, 210]"))
+                        .put("expected", new JSONArray().put(v2 ? 0.06 : 0.08)).put("tolerance", 0.01));
+        return new JSONObject().put("pack_id", "diabetes_t2").put("family", "diabetes-spike").put("model_id", modelId)
+                .put("version", version).put("file", "/v1/me/models/" + modelId + "/file").put("sha256", sha)
+                .put("size_bytes", file.length).put("feature_spec_version", 2).put("min_app_version", "1.0.0")
+                .put("inputs", inputs).put("output", new JSONObject().put("name", "spike_risk_2h").put("nudge_above", 0.6))
+                .put("test_cases", cases);
+    }
+
+    private byte[] modelBytes(String modelId) throws IOException {
+        String asset = MODEL_BAD.equals(modelId) ? MODEL_V2 : modelId;
+        try (InputStream in = app.getAssets().open("demo/models/" + asset + ".tflite")) {
+            return readAll(in);
+        }
+    }
+
+    private String currentModelId() throws JSONException {
+        JSONArray m = patient().getJSONArray("models");
+        return m.length() == 0 ? null : m.getJSONObject(0).getString("model_id");
+    }
+
+    /** A rollout or rollback: this patient is now assigned {@code modelId}; {@code previous} may still be served. */
+    private void assignModel(String modelId, String previous) throws JSONException {
+        JSONObject p = patient();
+        p.put("models", new JSONArray().put(modelEntry(modelId)));
+        p.put("previous_model_id", previous == null ? JSONObject.NULL : previous);
+        p.put("models_version", p.optInt("models_version", 1) + 1);
+    }
+
     // ---------------------------------------------------------------- demo data
 
     private JSONObject newPatient() throws JSONException {
@@ -549,7 +614,8 @@ public final class FakeServer implements Transport {
         labs.put(lab("lab_15", "LDL cholesterol", 128, "mg/dL", "below 100", "high", start.minusDays(1), null, false));
         labs.put(lab("lab_16", "eGFR", 82, "mL/min", "above 60", "normal", start.minusDays(1), null, false));
         p.put("labs", labs);
-        p.put("models", new JSONArray());
+        p.put("models", new JSONArray().put(modelEntry(MODEL_V1)));
+        p.put("models_version", 1);
         p.put("received", new JSONObject());
         p.put("seen_ids", new JSONArray());
         state.put("patient", p);   // addMessage needs it
