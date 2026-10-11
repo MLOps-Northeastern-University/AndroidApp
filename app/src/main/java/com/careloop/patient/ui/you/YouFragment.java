@@ -1,0 +1,87 @@
+package com.careloop.patient.ui.you;
+
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.fragment.NavHostFragment;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.careloop.patient.BuildConfig;
+import com.careloop.patient.R;
+import com.careloop.patient.core.plan.CarePlan;
+import com.careloop.patient.databinding.FragmentYouBinding;
+import com.careloop.patient.ui.Format;
+import com.careloop.patient.ui.Links;
+
+/** Profile, what is shared and until when, notification settings, and Stop sharing. */
+public class YouFragment extends Fragment {
+    private FragmentYouBinding binding;
+    private YouViewModel vm;
+
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        binding = FragmentYouBinding.inflate(inflater, container, false);
+        return binding.getRoot();
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        vm = new ViewModelProvider(this).get(YouViewModel.class);
+        binding.openHc.setOnClickListener(v -> Links.openHealthConnect(this));
+        binding.openNotifications.setOnClickListener(v -> Links.notificationSettings(this));
+        binding.stopSharing.setOnClickListener(v -> confirmStop());
+        binding.youVersion.setText(getString(R.string.you_version, BuildConfig.VERSION_NAME, BuildConfig.API_MODE));
+        vm.plan().observe(getViewLifecycleOwner(), this::render);
+        vm.stopping().observe(getViewLifecycleOwner(), busy -> {
+            binding.stopSharing.setEnabled(busy == null || !busy);
+            binding.stopSharing.setText(busy != null && busy ? R.string.you_stop_working : R.string.you_stop_button);
+        });
+        vm.stopped().observe(getViewLifecycleOwner(), done -> {
+            if (done != null && done) NavHostFragment.findNavController(this).navigate(R.id.action_global_ended);
+        });
+        vm.load();
+    }
+
+    private void render(CarePlan p) {
+        if (binding == null || p == null) return;
+        binding.profileName.setText(p.patient.displayName());
+        String none = getString(R.string.you_none);
+        binding.profilePhone.setText(getString(R.string.you_phone, p.patient.phone == null ? none : p.patient.phone));
+        binding.profileEmail.setText(getString(R.string.you_email, p.patient.email == null ? none : p.patient.email));
+        binding.sharedUntil.setText(getString(R.string.you_shared_until, p.careTeam.doctor, p.careTeam.hospital,
+                Format.shortDate(p.monitoring.endDate)));
+        binding.sharedList.removeAllViews();
+        for (String m : p.metrics()) {
+            TextView t = new TextView(requireContext());
+            t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+            t.setText(getString(R.string.you_shared_item, Format.metric(requireContext(), m)));
+            t.setPadding(0, 4, 0, 4);
+            binding.sharedList.addView(t);
+        }
+    }
+
+    private void confirmStop() {
+        CarePlan p = vm.plan().getValue();
+        String doctor = p == null ? "" : p.careTeam.doctor;
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(getString(R.string.you_stop_confirm_title, doctor))
+                .setMessage(R.string.you_stop_confirm_body)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.you_stop_button, (d, w) -> vm.stopSharing())
+                .show();
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
+    }
+}

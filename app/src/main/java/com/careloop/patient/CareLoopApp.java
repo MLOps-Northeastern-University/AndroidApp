@@ -1,11 +1,16 @@
 package com.careloop.patient;
 
 import android.app.Application;
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import androidx.lifecycle.MutableLiveData;
+
+import com.careloop.patient.net.ApiProvider;
+import com.careloop.patient.net.FakeServer;
 import com.careloop.patient.notify.Notifications;
-import com.careloop.patient.reminders.ReminderScheduler;
+import com.careloop.patient.sync.PushHandler;
 import com.careloop.patient.sync.WorkScheduler;
 
 import java.util.concurrent.ExecutorService;
@@ -17,18 +22,28 @@ public class CareLoopApp extends Application {
     private static final ExecutorService DB = Executors.newSingleThreadExecutor(r -> new Thread(r, "db"));
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
+    /** Bumped when local data changes in the background, so open screens can reload. */
+    public static final MutableLiveData<Long> CHANGED = new MutableLiveData<>(0L);
+    /** Set when monitoring ended in the background, so the open screen can switch to the ended screen. */
+    public static final MutableLiveData<Boolean> ENDED = new MutableLiveData<>(false);
+
     @Override
     public void onCreate() {
         super.onCreate();
         Notifications.createChannels(this);
+        FakeServer fake = ApiProvider.isFake() ? ApiProvider.fake(this) : null;
+        if (fake != null) fake.setPushSink(type -> PushHandler.handle(this, type));
         Prefs p = Prefs.get(this);
-        if (p.hasEnrollment() && p.isOnboardingDone() && !p.isShredDone()) {
-            WorkScheduler.scheduleAll(this);   // KEEP policies make this idempotent
-            io(() -> ReminderScheduler.scheduleNext48h(this));
+        if (p.isEnrolled() && p.isOnboardingDone() && !p.isEnded()) {
+            WorkScheduler.ensurePeriodic(this);   // UPDATE keeps the schedule when nothing changed
         }
     }
 
     public static void io(Runnable r) { IO.execute(r); }
     public static void db(Runnable r) { DB.execute(r); }
     public static void main(Runnable r) { MAIN.post(r); }
+
+    public static void notifyChanged() { CHANGED.postValue(System.currentTimeMillis()); }
+
+    public static void notifyEnded(Context ctx) { ENDED.postValue(true); }
 }

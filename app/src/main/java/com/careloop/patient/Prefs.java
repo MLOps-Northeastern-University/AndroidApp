@@ -1,153 +1,133 @@
 package com.careloop.patient;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import com.careloop.patient.core.ReminderPlan;
-
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
 
 /**
- * Plain SharedPreferences for window dates and flags. WindowGuard reads these without the Keystore.
- * Health-related content lives encrypted in Room, never here.
+ * Plain SharedPreferences for flags and dates only: the monitoring window (so the phone can end it
+ * without the Keystore), onboarding state, and the patient's own settings. No health values, names,
+ * or tokens are stored here; those are encrypted (TokenStore, LocalStore).
  */
 public final class Prefs {
-    private static final String K_ENROLLMENT_ID = "enrollment_id";
-    private static final String K_DISCHARGE_DATE = "discharge_date";
-    private static final String K_WINDOW_DAYS = "window_days";
+    private static final String K_ENROLLED = "enrolled";
+    private static final String K_START = "monitoring_start";
+    private static final String K_END = "monitoring_end";
     private static final String K_ONBOARDING_DONE = "onboarding_done";
-    private static final String K_SHRED_DONE = "shred_done";
-    private static final String K_SHRED_REASON = "shred_reason";
+    private static final String K_ENDED = "ended";
+    private static final String K_ENDED_REASON = "ended_reason";
     private static final String K_LAST_SYNC_MS = "last_sync_ms";
-    private static final String K_LAST_SYNC_DATE = "last_sync_date";
-    private static final String K_CHECKIN_PENDING = "checkin_pending";
-    private static final String K_CHECKIN_REASON = "checkin_reason";
-    private static final String K_LAST_CHECKIN_PROMPT_DATE = "last_checkin_prompt_date";
-    private static final String K_LAST_NUDGE_DATE = "last_nudge_date";
-    private static final String K_ENDING_NOTIFIED = "ending_notified";
-    private static final String K_BACKGROUND_BLOCKED = "background_blocked";
+    private static final String K_LAST_SYNC_OK = "last_sync_ok";
     private static final String K_WEIGHT_UNIT = "weight_unit";
-    private static final String K_VOICE_ENABLED = "voice_enabled";
-    private static final String K_SLOT_TIME_PREFIX = "dose_time_";
-    private static final String K_REVIEWED_AT = "reviewed_at";
+    private static final String K_REMINDER_PREFIX = "reminder_";
+    private static final String K_CHECKIN_TRIGGER = "checkin_trigger";
+    private static final String K_CHECKIN_DONE_DATE = "checkin_done_date";
+    private static final String K_MEDS_CHANGED_FROM = "meds_changed_from";
+    private static final String K_LAST_NUDGE_MS = "last_nudge_ms";
+    private static final String K_SYNC_INTERVAL = "sync_interval_minutes";
 
     public static final String UNIT_LB = "lb";
     public static final String UNIT_KG = "kg";
 
-    private static volatile Prefs instance;
+    public static final String ENDED_STOPPED = "stopped";       // the patient pressed Stop sharing
+    public static final String ENDED_BY_CARE_TEAM = "ended";    // window ended, or the care team ended it
+    public static final String ENDED_SIGNED_OUT = "signed_out"; // the token stopped working (401 UNAUTHORIZED)
+    public static final String FORGOT_CODE = "forgot_code";     // "This is not my care team" during onboarding
 
+    private static volatile Prefs instance;
     private final SharedPreferences sp;
 
-    private Prefs(Context app) {
-        this.sp = app.getSharedPreferences(Config.PREFS_NAME, Context.MODE_PRIVATE);
-    }
+    private Prefs(Context app) { sp = app.getSharedPreferences(Config.PREFS_NAME, Context.MODE_PRIVATE); }
 
     public static Prefs get(Context ctx) {
         Prefs p = instance;
         if (p == null) {
             synchronized (Prefs.class) {
                 p = instance;
-                if (p == null) {
-                    p = new Prefs(ctx.getApplicationContext());
-                    instance = p;
-                }
+                if (p == null) instance = p = new Prefs(ctx.getApplicationContext());
             }
         }
         return p;
     }
 
-    private LocalDate getDate(String key) {
-        String s = sp.getString(key, null);
+    private LocalDate date(String k) {
+        String s = sp.getString(k, null);
         return s == null ? null : LocalDate.parse(s);
     }
 
-    private void putDate(String key, LocalDate d) {
-        sp.edit().putString(key, d == null ? null : d.toString()).apply();
+    public boolean isEnrolled() { return sp.getBoolean(K_ENROLLED, false) && monitoringStart() != null && monitoringEnd() != null; }
+
+    public void setEnrolled(LocalDate start, LocalDate end) {
+        sp.edit().putBoolean(K_ENROLLED, true).putString(K_START, start.toString()).putString(K_END, end.toString())
+                .putBoolean(K_ENDED, false).remove(K_ENDED_REASON).apply();
     }
 
-    public String getEnrollmentId() { return sp.getString(K_ENROLLMENT_ID, null); }
-    public void setEnrollmentId(String v) { sp.edit().putString(K_ENROLLMENT_ID, v).apply(); }
+    /** The care plan can move the window; keep the plain copy in step. */
+    public void setWindow(LocalDate start, LocalDate end) {
+        sp.edit().putString(K_START, start.toString()).putString(K_END, end.toString()).apply();
+    }
 
-    public LocalDate getDischargeDate() { return getDate(K_DISCHARGE_DATE); }
-    public void setDischargeDate(LocalDate v) { putDate(K_DISCHARGE_DATE, v); }
-
-    public int getWindowDays() { return sp.getInt(K_WINDOW_DAYS, 0); }
-    public void setWindowDays(int v) { sp.edit().putInt(K_WINDOW_DAYS, v).apply(); }
+    public LocalDate monitoringStart() { return date(K_START); }
+    public LocalDate monitoringEnd() { return date(K_END); }
 
     public boolean isOnboardingDone() { return sp.getBoolean(K_ONBOARDING_DONE, false); }
     public void setOnboardingDone(boolean v) { sp.edit().putBoolean(K_ONBOARDING_DONE, v).apply(); }
 
-    public boolean isShredDone() { return sp.getBoolean(K_SHRED_DONE, false); }
+    public boolean isEnded() { return sp.getBoolean(K_ENDED, false); }
+    public String endedReason() { return sp.getString(K_ENDED_REASON, null); }
 
-    public String getShredReason() { return sp.getString(K_SHRED_REASON, null); }
+    /** Wipes every key and keeps only the ended marker. commit(), not apply(): it must be on disk. */
+    @SuppressLint("ApplySharedPref")
+    public void clearAllAndMarkEnded(String reason) {
+        sp.edit().clear().putBoolean(K_ENDED, true).putString(K_ENDED_REASON, reason).commit();
+    }
 
-    public long getLastSyncMs() { return sp.getLong(K_LAST_SYNC_MS, 0L); }
-    public void setLastSyncMs(long v) { sp.edit().putLong(K_LAST_SYNC_MS, v).apply(); }
+    /** After a 401 UNAUTHORIZED, or a wrong code, the patient can enroll again from the start. */
+    @SuppressLint("ApplySharedPref")
+    public void clearForReenroll(String reason) {
+        SharedPreferences.Editor e = sp.edit().clear();
+        if (ENDED_SIGNED_OUT.equals(reason)) e.putString(K_ENDED_REASON, ENDED_SIGNED_OUT);
+        e.commit();
+    }
 
-    public LocalDate getLastSyncDate() { return getDate(K_LAST_SYNC_DATE); }
-    public void setLastSyncDate(LocalDate v) { putDate(K_LAST_SYNC_DATE, v); }
+    public long lastSyncMs() { return sp.getLong(K_LAST_SYNC_MS, 0L); }
+    public boolean lastSyncOk() { return sp.getBoolean(K_LAST_SYNC_OK, true); }
+    public void setLastSync(long ms, boolean ok) { sp.edit().putLong(K_LAST_SYNC_MS, ms).putBoolean(K_LAST_SYNC_OK, ok).apply(); }
 
-    public boolean isCheckInPending() { return sp.getBoolean(K_CHECKIN_PENDING, false); }
-    public void setCheckInPending(boolean v) { sp.edit().putBoolean(K_CHECKIN_PENDING, v).apply(); }
+    public int syncIntervalMinutes() { return sp.getInt(K_SYNC_INTERVAL, 60); }
+    public void setSyncIntervalMinutes(int m) { sp.edit().putInt(K_SYNC_INTERVAL, m).apply(); }
 
-    public String getCheckInReason() { return sp.getString(K_CHECKIN_REASON, null); }
-    public void setCheckInReason(String v) { sp.edit().putString(K_CHECKIN_REASON, v).apply(); }
-
-    public LocalDate getLastCheckInPromptDate() { return getDate(K_LAST_CHECKIN_PROMPT_DATE); }
-    public void setLastCheckInPromptDate(LocalDate v) { putDate(K_LAST_CHECKIN_PROMPT_DATE, v); }
-
-    public LocalDate getLastNudgeDate() { return getDate(K_LAST_NUDGE_DATE); }
-    public void setLastNudgeDate(LocalDate v) { putDate(K_LAST_NUDGE_DATE, v); }
-
-    public boolean isEndingNotified() { return sp.getBoolean(K_ENDING_NOTIFIED, false); }
-    public void setEndingNotified(boolean v) { sp.edit().putBoolean(K_ENDING_NOTIFIED, v).apply(); }
-
-    public boolean isBackgroundBlocked() { return sp.getBoolean(K_BACKGROUND_BLOCKED, false); }
-    public void setBackgroundBlocked(boolean v) { sp.edit().putBoolean(K_BACKGROUND_BLOCKED, v).apply(); }
-
-    /** "lb" or "kg". */
-    public String getWeightUnit() { return sp.getString(K_WEIGHT_UNIT, UNIT_LB); }
+    public String weightUnit() { return sp.getString(K_WEIGHT_UNIT, UNIT_LB); }
     public void setWeightUnit(String v) { sp.edit().putString(K_WEIGHT_UNIT, UNIT_KG.equals(v) ? UNIT_KG : UNIT_LB).apply(); }
 
-    public boolean isVoiceEnabled() { return sp.getBoolean(K_VOICE_ENABLED, true); }
-    public void setVoiceEnabled(boolean v) { sp.edit().putBoolean(K_VOICE_ENABLED, v).apply(); }
-
-    private static LocalTime defaultSlotTime(String slot) {
-        if (ReminderPlan.MIDDAY.equals(slot)) return LocalTime.of(12, 0);
-        if (ReminderPlan.EVENING.equals(slot)) return LocalTime.of(18, 0);
-        if (ReminderPlan.BEDTIME.equals(slot)) return LocalTime.of(21, 30);
-        return LocalTime.of(8, 0);
+    /** The patient may move a reminder; the dose keeps its prescribed slot. Key: medicine id and prescribed time. */
+    public LocalTime reminderTime(String medicineId, LocalTime prescribed) {
+        String s = sp.getString(K_REMINDER_PREFIX + medicineId + "_" + prescribed, null);
+        return s == null ? prescribed : LocalTime.parse(s);
     }
 
-    public LocalTime getSlotTime(String slot) {
-        String s = sp.getString(K_SLOT_TIME_PREFIX + slot.toLowerCase(Locale.ROOT), null);
-        return s == null ? defaultSlotTime(slot) : LocalTime.parse(s);
+    public void setReminderTime(String medicineId, LocalTime prescribed, LocalTime reminder) {
+        String k = K_REMINDER_PREFIX + medicineId + "_" + prescribed;
+        if (reminder == null || reminder.equals(prescribed)) sp.edit().remove(k).apply();
+        else sp.edit().putString(k, reminder.toString()).apply();
     }
 
-    public void setSlotTime(String slot, LocalTime t) {
-        sp.edit().putString(K_SLOT_TIME_PREFIX + slot.toLowerCase(Locale.ROOT), t.toString()).apply();
+    /** Null, or the trigger of a check-in that is waiting to be answered ("daily" or "care_team_request"). */
+    public String pendingCheckInTrigger() { return sp.getString(K_CHECKIN_TRIGGER, null); }
+    public void setPendingCheckInTrigger(String t) {
+        if (t == null) sp.edit().remove(K_CHECKIN_TRIGGER).apply(); else sp.edit().putString(K_CHECKIN_TRIGGER, t).apply();
     }
 
-    public Map<String, LocalTime> getSlotTimes() {
-        Map<String, LocalTime> out = new LinkedHashMap<>();
-        for (String slot : ReminderPlan.SLOTS) out.put(slot, getSlotTime(slot));
-        return out;
-    }
+    public LocalDate checkInDoneDate() { return date(K_CHECKIN_DONE_DATE); }
+    public void setCheckInDoneDate(LocalDate d) { sp.edit().putString(K_CHECKIN_DONE_DATE, d.toString()).apply(); }
 
-    /** ISO offset date-time of the last clinician review, or null. */
-    public String getReviewedAt() { return sp.getString(K_REVIEWED_AT, null); }
-    public void setReviewedAt(String v) { sp.edit().putString(K_REVIEWED_AT, v).apply(); }
+    /** The prescription version the patient last saw, while a "Your medicines changed" screen is waiting; else -1. */
+    public int medicinesChangedFrom() { return sp.getInt(K_MEDS_CHANGED_FROM, -1); }
+    public void setMedicinesChangedFrom(int v) { sp.edit().putInt(K_MEDS_CHANGED_FROM, v).apply(); }
 
-    public boolean hasEnrollment() {
-        return getEnrollmentId() != null && getDischargeDate() != null && getWindowDays() > 0;
-    }
-
-    /** Synchronous on purpose: the shred must be on disk before the process can die. */
-    public void clearAllAndMarkShredded(String reason) {
-        sp.edit().clear().putBoolean(K_SHRED_DONE, true).putString(K_SHRED_REASON, reason).commit();
-    }
+    public long lastNudgeMs() { return sp.getLong(K_LAST_NUDGE_MS, 0L); }
+    public void setLastNudgeMs(long v) { sp.edit().putLong(K_LAST_NUDGE_MS, v).apply(); }
 }

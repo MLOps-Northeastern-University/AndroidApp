@@ -10,13 +10,15 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.navigation.NavController;
+import androidx.navigation.NavDestination;
 import androidx.navigation.NavGraph;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
 import com.careloop.patient.databinding.ActivityMainBinding;
-import com.careloop.patient.privacy.VaultShredder;
+import com.careloop.patient.privacy.Cleanup;
 import com.careloop.patient.privacy.WindowGuard;
+import com.careloop.patient.sync.WorkScheduler;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -25,8 +27,7 @@ import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final Set<Integer> TABS = new HashSet<>(Arrays.asList(
-            R.id.todayFragment, R.id.trendsFragment, R.id.careFragment, R.id.privacyFragment));
+    private static final Set<Integer> TABS = new HashSet<>(Arrays.asList(R.id.todayFragment, R.id.youFragment));
 
     private ActivityMainBinding binding;
     private NavController nav;
@@ -59,6 +60,13 @@ public class MainActivity extends AppCompatActivity {
             return insets;   // BottomNavigationView pads itself for the nav bar
         });
 
+        CareLoopApp.ENDED.observe(this, ended -> {
+            if (ended != null && ended) {
+                CareLoopApp.ENDED.setValue(false);
+                reroute();
+            }
+        });
+
         if (savedInstanceState == null) handleOpen(getIntent());
     }
 
@@ -73,20 +81,28 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         Prefs p = Prefs.get(this);
-        if (p.isShredDone()) {
-            goEnded();
-        } else if (p.hasEnrollment() && WindowGuard.isExpired(this, LocalDate.now())) {
+        if (p.isEnded() || !p.isEnrolled()) {
+            reroute();
+        } else if (WindowGuard.isOver(this, LocalDate.now())) {
             CareLoopApp.io(() -> {
-                VaultShredder.shred(this, Config.REASON_WINDOW_ENDED);
-                CareLoopApp.main(this::goEnded);
+                Cleanup.run(this, Prefs.ENDED_BY_CARE_TEAM);
+                CareLoopApp.main(this::reroute);
             });
+        } else if (p.isOnboardingDone()
+                && System.currentTimeMillis() - p.lastSyncMs() > Config.OPEN_SYNC_MIN_INTERVAL_MS) {
+            WorkScheduler.syncNow(this, WorkScheduler.REASON_OPEN, false, false);
         }
     }
 
-    private void goEnded() {
-        if (nav.getCurrentDestination() != null
-                && nav.getCurrentDestination().getId() != R.id.windowEndedFragment) {
-            nav.navigate(R.id.action_global_window_ended);
+    /** After the app's state changed underneath the screen: ended, signed out, or forgotten. */
+    private void reroute() {
+        Prefs p = Prefs.get(this);
+        NavDestination cur = nav.getCurrentDestination();
+        int here = cur == null ? 0 : cur.getId();
+        if (p.isEnded()) {
+            if (here != R.id.endedFragment) nav.navigate(R.id.action_global_ended);
+        } else if (!p.isEnrolled() && (TABS.contains(here) || here == R.id.endedFragment)) {
+            nav.navigate(R.id.action_global_welcome);
         }
     }
 
@@ -94,18 +110,16 @@ public class MainActivity extends AppCompatActivity {
         if (intent == null) return;
         String open = intent.getStringExtra(Config.EXTRA_OPEN);
         Prefs p = Prefs.get(this);
-        if (Config.OPEN_CHECKIN.equals(open) && p.isOnboardingDone() && !p.isShredDone()) {
-            nav.navigate(R.id.action_global_check_in);
-        } else if (Config.OPEN_CARE.equals(open) && p.isOnboardingDone() && !p.isShredDone()) {
-            nav.navigate(R.id.careFragment);
-        }
+        if (open == null || !p.isOnboardingDone() || p.isEnded()) return;
+        int dest = OpenTargets.destination(open);
+        if (dest != 0) nav.navigate(dest);
     }
 
     private int resolveStart() {
         Prefs p = Prefs.get(this);
-        if (p.isShredDone()) return R.id.windowEndedFragment;
-        if (!p.hasEnrollment()) return R.id.welcomeFragment;
-        if (!p.isOnboardingDone()) return R.id.healthAccessFragment;
+        if (p.isEnded()) return R.id.endedFragment;
+        if (!p.isEnrolled()) return R.id.welcomeFragment;
+        if (!p.isOnboardingDone()) return R.id.confirmTeamFragment;
         return R.id.todayFragment;
     }
 }

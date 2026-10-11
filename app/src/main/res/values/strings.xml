@@ -1,381 +1,170 @@
 <resources>
     <string name="app_name">CareLoop</string>
+    <string name="cancel">Cancel</string>
+    <string name="not_now">Not now</string>
+    <string name="just_now">just now</string>
+
+    <!-- Tabs -->
     <string name="tab_today">Today</string>
-    <string name="tab_trends">Trends</string>
-    <string name="tab_medicines">Medicines</string>
-    <string name="tab_your_data">Your data</string>
+    <string name="tab_you">You</string>
 
-    <string name="welcome_title">Your recovery, shared with your care team</string>
-    <string name="welcome_body">For a set number of days after you leave hospital, this app shares your walking, heart, breathing, and sleep readings from Health Connect with your care team. When that time ends, your data is deleted.</string>
-    <string name="welcome_disclaimer">Academic prototype. Not a medical device. In an emergency, call 911.</string>
+    <!-- Onboarding: welcome -->
+    <string name="welcome_title">Your care team, closer to home</string>
+    <string name="welcome_body">CareLoop shares the health readings your care plan asks for with your care team, reminds you about medicines and check-ins, and keeps your care plan, messages, and lab results in one place.</string>
+    <string name="welcome_disclaimer">Course project on synthetic data. Not a medical device. In an emergency, call 911.</string>
     <string name="welcome_start">Get started</string>
+    <string name="welcome_signed_out">You were signed out on this phone. Enter your code again to continue.</string>
 
-    <string name="enroll_title">Connect to your care team</string>
-    <string name="enroll_body">Enter the code from your discharge papers.</string>
-    <string name="enroll_hint">Enrollment code</string>
-    <string name="enroll_helper_demo">Demo code: DEMO-HK</string>
-    <string name="enroll_submit">Connect</string>
-    <string name="enroll_error_empty">Enter your enrollment code.</string>
-    <string name="enroll_error_invalid">That code was not recognized. Check your discharge papers and try again.</string>
-    <string name="enroll_error_network">Could not reach your care team. Check your connection and try again.</string>
-    <string name="enroll_confirm_body">%1$s will see your recovery data from %2$s to %3$s.</string>
-    <string name="enroll_continue">Continue</string>
+    <!-- Onboarding: consent -->
+    <string name="consent_title">Before you start</string>
+    <string name="consent_what_title">What is shared</string>
+    <string name="consent_what_body">The readings your care plan needs from Health Connect (for example steps, heart rate, sleep, or blood sugar), readings you type in, your check-in answers, the medicines you mark as taken or skipped, your requests, and what the app\'s risk model saw and said.</string>
+    <string name="consent_who_title">Who sees it</string>
+    <string name="consent_who_body">Only the care team at the clinic that gave you your code. The next screens show their names.</string>
+    <string name="consent_until_title">Until when</string>
+    <string name="consent_until_body">Until the end date your clinic set, which you will see after you enter the code. You can stop sharing at any time in You. When sharing ends, the app deletes what it saved on this phone.</string>
+    <string name="consent_not_title">What the app does not do</string>
+    <string name="consent_not_body">It does not diagnose, change your medicines, or show you a risk score. It is not an emergency service.</string>
+    <string name="consent_agree">I agree</string>
 
-    <string name="access_title">Share data from Health Connect</string>
-    <string name="access_body">Your care team uses these readings from your watch or phone. You can change this anytime in Health Connect.</string>
-    <string name="access_unavailable">Health Connect is not available on this phone.</string>
-    <string name="access_item_steps">Steps and distance</string>
-    <string name="access_item_hr">Heart rate</string>
-    <string name="access_item_spo2">Blood oxygen</string>
-    <string name="access_item_rr">Breathing rate</string>
-    <string name="access_item_sleep">Sleep</string>
-    <string name="access_item_vo2">VO2 max (fitness level)</string>
-    <string name="access_item_background">Reading data while the app is closed</string>
-    <string name="access_item_meds">Medicines from your hospital record</string>
+    <!-- Onboarding: enroll -->
+    <string name="enroll_title">Enter your code</string>
+    <string name="enroll_body">Your clinic printed a code on your discharge paper.</string>
+    <string name="enroll_hint">Code</string>
+    <string name="enroll_helper_demo">Demo code: DEMO-CARE</string>
+    <string name="enroll_submit">Continue</string>
+    <string name="enroll_error_empty">Enter the code from your discharge paper.</string>
+    <string name="enroll_error_code">Check the code on your discharge paper, or call the clinic.</string>
+    <string name="enroll_error_network">No internet connection. Try again when you are online.</string>
+    <string name="enroll_error_other">Something went wrong. Try again in a minute.</string>
+    <string name="enroll_error_ended">This monitoring period has already ended. Call the clinic if that is not right.</string>
+
+    <!-- Onboarding: confirm the care team -->
+    <string name="confirm_title">Is this your care team?</string>
+    <string name="confirm_window">Monitoring from %1$s to %2$s</string>
+    <string name="confirm_shares_title">Your care plan asks for</string>
+    <string name="confirm_yes">Yes, continue</string>
+    <string name="confirm_no">This is not my care team</string>
+    <string name="confirm_no_title">Call the clinic</string>
+    <string name="confirm_no_body">Your code may be wrong. The app will forget it. Call %1$s for the right code.</string>
+    <string name="confirm_no_ok">Forget this code</string>
+
+    <!-- Onboarding: Health Connect -->
+    <string name="access_title">Allow Health Connect</string>
+    <string name="access_body">CareLoop reads only what your care plan asks for. Your answers stay on this phone until they are sent to your care team.</string>
+    <string name="access_unavailable">Health Connect is not available on this phone. You can still type readings in by hand.</string>
+    <string name="access_background">Reading while the app is closed</string>
     <string name="access_allowed">Allowed</string>
     <string name="access_not_allowed">Not allowed</string>
-    <string name="access_count">%1$d of %2$d allowed</string>
-    <string name="access_need_steps">Steps access is required so your care team can follow your walking goal.</string>
-    <string name="access_allow">Allow in Health Connect</string>
+    <string name="access_count">Allowed: %1$d of %2$d</string>
+    <string name="access_allow">Allow access</string>
     <string name="access_open_hc">Open Health Connect</string>
     <string name="access_continue">Continue</string>
+    <string name="access_skip">Skip for now</string>
+    <string name="access_later">You can change this later in You.</string>
 
-    <string name="notif_screen_title">Get reminders</string>
-    <string name="notif_screen_body">We\'ll remind you about your walking goal and ask how you feel when your readings change.</string>
+    <!-- Onboarding: notifications -->
+    <string name="notif_title">Allow reminders</string>
+    <string name="notif_body">CareLoop reminds you when a medicine is due, when it is time to check in, before appointments, and when your care team sends a message. Notifications never show readings, and the lock screen shows only \"CareLoop has an update\".</string>
     <string name="notif_allow">Allow notifications</string>
     <string name="notif_skip">Not now</string>
 
-    <string name="today_hello">Hi %1$s</string>
+    <!-- Metric names -->
+    <string name="metric_blood_glucose">Blood sugar</string>
+    <string name="metric_blood_pressure">Blood pressure</string>
+    <string name="metric_weight">Weight</string>
+    <string name="metric_oxygen_saturation">Blood oxygen</string>
+    <string name="metric_heart_rate">Heart rate</string>
+    <string name="metric_resting_heart_rate">Resting heart rate</string>
+    <string name="metric_steps">Steps</string>
+    <string name="metric_respiratory_rate">Breathing rate</string>
+    <string name="metric_sleep_session">Sleep</string>
+
+    <!-- Today -->
+    <string name="today_morning">Good morning, %1$s</string>
+    <string name="today_afternoon">Good afternoon, %1$s</string>
+    <string name="today_evening">Good evening, %1$s</string>
+    <string name="today_synced_never">Not synced yet</string>
     <string name="today_synced">Synced %1$s</string>
-    <string name="today_never_synced">Not synced yet</string>
+    <string name="today_synced_failed">Last try did not reach your care team. It will try again.</string>
+    <plurals name="today_waiting">
+        <item quantity="one">%1$d item waiting to send</item>
+        <item quantity="other">%1$d items waiting to send</item>
+    </plurals>
+    <string name="today_sync_now">Sync now</string>
+    <string name="today_syncing">Syncing</string>
     <string name="window_day">Day %1$d</string>
-    <plurals name="window_days_left">
-        <item quantity="one">%1$d day to go</item>
-        <item quantity="other">%1$d days to go</item>
+    <string name="window_of">of %1$d</string>
+    <plurals name="window_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
     </plurals>
-    <string name="window_of">of your %1$d-day recovery window</string>
-    <string name="window_start_label">Home from hospital</string>
-    <string name="window_end_label">Monitoring ends</string>
-    <string name="window_note">%1$s sees your recovery data until %2$s. After that, it\'s deleted.</string>
-    <string name="window_ticks_cd">Day %1$d of %2$d. Monitoring ends %3$s.</string>
+    <string name="window_last_day">Last day</string>
+    <string name="window_not_started">Starts %1$s</string>
+    <string name="window_with">With %1$s\'s team until %2$s</string>
+    <string name="check_title">Data check</string>
+    <string name="check_ok">Readings are coming in.</string>
+    <string name="check_hc_unavailable">Health Connect is not available on this phone.</string>
+    <string name="check_permission_off">%1$s is turned off in Health Connect.</string>
+    <string name="check_background_off">Reading while the app is closed is turned off, so readings arrive only when you open the app.</string>
+    <string name="check_battery">Battery saver limits this app. Readings may arrive late.</string>
+    <string name="check_watch_silent">No readings from your watch or phone in the last day. Check that it is on and syncing to Health Connect.</string>
+    <string name="check_fix">Fix in Health Connect</string>
 
-    <string name="checkin_card_title">Feeling more tired than usual?</string>
-    <string name="checkin_card_body_trend">Your resting heart rate has gone up 3 days in a row while your walking dropped. A 1-minute check-in tells your care team how you\'re doing.</string>
-    <string name="checkin_card_body_breathing">Your breathing rate last night was higher than usual for you. A 1-minute check-in tells your care team how you\'re doing.</string>
-    <string name="checkin_card_body_oxygen">Your blood oxygen dipped during the night. A 1-minute check-in tells your care team how you\'re doing.</string>
-    <string name="checkin_start">Start check-in</string>
+    <!-- You -->
+    <string name="you_title">You</string>
+    <string name="you_phone">Phone: %1$s</string>
+    <string name="you_email">Email: %1$s</string>
+    <string name="you_none">Not set</string>
+    <string name="you_shared_title">What is shared</string>
+    <string name="you_shared_until">With %1$s\'s team at %2$s, until %3$s.</string>
+    <string name="you_shared_item">• %1$s</string>
+    <string name="you_shared_more">Also shared: readings you type in, check-in answers, medicines taken or skipped, requests, and model results.</string>
+    <string name="you_hc">Health Connect access</string>
+    <string name="you_notifications">Notification settings</string>
+    <string name="you_stop_title">Stop sharing early</string>
+    <string name="you_stop_body">Your care team stops getting your data, and everything this app saved is deleted now. Talk to them first if you are not sure.</string>
+    <string name="you_stop_button">Stop sharing</string>
+    <string name="you_stop_confirm_title">Stop sharing with %1$s?</string>
+    <string name="you_stop_confirm_body">This cannot be undone. You would need a new code from the clinic to start again.</string>
+    <string name="you_stop_working">Stopping</string>
+    <string name="you_version">CareLoop %1$s, API mode: %2$s</string>
 
-    <string name="banner_background_text">Open the app once a day so your care team gets your latest readings.</string>
-    <string name="banner_background_fix">Allow background access</string>
-    <string name="banner_no_data">No readings from your watch yet today. Check that your watch app syncs to Health Connect.</string>
-
-    <string name="walk_title">Today\'s walking</string>
-    <string name="walk_goal">Goal %1$s</string>
-    <string name="walk_steps_label">steps so far</string>
-    <string name="walk_short">You\'re %1$s steps short of %2$s\'s daily goal. A %3$d-minute walk around your living room will get you there.</string>
-    <string name="walk_met">You reached %1$s\'s goal today.</string>
-
-    <string name="vitals_title">Last night and this morning</string>
-    <string name="vital_rhr">Resting heart rate</string>
-    <string name="vital_rr">Breathing rate overnight</string>
-    <string name="vital_spo2">Blood oxygen overnight</string>
-    <string name="vital_sleep">Sleep last night</string>
-    <string name="unit_bpm">bpm</string>
-    <string name="unit_breaths">breaths a minute</string>
-    <string name="unit_percent">percent</string>
-    <string name="vital_no_data">No reading</string>
-    <string name="vital_usual">Usual for you: about %1$s</string>
-    <string name="vital_up_over">Up %1$d over the last 3 days</string>
-    <plurals name="vital_woke">
-        <item quantity="one">Woke up %1$d time</item>
-        <item quantity="other">Woke up %1$d times</item>
-    </plurals>
-    <string name="sleep_duration">%1$d h %2$d m</string>
-
-    <string name="ci_title">Daily check-in</string>
-    <string name="ci_intro">A few quick questions. Your answers go to %1$s.</string>
-    <string name="ci_q_tired">Compared to yesterday, how tired are you?</string>
-    <string name="ci_tired_same">About the same</string>
-    <string name="ci_tired_more">More tired</string>
-    <string name="ci_tired_much">Much more tired</string>
-    <string name="ci_q_breath">Are you short of breath?</string>
-    <string name="ci_breath_no">No</string>
-    <string name="ci_breath_walking">When walking or on stairs</string>
-    <string name="ci_breath_rest">While resting</string>
-    <string name="ci_q_swelling">Any new swelling in your legs or ankles?</string>
-    <string name="ci_no">No</string>
-    <string name="ci_yes">Yes</string>
-    <string name="ci_q_incision">How does your incision look?</string>
-    <string name="ci_incision_ok">Healing as expected</string>
-    <string name="ci_incision_red">Red, warm, or leaking</string>
-    <string name="ci_emergency">Shortness of breath while resting can be serious. If it started suddenly or is getting worse, call 911 now.</string>
-    <string name="ci_infection">Redness, warmth, or leaking can be a sign of infection. Send this now and your care team will call you today.</string>
-    <string name="ci_call_911">Call 911</string>
-    <string name="ci_send">Send to my care team</string>
-    <string name="ci_answer_all">Answer all 4 questions to send.</string>
-    <string name="ci_answer_all_3">Answer all 3 questions to send.</string>
-    <string name="ci_sent_title">Check-in sent</string>
-    <string name="ci_sent_routine">%1$s has your answers. They\'ll reach out if anything needs a closer look.</string>
-    <string name="ci_sent_call">%1$s has your answers and will call you today.</string>
-    <string name="ci_sent_emergency">%1$s has your answers. If you are short of breath while resting, call 911 now. Do not wait for a call back.</string>
-    <string name="ci_done">Done</string>
-
-    <string name="trends_title">Your recovery so far</string>
-    <string name="trends_subtitle">%1$s to %2$s</string>
-    <string name="trends_range_7">7 days</string>
-    <string name="trends_range_14">14 days</string>
-    <string name="trends_range_all">Since discharge</string>
-    <string name="trend_steps">Steps</string>
-    <string name="trend_steps_caption">The dashed bar is today so far. The line is your daily goal.</string>
-    <string name="trend_rhr">Resting heart rate</string>
-    <string name="trend_rhr_caption">The shaded band is your usual range from the hospital.</string>
-    <string name="trend_rr">Breathing rate overnight</string>
-    <string name="trend_rr_caption">The shaded band is your usual range from the hospital.</string>
-    <string name="trend_sleep">Sleep</string>
-    <string name="trend_sleep_caption">Hours asleep each night.</string>
-    <string name="trends_shared_note">Your care team sees these same readings.</string>
-    <string name="cd_chart_steps">Steps over %1$d days, from %2$s to %3$s.</string>
-    <string name="cd_chart_rhr">Resting heart rate over %1$d days, from %2$s to %3$s beats per minute.</string>
-    <string name="cd_chart_rr">Breathing rate over %1$d days, from %2$s to %3$s breaths a minute.</string>
-    <string name="cd_chart_sleep">Sleep over %1$d nights, from %2$s to %3$s hours.</string>
-    <string name="cd_no_reading">no reading</string>
-
-    <string name="meds_title">Your medicines</string>
-    <string name="meds_source_hc">From your hospital record, read through Health Connect.</string>
-    <string name="meds_source_plan">From your discharge care plan.</string>
-    <string name="meds_source_demo">Demo data from your discharge care plan.</string>
-    <string name="meds_until">Last dose %1$s</string>
-    <string name="meds_empty">No discharge medicines found.</string>
-    <string name="meds_caution">Don\'t change or stop a medicine without talking to your care team first.</string>
-    <string name="nurse_title">Questions about a dose?</string>
-    <string name="nurse_line">%1$s, %2$s</string>
-    <string name="nurse_call">Call nurse line</string>
-
-    <string name="data_title">Your data</string>
-    <string name="data_subtitle">Shared for your recovery window only.</string>
-    <string name="data_window_text">Day %1$d of %2$d. Monitoring ends %3$s.</string>
-    <string name="data_shared_title">Shared with %1$s</string>
-    <string name="data_until">Until %1$s</string>
-    <string name="data_sources">From %1$s through Health Connect.</string>
-    <string name="data_manage">Manage in Health Connect</string>
-    <string name="data_phone_title">What stays on this phone</string>
-    <string name="data_phone_body">Detailed readings stay in Health Connect on this phone. Your care team gets one summary per day, any changes the app notices, and your check-in answers. What this app saves is encrypted.</string>
-    <string name="data_end_title">What happens on %1$s</string>
-    <string name="data_end_1">The app stops reading Health Connect and asks Android to remove its access.</string>
-    <string name="data_end_2">The encryption key on this phone is destroyed, so the app\'s saved readings can never be read again. Then they are deleted.</string>
-    <string name="data_end_3">Your care team\'s copy is deleted from Mednova\'s servers.</string>
-    <string name="data_end_4">One anonymous record is kept: whether you recovered at home or went back to hospital. It has no name and no readings.</string>
-    <string name="data_stop_title">Stop sharing early</string>
-    <string name="data_stop_body">Your care team will stop seeing your recovery data, and everything this app saved is deleted now. Talk to them first if you\'re not sure.</string>
-    <string name="data_stop_button">Stop sharing</string>
-    <string name="data_stop_confirm_title">Stop sharing with %1$s?</string>
-    <string name="data_stop_confirm_body">This can\'t be undone. You would need a new code from your care team to start again.</string>
-    <string name="data_stop_confirm_ok">Stop sharing</string>
-    <string name="cancel">Cancel</string>
-    <string name="debug_title">Developer tools (debug build)</string>
-    <string name="debug_seed">Add demo readings</string>
-    <string name="debug_remove">Remove demo readings</string>
-    <string name="debug_sync">Sync now</string>
-    <string name="debug_end_window">Simulate window end</string>
-    <string name="debug_done">%1$s</string>
-
-    <string name="ended_title">Your monitoring has ended</string>
-    <string name="ended_body_window">Your recovery window is over. The readings this app saved were deleted from this phone, and the app no longer reads Health Connect. Your care team\'s copy is deleted from Mednova\'s servers.</string>
-    <string name="ended_body_stopped">You stopped sharing. The readings this app saved were deleted from this phone, and the app no longer reads Health Connect. Your care team\'s copy is deleted from Mednova\'s servers.</string>
-    <string name="ended_uninstall">You can uninstall this app now.</string>
+    <!-- Ended -->
+    <string name="ended_title">Monitoring has ended</string>
+    <string name="ended_body_window">Your monitoring period is over, or your care team ended it.</string>
+    <string name="ended_body_stopped">You stopped sharing.</string>
+    <string name="ended_deleted">What this app saved was deleted from this phone, and it no longer reads Health Connect.</string>
+    <string name="ended_uninstall">You can uninstall the app now.</string>
     <string name="ended_close">Close app</string>
 
-    <string name="ch_checkin">Check-ins</string>
-    <string name="ch_nudges">Walking reminders</string>
-    <string name="ch_status">Monitoring status</string>
-    <string name="notif_checkin_title">How are you feeling today?</string>
-    <string name="notif_checkin_body">Your readings changed. Tap for a 1-minute check-in.</string>
-    <string name="notif_nudge_title">%1$s steps to go today</string>
-    <string name="notif_ending_title">Monitoring ends %1$s</string>
-    <string name="notif_ending_body">After that, the readings this app saved are deleted.</string>
-    <string name="notif_public_text">Open the app for an update.</string>
-
+    <!-- Health Connect rationale (shown from the Health Connect app) -->
     <string name="rationale_title">How CareLoop uses your data</string>
-    <string name="privacy_policy_text">CareLoop is an academic prototype. It reads steps, distance, heart rate, resting heart rate, blood oxygen, breathing rate, sleep, VO2 max, and discharge medicines from Health Connect, only during the recovery window your care team set. It turns these readings into one summary per day and sends those summaries, any changes it notices, and your check-in answers to your care team. Detailed readings stay in Health Connect on your phone. Everything the app saves on your phone is encrypted. When the window ends, or when you stop sharing, the app destroys its encryption key, deletes its saved data, and asks Android to remove its Health Connect access. The app never sells or shares your data with anyone other than your care team, and it is not a medical device.</string>
+    <string name="privacy_policy_text">CareLoop is a course project on synthetic data, not a medical device. It reads from Health Connect only the data types your care plan asks for (for example steps, heart rate, sleep, blood sugar, blood pressure, or weight), and only during the monitoring period your clinic set. It sends those readings, readings you type in, your check-in answers, the medicines you mark, your requests, and its risk model\'s results to your care team through the clinic\'s server. Notifications and logs never contain readings. Everything the app saves on your phone is encrypted. When monitoring ends, or when you stop sharing, the app destroys its encryption key, deletes its saved data, and asks Android to remove its Health Connect access.</string>
 
-    <!-- v2 feature pack -->
-    <string name="tab_care">Care</string>
+    <!-- Notification channels -->
+    <string name="ch_doses">Medicine reminders</string>
+    <string name="ch_checkin">Check-ins</string>
+    <string name="ch_messages">Messages from your care team</string>
+    <string name="ch_appointments">Appointments</string>
+    <string name="ch_help">Health alerts</string>
+    <string name="ch_status">App status</string>
 
-    <string name="today_reviewed_today">%1$s reviewed your readings at %2$s.</string>
-    <string name="today_reviewed_yesterday">%1$s reviewed your readings yesterday at %2$s.</string>
-
-    <string name="dq_section_title">Data check</string>
-    <string name="dq_ok">OK</string>
-    <string name="dq_row_hc">Health Connect</string>
-    <string name="dq_row_steps">Steps access</string>
-    <string name="dq_row_recent">Recent readings</string>
-    <string name="dq_row_watch">Watch syncing</string>
-    <string name="dq_row_battery">Battery</string>
-    <string name="dq_row_background">Background access</string>
-    <string name="dq_hc_title">Health Connect is not available</string>
-    <string name="dq_hc_body">This phone cannot share health readings with the app. Your care team will not see new readings.</string>
-    <string name="dq_perm_title">Steps access is off</string>
-    <string name="dq_perm_body">Your care team cannot follow your walking goal until steps access is turned on.</string>
-    <string name="dq_nodata_title">No new readings</string>
-    <string name="dq_nodata_body">Health Connect has no new readings from the last 2 days. Check that your watch or phone app is set to share with Health Connect.</string>
-    <string name="dq_watch_title">Your watch has not synced</string>
-    <string name="dq_watch_body">No readings from %1$s since %2$s. Make sure you are wearing your watch and its app is open and syncing.</string>
-    <string name="dq_watch_body_unknown">No heart readings from your watch in the last day. Make sure you are wearing it and its app is syncing.</string>
-    <string name="dq_battery_title">Battery saving is limiting the app</string>
-    <string name="dq_battery_body">Android is stopping this app from working in the background, so your care team gets updates late.</string>
-    <string name="dq_bg_title">Background access is off</string>
-    <string name="dq_bg_body">Open the app once a day so your care team gets your latest readings, or allow background access.</string>
-    <string name="dq_fix_permissions">Open Health Connect permissions</string>
-    <string name="dq_fix_open_app">Open %1$s</string>
-    <string name="dq_fix_battery">Open battery settings</string>
-    <string name="dq_fix_background">Allow background access</string>
-    <string name="dq_fix_hc">Open Health Connect</string>
-    <string name="source_manual">Entered on this phone</string>
-
-    <string name="meds_today_title">Today\'s medicines</string>
-    <string name="meds_today_body">%1$d of %2$d taken. Next: %3$s, %4$s</string>
-    <string name="meds_today_body_done">All %1$d taken today.</string>
-    <string name="meds_today_body_late">%1$d of %2$d taken. Open medicines to mark the rest.</string>
-    <string name="meds_today_open">Open medicines</string>
-
-    <string name="vitals2_title">Weight and blood pressure</string>
-    <string name="vital_weight">Weight</string>
-    <string name="vital_bp">Blood pressure</string>
-    <string name="unit_lb">lb</string>
-    <string name="unit_kg">kg</string>
-    <string name="unit_mmhg">mmHg</string>
-    <string name="bp_value">%1$d/%2$d</string>
-    <string name="vital_weight_up">Up</string>
-    <string name="vital_weight_down">Down</string>
-    <string name="vital_weight_change">%1$s %2$s %3$s since yesterday</string>
-    <string name="vital_weight_none_yesterday">No reading yesterday to compare</string>
-    <string name="vital_bp_measured">Measured at %1$s</string>
-    <string name="vital_bp_daily_avg">Average of today\'s readings</string>
-    <string name="vitals2_add">Add a reading</string>
-    <string name="vitals2_connect">Connect your scale or cuff</string>
-    <string name="next_visit_label">Next visit</string>
-    <string name="next_visit_calendar">Add to calendar</string>
-    <string name="no_calendar_app">No calendar app found.</string>
-
-    <string name="mv_title">Add a reading</string>
-    <string name="mv_unit_lb">lb</string>
-    <string name="mv_unit_kg">kg</string>
-    <string name="mv_weight_hint_lb">Weight (lb)</string>
-    <string name="mv_weight_hint_kg">Weight (kg)</string>
-    <string name="mv_sys_hint">Top number (systolic)</string>
-    <string name="mv_dia_hint">Bottom number (diastolic)</string>
-    <string name="mv_pulse_hint">Pulse (optional)</string>
-    <string name="mv_save">Save</string>
-    <string name="mv_error_range">This number looks out of range.</string>
-    <string name="mv_error_order">The bottom number must be lower than the top number.</string>
-    <string name="mv_error_pair">Enter both blood pressure numbers.</string>
-    <string name="mv_error_empty">Enter at least one reading.</string>
-    <string name="mv_saved">Reading saved.</string>
-    <string name="bp_very_high_title">This blood pressure is very high</string>
-    <string name="bp_very_high_body">Rest for 5 minutes and measure again. If it is still this high, or you have chest pain, shortness of breath, back pain, numbness, weakness, or trouble seeing or speaking, call 911.</string>
-    <string name="bp_low_title">Your blood pressure is low</string>
-    <string name="bp_low_body">If you feel faint or dizzy, sit or lie down. Your care team will see this reading.</string>
-    <string name="ok">OK</string>
-
-    <string name="ci_q_dizziness">Do you feel dizzy?</string>
-    <string name="ci_dizzy_no">No</string>
-    <string name="ci_dizzy_standing">When I stand up</string>
-    <string name="ci_dizzy_always">All the time</string>
-    <string name="ci_q_pain">How much pain do you have right now?</string>
-    <string name="ci_pain_unset">Move the slider to answer (0 = no pain, 10 = worst pain)</string>
-    <string name="ci_pain_value">Pain: %1$d out of 10</string>
-    <string name="ci_q_fever">Do you have a fever or chills?</string>
-    <string name="ci_q_appetite">How is your appetite?</string>
-    <string name="ci_appetite_normal">Normal</string>
-    <string name="ci_appetite_less">Less than usual</string>
-    <string name="ci_appetite_much_less">Much less than usual</string>
-    <string name="ci_dizzy">Feeling dizzy all the time needs attention. Your care team will call you today. If you faint, call 911.</string>
-    <plurals name="ci_answer_all_n">
-        <item quantity="one">Answer the question to send.</item>
-        <item quantity="other">Answer all %1$d questions to send.</item>
+    <!-- Notifications -->
+    <string name="notif_public_text">CareLoop has an update</string>
+    <plurals name="notif_messages_title">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
     </plurals>
-
-    <string name="ci_voice_title">Answer by voice</string>
-    <string name="ci_voice_body">I\'ll read each question out loud. Answer in your own words. Your voice is turned into text on this phone and is never recorded or sent.</string>
-    <string name="ci_voice_start">Start voice answers</string>
-    <string name="voice_asking">Asking</string>
-    <string name="voice_listening">Listening</string>
-    <string name="voice_heard">I heard: \"%1$s\"</string>
-    <string name="voice_please_tap">Please tap your answer for this question.</string>
-    <string name="voice_stop">Stop voice</string>
-    <string name="voice_or">or</string>
-    <string name="voice_pain_prompt">On a scale from 0 to 10, how much pain do you have right now?</string>
-    <string name="voice_retry">Sorry, I did not catch that. Please say it again.</string>
-    <string name="voice_done">Please check your answers and tap Send.</string>
-    <string name="voice_unavailable">Voice answers are not available on this phone.</string>
-    <string name="voice_unavailable_lang">Voice answers are not available in this language on this phone.</string>
-    <string name="voice_downloading">Your phone is downloading its speech model. Try voice answers again in a few minutes.</string>
-    <string name="voice_error">Voice answers stopped. You can tap your answers instead.</string>
-    <string name="voice_mic_denied">Microphone access is needed for voice answers. You can still tap your answers.</string>
-
-    <string name="care_title">Your care</string>
-    <string name="care_tab_meds">Medicines</string>
-    <string name="care_tab_visits">Visits</string>
-    <string name="care_tab_guide">Guide</string>
-    <string name="care_today_title">Today, %1$s</string>
-    <string name="care_mark_all">Mark all taken</string>
-    <string name="dose_taken_at">Taken %1$s</string>
-    <string name="care_as_needed_title">As needed</string>
-    <string name="care_week_adherence">This week: %1$d of %2$d doses taken</string>
-    <string name="care_change_times">Change reminder times</string>
-    <string name="care_all_title">All discharge medicines</string>
-    <string name="care_no_visits">No upcoming visits in your care plan.</string>
-    <string name="appt_calendar">Add to calendar</string>
-    <string name="appt_directions">Directions</string>
-    <string name="guide_from_team">From %1$s.</string>
-    <string name="guide_conflict">If anything here is different from what your care team told you, follow your care team.</string>
-    <string name="care_no_guide">Your care team has not added a recovery guide.</string>
-    <string name="reminder_times_title">Reminder times</string>
-    <string name="slot_morning">Morning</string>
-    <string name="slot_midday">Midday</string>
-    <string name="slot_evening">Evening</string>
-    <string name="slot_bedtime">Bedtime</string>
-    <string name="slot_with_time">%1$s, %2$s</string>
-
-    <string name="trend_weight">Weight</string>
-    <string name="trend_weight_caption">The shaded band is within 2 lb (0.9 kg) of your weight when you left hospital.</string>
-    <string name="trend_bp">Blood pressure</string>
-    <string name="trend_bp_caption">Daily average. Your care team will tell you your target.</string>
-    <string name="trend_bp_top">Top number</string>
-    <string name="trend_bp_bottom">Bottom number</string>
-    <string name="trend_adherence">Medicines taken</string>
-    <string name="trend_adherence_caption">Share of scheduled doses you marked as taken each day.</string>
-    <string name="cd_chart_weight">Weight over %1$d days, from %2$s to %3$s.</string>
-    <string name="cd_chart_bp">Blood pressure over %1$d days, top number from %2$s to %3$s.</string>
-    <string name="cd_chart_adherence">Medicines taken over %1$d days, from %2$s to %3$s percent.</string>
-
-    <string name="access_item_weight">Weight</string>
-    <string name="access_item_bp">Blood pressure</string>
-    <string name="data_voice_local">Voice answers are turned into text on this phone. No audio is recorded or sent.</string>
-    <string name="settings_title">Settings</string>
-    <string name="settings_units">Weight units</string>
-    <string name="settings_units_lb">lb</string>
-    <string name="settings_units_kg">kg</string>
-    <string name="settings_voice">Voice check-in</string>
-    <string name="settings_voice_unavailable">This phone cannot recognize speech offline.</string>
-    <string name="settings_reminder_times">Reminder times</string>
-
-    <string name="ch_meds">Medicine reminders</string>
-    <string name="ch_visits">Visit reminders</string>
-    <string name="notif_dose_title">Time for your %1$s medicines</string>
-    <string name="notif_dose_taken">Taken</string>
-    <string name="notif_visit_tomorrow">Visit tomorrow: %1$s</string>
-    <string name="notif_visit_soon">Visit in 2 hours: %1$s</string>
-
-    <string name="widget_description">Your recovery day and today\'s steps</string>
-    <string name="widget_day">Day %1$d</string>
-    <string name="widget_day_long">Day %1$d of %2$d</string>
-    <string name="widget_steps_short">%1$s steps</string>
-    <string name="widget_steps">%1$s of %2$s steps</string>
-    <string name="widget_next_meds">Next medicines %1$s</string>
-    <string name="widget_all_taken">All medicines taken today</string>
-    <string name="widget_ended">Monitoring ended</string>
-    <string name="widget_setup">Open CareLoop to set up</string>
-    <string name="checkin_card_body_weight">Your weight went up quickly. A 1-minute check-in tells your care team how you\'re doing.</string>
-    <string name="checkin_card_body_bp">Your blood pressure reading was outside your usual range. A 1-minute check-in tells your care team how you\'re doing.</string>
+    <string name="notif_messages_body">From your care team. Tap to read.</string>
+    <string name="notif_lab_title">New lab result</string>
+    <string name="notif_lab_body">Your care team added a result. Tap to see it.</string>
+    <string name="notif_checkin_title">Time to check in</string>
+    <string name="notif_checkin_asked_title">Your care team asks you to check in</string>
+    <string name="notif_checkin_body">A few short questions. It takes about a minute.</string>
+    <string name="notif_request_scheduled">Your request was scheduled</string>
+    <string name="notif_request_called_back">Your care team called you back</string>
+    <string name="notif_request_closed">Your request was closed</string>
+    <string name="notif_request_updated">Your request was updated</string>
+    <string name="notif_request_body">Tap to see the details.</string>
 </resources>

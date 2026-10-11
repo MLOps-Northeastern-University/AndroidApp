@@ -11,7 +11,7 @@ android {
         minSdk = 36
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
         val apiMode = (project.findProperty("careloopApiMode") as String?) ?: "fake"
         val apiBaseUrl = (project.findProperty("careloopApiBaseUrl") as String?) ?: "https://api.careloop.invalid"
         buildConfigField("String", "API_MODE", "\"$apiMode\"")

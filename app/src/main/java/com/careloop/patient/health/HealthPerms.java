@@ -1,33 +1,51 @@
 package com.careloop.patient.health;
 
-import java.util.Arrays;
-import java.util.List;
+import com.careloop.patient.core.reading.Metric;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** One Health Connect read permission per contract metric. The app asks only for the metrics in the patient's packs. */
 public final class HealthPerms {
     private HealthPerms() {}
 
-    public static final String READ_STEPS = "android.permission.health.READ_STEPS";
-    public static final String READ_DISTANCE = "android.permission.health.READ_DISTANCE";
-    public static final String READ_HEART_RATE = "android.permission.health.READ_HEART_RATE";
-    public static final String READ_RESTING_HEART_RATE = "android.permission.health.READ_RESTING_HEART_RATE";
-    public static final String READ_OXYGEN_SATURATION = "android.permission.health.READ_OXYGEN_SATURATION";
-    public static final String READ_RESPIRATORY_RATE = "android.permission.health.READ_RESPIRATORY_RATE";
-    public static final String READ_SLEEP = "android.permission.health.READ_SLEEP";
-    public static final String READ_VO2_MAX = "android.permission.health.READ_VO2_MAX";
-    public static final String READ_WEIGHT = "android.permission.health.READ_WEIGHT";
-    public static final String READ_BLOOD_PRESSURE = "android.permission.health.READ_BLOOD_PRESSURE";
     public static final String READ_IN_BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND";
-    public static final String READ_MEDICAL_DATA_MEDICATIONS = "android.permission.health.READ_MEDICAL_DATA_MEDICATIONS";
 
-    /** Requested together in one Health Connect dialog. */
-    public static String[] requestArray() {
-        return new String[] {
-                READ_STEPS, READ_DISTANCE, READ_HEART_RATE, READ_RESTING_HEART_RATE,
-                READ_OXYGEN_SATURATION, READ_RESPIRATORY_RATE, READ_SLEEP, READ_VO2_MAX,
-                READ_WEIGHT, READ_BLOOD_PRESSURE,
-                READ_IN_BACKGROUND, READ_MEDICAL_DATA_MEDICATIONS
-        };
+    private static final Map<String, String> BY_METRIC = new LinkedHashMap<>();
+    static {
+        BY_METRIC.put(Metric.BLOOD_GLUCOSE, "android.permission.health.READ_BLOOD_GLUCOSE");
+        BY_METRIC.put(Metric.BLOOD_PRESSURE, "android.permission.health.READ_BLOOD_PRESSURE");
+        BY_METRIC.put(Metric.WEIGHT, "android.permission.health.READ_WEIGHT");
+        BY_METRIC.put(Metric.OXYGEN_SATURATION, "android.permission.health.READ_OXYGEN_SATURATION");
+        BY_METRIC.put(Metric.HEART_RATE, "android.permission.health.READ_HEART_RATE");
+        BY_METRIC.put(Metric.RESTING_HEART_RATE, "android.permission.health.READ_RESTING_HEART_RATE");
+        BY_METRIC.put(Metric.STEPS, "android.permission.health.READ_STEPS");
+        BY_METRIC.put(Metric.RESPIRATORY_RATE, "android.permission.health.READ_RESPIRATORY_RATE");
+        BY_METRIC.put(Metric.SLEEP_SESSION, "android.permission.health.READ_SLEEP");
     }
 
-    public static List<String> allRead() { return Arrays.asList(requestArray()); }
+    /** The read permission for a contract metric, or null for an unknown metric. */
+    public static String forMetric(String metric) { return BY_METRIC.get(Metric.normalize(metric)); }
+
+    /** What to ask for after enroll: one read per pack metric, then background reading. */
+    public static String[] request(Collection<String> metrics) {
+        List<String> out = new ArrayList<>();
+        for (String m : metrics) {
+            String p = forMetric(m);
+            if (p != null && !out.contains(p)) out.add(p);
+        }
+        out.add(READ_IN_BACKGROUND);
+        return out.toArray(new String[0]);
+    }
+
+    /** Every Health Connect permission the app declares, for the revoke at Stop sharing. */
+    public static List<String> allDeclared() {
+        List<String> out = new ArrayList<>(BY_METRIC.values());
+        out.add(READ_IN_BACKGROUND);
+        return Collections.unmodifiableList(out);
+    }
 }

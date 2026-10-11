@@ -1,0 +1,371 @@
+package com.careloop.patient.sync;
+
+import android.content.Context;
+import android.util.Log;
+
+import com.careloop.patient.CareLoopApp;
+import com.careloop.patient.Config;
+import com.careloop.patient.Prefs;
+import com.careloop.patient.R;
+import com.careloop.patient.core.api.Message;
+import com.careloop.patient.core.api.PatientRequest;
+import com.careloop.patient.core.api.UploadResult;
+import com.careloop.patient.core.json.Js;
+import com.careloop.patient.core.plan.CarePlan;
+import com.careloop.patient.core.plan.Monitoring;
+import com.careloop.patient.core.reading.Reading;
+import com.careloop.patient.core.sync.CallOutcome;
+import com.careloop.patient.core.sync.Outbox;
+import com.careloop.patient.crypto.TokenStore;
+import com.careloop.patient.data.LocalStore;
+import com.careloop.patient.health.HealthConnectGateway;
+import com.careloop.patient.health.ReadingsCollector;
+import com.careloop.patient.net.ApiException;
+import com.careloop.patient.net.ApiProvider;
+import com.careloop.patient.net.CareLoopApi;
+import com.careloop.patient.notify.Notifications;
+import com.careloop.patient.privacy.Cleanup;
+import com.careloop.patient.privacy.WindowGuard;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * One sync, in the contract's order: read Health Connect into the outbox, run the model, send the outbox
+ * (readings, predictions, answers, doses, requests), fetch the care plan, fetch messages and request statuses,
+ * check the model assignment, and fetch labs when asked. Logs hold counts and codes, never values.
+ */
+public final class SyncEngine {
+    public static final int OK = 0;
+    public static final int RETRY = 1;        // keep the outbox, try again with backoff when online
+    public static final int WAIT = 2;         // 429: try again after Retry-After
+    public static final int ENDED = 3;        // monitoring ended; local data is gone
+    public static final int SIGNED_OUT = 4;   // 401 UNAUTHORIZED; local data is gone, enroll again
+    public static final int NOT_ENROLLED = 5;
+
+    /** A sync started by a patient action this soon after a full sync only sends the outbox. */
+    static final Duration SEND_ONLY_WITHIN = Duration.ofSeconds(60);
+    private static final int MAX_CALLS_PER_TYPE = 20;
+    private static final int MAX_MESSAGE_PAGES = 5;
+
+    public static final class Options {
+        public String reason = WorkScheduler.REASON_MANUAL;
+        public boolean models;   // after a model_available push
+        public boolean labs;     // after a lab_added push
+    }
+
+    public static final class Report {
+        public int outcome = OK;
+        public long retryAfterSeconds = -1;
+        public int queued;
+        public int sent;
+    }
+
+    /** Thrown inside a sync to stop it with an outcome. */
+    private static final class Stop extends Exception {
+        final int outcome;
+        final long retryAfter;
+        Stop(int outcome, long retryAfter) {
+            super(null, null, false, false);
+            this.outcome = outcome;
+            this.retryAfter = retryAfter;
+        }
+    }
+
+    private SyncEngine() {}
+
+    public static synchronized Report run(Context ctx, Options o) {
+        Context app = ctx.getApplicationContext();
+        Report report = new Report();
+        Prefs prefs = Prefs.get(app);
+        if (!prefs.isEnrolled() || prefs.isEnded()) {
+            report.outcome = NOT_ENROLLED;
+            return report;
+        }
+        if (WindowGuard.isOver(app, LocalDate.now())) {
+            Cleanup.run(app, Prefs.ENDED_BY_CARE_TEAM);
+            report.outcome = ENDED;
+            CareLoopApp.notifyEnded(app);
+            return report;
+        }
+        String token = TokenStore.get(app);
+        LocalStore store = LocalStore.get(app);
+        CarePlan plan = token == null ? null : store.carePlan();
+        if (token == null || plan == null) {
+            // The vault key is gone (for example a restored phone): the token cannot be read.
+            Cleanup.run(app, Prefs.ENDED_SIGNED_OUT);
+            report.outcome = SIGNED_OUT;
+            CareLoopApp.notifyEnded(app);
+            return report;
+        }
+        CareLoopApi api = ApiProvider.get(app);
+        Instant now = Instant.now();
+        long lastFull = store.stateLong(LocalStore.STATE_FULL_SYNC_MS);
+        boolean sendOnly = WorkScheduler.REASON_ACTION.equals(o.reason)
+                && now.toEpochMilli() - lastFull < SEND_ONLY_WITHIN.toMillis();
+        try {
+            if (!sendOnly) report.queued = collectReadings(app, store, plan, now);
+            report.sent = sendOutbox(app, api, token, store);
+            if (!sendOnly) {
+                plan = fetchCarePlan(app, api, token, store, plan);
+                fetchMessagesAndRequests(app, api, token, store);
+                if (o.labs) fetchLabs(app, api, token, store, WorkScheduler.REASON_PUSH.equals(o.reason));
+                store.setState(LocalStore.STATE_FULL_SYNC_MS, Long.toString(now.toEpochMilli()));
+            }
+            store.prune(now);
+            prefs.setLastSync(System.currentTimeMillis(), true);
+            Log.i(Config.TAG, "sync ok: queued " + report.queued + ", sent " + report.sent + (sendOnly ? " (send only)" : ""));
+        } catch (Stop s) {
+            report.outcome = s.outcome;
+            report.retryAfterSeconds = s.retryAfter;
+            if (s.outcome == RETRY || s.outcome == WAIT) prefs.setLastSync(prefs.lastSyncMs(), false);
+            Log.i(Config.TAG, "sync stopped: outcome " + s.outcome + ", sent " + report.sent);
+        }
+        CareLoopApp.notifyChanged();
+        if (report.outcome == ENDED || report.outcome == SIGNED_OUT) CareLoopApp.notifyEnded(app);
+        return report;
+    }
+
+    // ---- 1. Health Connect into the outbox
+
+    private static int collectReadings(Context app, LocalStore store, CarePlan plan, Instant now) {
+        ZoneId zone = ZoneId.systemDefault();
+        Instant windowStart = plan.monitoring.startDate.atStartOfDay(zone).toInstant();
+        Instant since = now.minus(Duration.ofDays(Config.REREAD_DAYS));
+        if (since.isBefore(windowStart)) since = windowStart;
+        if (!since.isBefore(now)) return 0;
+        ReadingsCollector.Result r = new ReadingsCollector(new HealthConnectGateway(app)).collect(plan.metrics(), since, now);
+        List<String> ids = new ArrayList<>();
+        for (Reading x : r.readings) ids.add(x.clientId);
+        Set<String> known = store.knownReadingIds(ids);
+        List<Reading> fresh = new ArrayList<>();
+        for (Reading x : r.readings) if (!known.contains(x.clientId)) fresh.add(x);
+        queueReadings(store, fresh);
+        Log.i(Config.TAG, "health connect: " + r.readings.size() + " read, " + fresh.size() + " new, "
+                + r.notPermitted.size() + " metrics off, " + r.failedMetrics + " failed");
+        return fresh.size();
+    }
+
+    /** Saves readings on the phone and queues them. Used for device and manual readings alike. */
+    public static void queueReadings(LocalStore store, List<Reading> readings) {
+        store.saveReadings(readings);
+        for (Reading x : readings) store.enqueue(Outbox.READING, x.clientId, x.toJson());
+    }
+
+    // ---- 3. Send the outbox
+
+    private static int sendOutbox(Context app, CareLoopApi api, String token, LocalStore store) throws Stop {
+        int sent = 0;
+        for (String type : Outbox.SEND_ORDER) {
+            for (int call = 0; call < MAX_CALLS_PER_TYPE; call++) {
+                List<LocalStore.Item> batch = store.pending(type, Outbox.maxPerCall(type));
+                if (batch.isEmpty()) break;
+                sent += Outbox.REQUEST.equals(type) ? sendRequest(app, api, token, store, batch.get(0))
+                        : sendBatch(app, api, token, store, type, batch);
+            }
+        }
+        return sent;
+    }
+
+    private static int sendBatch(Context app, CareLoopApi api, String token, LocalStore store, String type,
+                                 List<LocalStore.Item> batch) throws Stop {
+        JSONArray items = new JSONArray();
+        List<String> ids = new ArrayList<>();
+        for (LocalStore.Item it : batch) {
+            items.put(it.body);
+            ids.add(it.clientId);
+        }
+        try {
+            UploadResult r = api.upload(token, type, items);
+            // Accepted and rejected items both leave the outbox: a rejected item will not get better by retrying.
+            store.removeFromOutbox(ids);
+            if (!r.rejected.isEmpty()) {
+                StringBuilder codes = new StringBuilder();
+                for (UploadResult.Rejection x : r.rejected) codes.append(' ').append(x.code);
+                Log.w(Config.TAG, type + ": " + r.rejected.size() + " rejected:" + codes);
+            }
+            return batch.size();
+        } catch (ApiException e) {
+            int outcome = e.outcome();
+            if (outcome == CallOutcome.SPLIT && batch.size() > 1) {
+                int n = 0;
+                for (List<LocalStore.Item> half : Outbox.halves(batch)) n += sendBatch(app, api, token, store, type, half);
+                return n;
+            }
+            if (outcome == CallOutcome.DROP || outcome == CallOutcome.SPLIT) {
+                store.removeFromOutbox(ids);
+                Log.w(Config.TAG, type + ": " + ids.size() + " dropped: " + e.brief());
+                return 0;
+            }
+            store.bumpTries(ids);
+            throw stop(app, e);
+        }
+    }
+
+    private static int sendRequest(Context app, CareLoopApi api, String token, LocalStore store, LocalStore.Item it)
+            throws Stop {
+        List<String> id = java.util.Collections.singletonList(it.clientId);
+        try {
+            PatientRequest created = api.postRequest(token, it.body);
+            store.requestAccepted(it.clientId, created);
+            store.removeFromOutbox(id);
+            return 1;
+        } catch (JSONException e) {
+            store.removeFromOutbox(id);
+            return 0;
+        } catch (ApiException e) {
+            if (e.outcome() == CallOutcome.DROP || e.outcome() == CallOutcome.SPLIT) {
+                try {
+                    store.requestNotSent(it.clientId);
+                } catch (JSONException ignored) {
+                    // The row is shown as sending; nothing else to do.
+                }
+                store.removeFromOutbox(id);
+                Log.w(Config.TAG, "request dropped: " + e.brief());
+                return 0;
+            }
+            store.bumpTries(id);
+            throw stop(app, e);
+        }
+    }
+
+    // ---- 4. Care plan
+
+    private static CarePlan fetchCarePlan(Context app, CareLoopApi api, String token, LocalStore store, CarePlan before)
+            throws Stop {
+        try {
+            CareLoopApi.Fetched f = api.getCarePlan(token, store.carePlanEtag());
+            if (f.unchanged()) return before;
+            store.saveCarePlan(f.body, f.etag);
+            CarePlan after = store.carePlan();
+            if (after == null) return before;
+            if (after.monitoring.state(LocalDate.now()) == Monitoring.STATE_ENDED) {
+                Cleanup.run(app, Prefs.ENDED_BY_CARE_TEAM);
+                throw new Stop(ENDED, -1);
+            }
+            PlanApplier.apply(app, before, after);
+            Log.i(Config.TAG, "care plan updated to version " + after.version);
+            return after;
+        } catch (JSONException e) {
+            Log.w(Config.TAG, "care plan not saved: bad shape");
+            return before;
+        } catch (ApiException e) {
+            fail(app, e);
+            return before;
+        }
+    }
+
+    // ---- 5. Messages and request statuses
+
+    private static void fetchMessagesAndRequests(Context app, CareLoopApi api, String token, LocalStore store) throws Stop {
+        try {
+            String after = store.state(LocalStore.STATE_NEWEST_MESSAGE_ID);
+            boolean first = after == null;
+            List<Message> fresh = new ArrayList<>();
+            for (int page = 0; page < MAX_MESSAGE_PAGES; page++) {
+                JSONObject resp = api.getMessages(token, after);
+                JSONArray items = Js.arr(resp, "messages");
+                fresh.addAll(store.saveMessages(items));
+                if (items.length() > 0) {
+                    String last = Js.str(items.optJSONObject(items.length() - 1), "id");
+                    if (last != null) {
+                        after = last;
+                        store.setState(LocalStore.STATE_NEWEST_MESSAGE_ID, last);
+                    }
+                }
+                if (!Js.bool(resp, "has_more", false) || items.length() == 0) break;
+            }
+            boolean requestMessage = false;
+            if (!first) {
+                for (Message m : fresh) {
+                    if (Message.REQUEST_UPDATE.equals(m.type)) requestMessage = true;
+                }
+                if (fresh.size() > 3) Notifications.showMessages(app, fresh.size());
+                else for (Message m : fresh) Notifications.showMessage(app, m);
+            }
+
+            List<LocalStore.RequestEntry> changed = store.mergeServerRequests(PatientRequest.parseList(api.getRequests(token)));
+            if (!requestMessage) {
+                for (LocalStore.RequestEntry r : changed) {
+                    Notifications.showRequestUpdate(app, r.clientId, requestTitle(app, r.status),
+                            app.getString(R.string.notif_request_body));
+                }
+            }
+        } catch (JSONException e) {
+            Log.w(Config.TAG, "requests not merged: bad shape");
+        } catch (ApiException e) {
+            fail(app, e);
+        }
+    }
+
+    static String requestTitle(Context app, String status) {
+        if (PatientRequest.SCHEDULED.equals(status)) return app.getString(R.string.notif_request_scheduled);
+        if (PatientRequest.CALLED_BACK.equals(status)) return app.getString(R.string.notif_request_called_back);
+        if (PatientRequest.CLOSED.equals(status)) return app.getString(R.string.notif_request_closed);
+        return app.getString(R.string.notif_request_updated);
+    }
+
+    // ---- 7. Labs
+
+    private static void fetchLabs(Context app, CareLoopApi api, String token, LocalStore store, boolean notify)
+            throws Stop {
+        try {
+            List<String> fresh = store.replaceLabs(Js.arr(api.getLabs(token), "labs"));
+            if (notify && !fresh.isEmpty()) Notifications.showLabAdded(app);
+        } catch (ApiException e) {
+            fail(app, e);
+        }
+    }
+
+    /** For the Lab results screen: fetches the list now. Returns OK, RETRY, ENDED, or SIGNED_OUT. */
+    public static synchronized int refreshLabs(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        String token = TokenStore.get(app);
+        if (token == null || !Prefs.get(app).isEnrolled()) return NOT_ENROLLED;
+        try {
+            fetchLabs(app, ApiProvider.get(app), token, LocalStore.get(app), false);
+            return OK;
+        } catch (Stop s) {
+            return s.outcome;
+        }
+    }
+
+    // ---- outcomes
+
+    /** For a fetch: a call that should not be retried as is (404, 422, ...) is logged and the sync goes on. */
+    private static void fail(Context app, ApiException e) throws Stop {
+        if (e.outcome() == CallOutcome.DROP) {
+            Log.w(Config.TAG, "call failed: " + e.brief());
+            return;
+        }
+        throw stop(app, e);
+    }
+
+    /** Maps a failed call to the contract's action. Clean-up runs here for 401s. */
+    private static Stop stop(Context app, ApiException e) {
+        switch (e.outcome()) {
+            case CallOutcome.ENDED:
+                Cleanup.run(app, Prefs.ENDED_BY_CARE_TEAM);
+                return new Stop(ENDED, -1);
+            case CallOutcome.ENROLL_AGAIN:
+                Cleanup.run(app, Prefs.ENDED_SIGNED_OUT);
+                return new Stop(SIGNED_OUT, -1);
+            case CallOutcome.WAIT:
+                return new Stop(WAIT, e.retryAfterSeconds < 0 ? 60 : e.retryAfterSeconds);
+            case CallOutcome.RETRY:
+                return new Stop(RETRY, -1);
+            default:
+                Log.w(Config.TAG, "call failed: " + e.brief());
+                return new Stop(RETRY, -1);
+        }
+    }
+}

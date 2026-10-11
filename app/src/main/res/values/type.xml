@@ -54,7 +54,4 @@
         <item name="android:textSize">12sp</item>
         <item name="android:textStyle">bold</item>
     </style>
-    <style name="TextAppearance.CareLoop.BigNumber" parent="TextAppearance.CareLoop.DisplayMedium">
-        <item name="android:textSize">36sp</item>
-    </style>
 </resources>

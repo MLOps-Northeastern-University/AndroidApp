@@ -8,34 +8,36 @@ import androidx.room.RoomDatabase;
 
 import com.careloop.patient.Config;
 
-@Database(entities = {CarePlanEntity.class, DailySummaryEntity.class, FindingEntity.class, CheckInEntity.class,
-        DoseEntity.class, ManualVitalEntity.class},
-        version = 2, exportSchema = true)
+/** The contract's local tables, plus local_readings (see docs/CONTRACT_NOTES.md). */
+@Database(entities = {OutboxRow.class, CarePlanRow.class, ModelRow.class, DoseRow.class, MessageRow.class,
+        RequestRow.class, LabRow.class, SyncStateRow.class, LocalReadingRow.class}, version = 1, exportSchema = true)
 public abstract class AppDatabase extends RoomDatabase {
-    private static AppDatabase instance;
+    public abstract StoreDao dao();
 
-    public abstract CarePlanDao carePlanDao();
-    public abstract DailySummaryDao dailySummaryDao();
-    public abstract FindingDao findingDao();
-    public abstract CheckInDao checkInDao();
-    public abstract DoseDao doseDao();
-    public abstract ManualVitalDao manualVitalDao();
+    private static volatile AppDatabase instance;
 
-    public static synchronized AppDatabase get(Context ctx) {
-        if (instance == null) {
-            Context app = ctx.getApplicationContext();
-            instance = Room.databaseBuilder(app, AppDatabase.class, Config.DB_NAME)
-                    .addMigrations(Migrations.MIGRATION_1_2)
-                    .build();
+    public static AppDatabase get(Context ctx) {
+        AppDatabase db = instance;
+        if (db == null) {
+            synchronized (AppDatabase.class) {
+                db = instance;
+                if (db == null) {
+                    instance = db = Room.databaseBuilder(ctx.getApplicationContext(), AppDatabase.class, Config.DB_NAME)
+                            .build();
+                }
+            }
         }
-        return instance;
+        return db;
     }
 
-    public static synchronized void closeAndDelete(Context ctx) {
-        if (instance != null) {
-            if (instance.isOpen()) instance.close();
-            instance = null;
+    /** Closes the database and deletes its files. Used only by privacy.Cleanup. */
+    public static void closeAndDelete(Context ctx) {
+        synchronized (AppDatabase.class) {
+            if (instance != null) {
+                instance.close();
+                instance = null;
+            }
+            ctx.getApplicationContext().deleteDatabase(Config.DB_NAME);
         }
-        ctx.deleteDatabase(Config.DB_NAME);
     }
 }

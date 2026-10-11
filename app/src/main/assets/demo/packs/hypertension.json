@@ -1,0 +1,35 @@
+{
+  "id": "hypertension",
+  "version": 1,
+  "metrics": ["blood_pressure", "weight", "steps", "sleep"],
+  "questionnaire": {
+    "ask": "daily 20:00",
+    "questions": [
+      { "id": "symptoms", "type": "multi",
+        "text": "Do you feel any of these?",
+        "options": ["Shaky", "Very thirsty", "Blurry vision", "Confused", "None"] },
+      { "id": "headache", "type": "number",
+        "text": "How bad is any headache right now? 0 is none, 10 is the worst.",
+        "min": 0, "max": 10 },
+      { "id": "salt_meal", "type": "choice",
+        "text": "Did you eat a salty meal today?",
+        "options": ["No", "Yes"] }
+    ]
+  },
+  "safety_rules": [
+    { "id": "BP_CRISIS",
+      "when": "systolic_mmhg >= 180 or diastolic_mmhg >= 120",
+      "show": "call_care_team",
+      "title": "Your blood pressure is very high",
+      "message": "Sit quietly for 5 minutes and measure again. Call your care team now. If you have chest pain, trouble breathing, or weakness, call 911." },
+    { "id": "BP_CRISIS_SYMPTOMS",
+      "when": "(systolic_mmhg >= 180 or diastolic_mmhg >= 120) and answers.headache >= 7",
+      "show": "call_911" }
+  ],
+  "model": null,
+  "score_weights": {
+    "model": 0.0, "rules": 0.4,
+    "self_report": 0.2, "adherence": 0.3,
+    "data_gap": 0.1
+  }
+}

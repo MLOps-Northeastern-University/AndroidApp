@@ -1,27 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Health Connect, read only. Each is explained to the user on the Health access screen. -->
-    <uses-permission android:name="android.permission.health.READ_STEPS" />
-    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <!-- Health Connect, read only. Only the metrics in the patient's packs are requested (health.HealthPerms). -->
+    <uses-permission android:name="android.permission.health.READ_BLOOD_GLUCOSE" />
+    <uses-permission android:name="android.permission.health.READ_BLOOD_PRESSURE" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
-    <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_RESPIRATORY_RATE" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
-    <uses-permission android:name="android.permission.health.READ_VO2_MAX" />
-    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
-    <uses-permission android:name="android.permission.health.READ_BLOOD_PRESSURE" />
+    <!-- The periodic sync reads Health Connect while the app is closed. -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
-    <uses-permission android:name="android.permission.health.READ_MEDICAL_DATA_MEDICATIONS" />
 
+    <!-- Reminders and messages. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Voice check-in only. Speech is recognized on the phone; no audio is recorded or sent. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Re-creates medicine and visit reminders after a restart (reminders.BootReceiver). -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Used only by net.HttpCareLoopApi. -->
+    <!-- Talk to the API (net.HttpTransport); sync only with a network. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:name=".CareLoopApp"
@@ -77,20 +74,5 @@
             </intent-filter>
         </activity-alias>
 
-        <receiver android:name=".reminders.ReminderReceiver" android:exported="false" />
-        <receiver android:name=".reminders.DoseActionReceiver" android:exported="false" />
-        <receiver android:name=".reminders.BootReceiver" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-            </intent-filter>
-        </receiver>
-        <receiver android:name=".widget.RecoveryWidgetProvider" android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/recovery_widget_info" />
-        </receiver>
     </application>
 </manifest>

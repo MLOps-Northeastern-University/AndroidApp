@@ -8,17 +8,25 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
-import com.careloop.patient.Config;
 import com.careloop.patient.CareLoopApp;
+import com.careloop.patient.Config;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
-import com.careloop.patient.crypto.VaultCipher;
-import com.careloop.patient.data.CarePlan;
-import com.careloop.patient.data.RecoveryRepository;
+import com.careloop.patient.core.api.ApiError;
+import com.careloop.patient.core.api.Bodies;
+import com.careloop.patient.core.plan.CarePlan;
+import com.careloop.patient.core.plan.Monitoring;
+import com.careloop.patient.crypto.TokenStore;
+import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.net.ApiException;
 import com.careloop.patient.net.ApiProvider;
-import com.careloop.patient.net.EnrollResult;
+import com.careloop.patient.sync.PlanApplier;
 
+import org.json.JSONException;
+
+import java.time.LocalDate;
+
+/** Endpoint 1: the code in, the patient token and care plan out. The token is stored encrypted right away. */
 public class EnrollViewModel extends AndroidViewModel {
     public static final int IDLE = 0;
     public static final int LOADING = 1;
@@ -27,49 +35,51 @@ public class EnrollViewModel extends AndroidViewModel {
 
     private final MutableLiveData<Integer> state = new MutableLiveData<>(IDLE);
     private final MutableLiveData<Integer> errorRes = new MutableLiveData<>();
-    private final MutableLiveData<CarePlan> plan = new MutableLiveData<>();
 
-    public EnrollViewModel(@NonNull Application app) {
-        super(app);
-    }
+    public EnrollViewModel(@NonNull Application app) { super(app); }
 
     public LiveData<Integer> state() { return state; }
     public LiveData<Integer> errorRes() { return errorRes; }
-    public LiveData<CarePlan> plan() { return plan; }
 
-    /** Returns false (and calls nothing) when the code is blank. */
-    public boolean enroll(String code) {
-        String trimmed = code == null ? "" : code.trim();
-        if (trimmed.isEmpty()) {
+    public void enroll(String code) {
+        String normalized = Bodies.normalizeCode(code);
+        if (normalized.isEmpty()) {
             errorRes.setValue(R.string.enroll_error_empty);
             state.setValue(ERROR);
-            return false;
+            return;
         }
         Integer current = state.getValue();
-        if (current != null && current == LOADING) return true;
+        if (current != null && current == LOADING) return;
         state.setValue(LOADING);
         Application app = getApplication();
         CareLoopApp.io(() -> {
             try {
-                EnrollResult r = ApiProvider.get(app).enroll(trimmed);
-                VaultCipher.createKeyIfMissing();
-                RecoveryRepository.get(app).saveCarePlanSync(r.carePlan);
-                Prefs p = Prefs.get(app);
-                p.setEnrollmentId(r.enrollmentId);
-                p.setDischargeDate(r.carePlan.dischargeDate);
-                p.setWindowDays(r.carePlan.windowDays);
-                plan.postValue(r.carePlan);
+                Bodies.EnrollResult r = ApiProvider.get(app).enroll(normalized);
+                CarePlan plan = r.carePlan;
+                if (plan.monitoring.state(LocalDate.now()) == Monitoring.STATE_ENDED) {
+                    fail(R.string.enroll_error_ended);
+                    return;
+                }
+                TokenStore.save(app, r.patientToken);
+                LocalStore.get(app).saveCarePlan(r.carePlanJson, null);
+                Prefs.get(app).setEnrolled(plan.monitoring.startDate, plan.monitoring.endDate);
+                PlanApplier.apply(app, null, plan);
+                Log.i(Config.TAG, "enrolled: plan version " + plan.version + ", " + plan.packs.size() + " packs");
                 state.postValue(SUCCESS);
             } catch (ApiException e) {
-                Log.w(Config.TAG, "enroll failed: " + e.code);
-                errorRes.postValue(e.code == 404 ? R.string.enroll_error_invalid : R.string.enroll_error_network);
-                state.postValue(ERROR);
-            } catch (RuntimeException e) {
+                Log.w(Config.TAG, "enroll failed: " + e.brief());
+                if (ApiError.INVALID_CODE.equals(e.code) || e.status == 404) fail(R.string.enroll_error_code);
+                else if (e.status == ApiException.NO_RESPONSE) fail(R.string.enroll_error_network);
+                else fail(R.string.enroll_error_other);
+            } catch (JSONException | RuntimeException e) {
                 Log.w(Config.TAG, "enroll failed: " + e.getClass().getSimpleName());
-                errorRes.postValue(R.string.enroll_error_network);
-                state.postValue(ERROR);
+                fail(R.string.enroll_error_other);
             }
         });
-        return true;
+    }
+
+    private void fail(int res) {
+        errorRes.postValue(res);
+        state.postValue(ERROR);
     }
 }

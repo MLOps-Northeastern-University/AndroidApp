@@ -1,0 +1,483 @@
+package com.careloop.patient.data;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+
+import com.careloop.patient.Config;
+import com.careloop.patient.core.api.LabResult;
+import com.careloop.patient.core.api.Message;
+import com.careloop.patient.core.api.PatientRequest;
+import com.careloop.patient.core.dose.Dose;
+import com.careloop.patient.core.json.Js;
+import com.careloop.patient.core.plan.CarePlan;
+import com.careloop.patient.core.reading.Reading;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Everything the app keeps on the phone. Every call blocks: run it on CareLoopApp.db or a worker thread.
+ * Health values, names, and texts are sealed with the vault key; ids, types, and times stay plain for queries.
+ */
+public final class LocalStore {
+    public static final String STATE_NEWEST_MESSAGE_ID = "newest_message_id";
+    public static final String STATE_MODELS_ETAG = "models_etag";
+    public static final String STATE_MODELS_CHECKED_MS = "models_checked_ms";
+    public static final String STATE_PUSH_TOKEN_SENT = "push_token_sent";
+    public static final String STATE_FULL_SYNC_MS = "full_sync_ms";
+
+    /** A request the patient made that the API has not stored yet. */
+    public static final String REQUEST_SENDING = "sending";
+    /** A request the API turned down; it will not be sent again. */
+    public static final String REQUEST_NOT_SENT = "not_sent";
+
+    @SuppressLint("StaticFieldLeak")   // holds the application context only
+    private static volatile LocalStore instance;
+    private final Context app;
+    private CarePlan planCache;
+    private int planCacheVersion = -1;
+
+    private LocalStore(Context app) { this.app = app; }
+
+    public static LocalStore get(Context ctx) {
+        LocalStore s = instance;
+        if (s == null) {
+            synchronized (LocalStore.class) {
+                s = instance;
+                if (s == null) instance = s = new LocalStore(ctx.getApplicationContext());
+            }
+        }
+        return s;
+    }
+
+    public StoreDao dao() { return AppDatabase.get(app).dao(); }
+
+    /** Forgets cached values after the database was deleted. */
+    public synchronized void reset() {
+        planCache = null;
+        planCacheVersion = -1;
+    }
+
+    // ---- outbox ----
+
+    public static final class Item {
+        public final String clientId;
+        public final JSONObject body;
+        public final int tries;
+        Item(String clientId, JSONObject body, int tries) {
+            this.clientId = clientId;
+            this.body = body;
+            this.tries = tries;
+        }
+    }
+
+    /** Saves an item to send. The same client_id replaces the waiting item (a dose changed from Taken to Skip). */
+    public void enqueue(String type, String clientId, JSONObject body) {
+        OutboxRow r = new OutboxRow();
+        r.clientId = clientId;
+        r.type = type;
+        r.createdAtMs = System.currentTimeMillis();
+        r.body = Sealed.seal(body);
+        dao().putOutbox(r);
+    }
+
+    /** The oldest items of a type. Items that cannot be opened any more are dropped. */
+    public List<Item> pending(String type, int limit) {
+        List<Item> out = new ArrayList<>();
+        List<String> broken = new ArrayList<>();
+        for (OutboxRow r : dao().outbox(type, limit)) {
+            JSONObject body = Sealed.open(r.body);
+            if (body == null) broken.add(r.clientId);
+            else out.add(new Item(r.clientId, body, r.tries));
+        }
+        if (!broken.isEmpty()) dao().removeOutbox(broken);
+        return out;
+    }
+
+    public void removeFromOutbox(Collection<String> clientIds) {
+        if (!clientIds.isEmpty()) dao().removeOutbox(new ArrayList<>(clientIds));
+    }
+
+    public void bumpTries(Collection<String> clientIds) {
+        if (!clientIds.isEmpty()) dao().bumpTries(new ArrayList<>(clientIds));
+    }
+
+    public int outboxCount() { return dao().outboxCount(); }
+
+    // ---- care plan ----
+
+    public synchronized void saveCarePlan(JSONObject json, String etag) throws JSONException {
+        CarePlan plan = CarePlan.parse(json);
+        CarePlanRow r = new CarePlanRow();
+        r.version = plan.version;
+        r.etag = etag;
+        r.savedAtMs = System.currentTimeMillis();
+        r.body = Sealed.seal(json);
+        dao().putCarePlan(r);
+        planCache = plan;
+        planCacheVersion = plan.version;
+    }
+
+    /** The saved care plan, or null before enroll. */
+    public synchronized CarePlan carePlan() {
+        CarePlanRow r = dao().carePlan();
+        if (r == null) return null;
+        if (planCache != null && planCacheVersion == r.version) return planCache;
+        JSONObject json = Sealed.open(r.body);
+        if (json == null) return null;
+        try {
+            planCache = CarePlan.parse(json);
+            planCacheVersion = r.version;
+            return planCache;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    public String carePlanEtag() {
+        CarePlanRow r = dao().carePlan();
+        return r == null ? null : r.etag;
+    }
+
+    // ---- readings kept on the phone ----
+
+    public void saveReadings(List<Reading> readings) {
+        if (readings.isEmpty()) return;
+        List<LocalReadingRow> rows = new ArrayList<>();
+        for (Reading x : readings) {
+            LocalReadingRow r = new LocalReadingRow();
+            r.clientId = x.clientId;
+            r.metric = x.metric;
+            r.timeMs = x.time.toEpochMilli();
+            r.body = Sealed.seal(x.toJson());
+            rows.add(r);
+        }
+        dao().insertReadings(rows);
+    }
+
+    /** The client ids in {@code ids} that are already on the phone (queued or sent before). */
+    public Set<String> knownReadingIds(Collection<String> ids) {
+        Set<String> out = new HashSet<>();
+        List<String> all = new ArrayList<>(ids);
+        for (int i = 0; i < all.size(); i += 500) {
+            out.addAll(dao().knownReadingIds(all.subList(i, Math.min(all.size(), i + 500))));
+        }
+        return out;
+    }
+
+    public List<Reading> readingsSince(Instant from) {
+        List<Reading> out = new ArrayList<>();
+        for (LocalReadingRow r : dao().readingsSince(from.toEpochMilli())) {
+            JSONObject o = Sealed.open(r.body);
+            if (o != null) out.add(Reading.fromJson(o));
+        }
+        return out;
+    }
+
+    /** Drops readings and past doses the phone no longer needs. */
+    public void prune(Instant now) {
+        dao().pruneReadings(now.minus(Duration.ofDays(Config.LOCAL_READING_DAYS)).toEpochMilli());
+        dao().pruneDoses(now.minus(Duration.ofDays(7)).toEpochMilli());
+    }
+
+    // ---- dose schedule ----
+
+    public static final class DoseEntry {
+        public final Dose dose;
+        public final String status;
+        public final Instant recordedAt;   // null while pending
+        DoseEntry(Dose dose, String status, Instant recordedAt) {
+            this.dose = dose;
+            this.status = status;
+            this.recordedAt = recordedAt;
+        }
+        public boolean isPending() { return Dose.PENDING.equals(status); }
+    }
+
+    private static DoseEntry entry(DoseRow r) {
+        JSONObject s = Sealed.open(r.state);
+        String status = s == null ? Dose.PENDING : Js.str(s, "status");
+        Instant at = s == null ? null : Js.instant(s, "recorded_at");
+        Dose d = new Dose(r.prescriptionVersion, r.medicineId, LocalDate.parse(r.date), LocalTime.parse(r.slot),
+                Instant.ofEpochMilli(r.scheduledForMs));
+        return new DoseEntry(d, status == null ? Dose.PENDING : status, at);
+    }
+
+    private static byte[] state(String status, Instant at) {
+        try {
+            JSONObject o = new JSONObject().put("status", status);
+            if (at != null) o.put("recorded_at", Js.iso(at));
+            return Sealed.seal(o);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Saves the schedule built from the prescription. Doses already on the phone keep their status. Future
+     * doses that are no longer in the schedule (a removed medicine, a moved time) are deleted.
+     */
+    public void replaceSchedule(List<Dose> schedule, Instant from) {
+        List<DoseRow> rows = new ArrayList<>();
+        List<String> keep = new ArrayList<>();
+        for (Dose d : schedule) {
+            keep.add(d.clientId());
+            if (dao().dose(d.clientId()) != null) continue;
+            DoseRow r = new DoseRow();
+            r.clientId = d.clientId();
+            r.prescriptionVersion = d.prescriptionVersion;
+            r.medicineId = d.medicineId;
+            r.date = d.date.toString();
+            r.slot = Js.hhmm(d.time);
+            r.scheduledForMs = d.scheduledFor.toEpochMilli();
+            r.state = state(Dose.PENDING, null);
+            rows.add(r);
+        }
+        if (!rows.isEmpty()) dao().putDoses(rows);
+        if (keep.isEmpty()) keep.add("");
+        dao().deleteFutureDosesExcept(from.toEpochMilli(), keep);
+    }
+
+    public List<DoseEntry> doses(Instant from, Instant to) {
+        List<DoseEntry> out = new ArrayList<>();
+        for (DoseRow r : dao().doses(from.toEpochMilli(), to.toEpochMilli())) out.add(entry(r));
+        return out;
+    }
+
+    public DoseEntry dose(String clientId) {
+        DoseRow r = dao().dose(clientId);
+        return r == null ? null : entry(r);
+    }
+
+    public void setDoseStatus(String clientId, String status, Instant at) {
+        DoseRow r = dao().dose(clientId);
+        if (r == null) return;
+        r.state = state(status, at);
+        dao().putDoses(Collections.singletonList(r));
+    }
+
+    // ---- messages ----
+
+    public static final class MessageEntry {
+        public final Message message;
+        public final boolean read;
+        MessageEntry(Message message, boolean read) {
+            this.message = message;
+            this.read = read;
+        }
+    }
+
+    /** Saves messages from endpoint 8 and returns the ones the phone did not have. */
+    public List<Message> saveMessages(JSONArray items) {
+        List<Message> fresh = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject o = items.optJSONObject(i);
+            if (o == null) continue;
+            Message m = Message.parse(o);
+            if (m.id == null) continue;
+            MessageRow r = new MessageRow();
+            r.id = m.id;
+            r.createdAtMs = m.createdAt == null ? System.currentTimeMillis() : m.createdAt.toEpochMilli();
+            r.body = Sealed.seal(o);
+            if (dao().insertMessage(r) != -1L) fresh.add(m);
+        }
+        return fresh;
+    }
+
+    public List<MessageEntry> messages() {
+        List<MessageEntry> out = new ArrayList<>();
+        for (MessageRow r : dao().messages()) {
+            JSONObject o = Sealed.open(r.body);
+            if (o != null) out.add(new MessageEntry(Message.parse(o), r.read));
+        }
+        return out;
+    }
+
+    public int unreadCount() { return dao().unreadCount(); }
+    public void markRead(String id) { dao().markRead(id); }
+    public void markAllRead() { dao().markAllRead(); }
+
+    // ---- requests ----
+
+    public static final class RequestEntry {
+        public final String clientId;
+        public final String requestId;
+        public final String type;
+        public final String reason;
+        public final List<Instant> preferredTimes;
+        public final String status;        // a PatientRequest status, REQUEST_SENDING, or REQUEST_NOT_SENT
+        public final Instant createdAt;
+        public final Instant updatedAt;
+        public final String appointmentId;
+        public final String note;
+
+        RequestEntry(String clientId, String requestId, JSONObject o) {
+            this.clientId = clientId;
+            this.requestId = requestId;
+            this.type = Js.str(o, "type");
+            this.reason = Js.str(o, "reason");
+            List<Instant> times = new ArrayList<>();
+            for (String s : Js.strings(o, "preferred_times")) {
+                Instant t = Js.instant(s);
+                if (t != null) times.add(t);
+            }
+            this.preferredTimes = Collections.unmodifiableList(times);
+            this.status = Js.str(o, "status");
+            this.createdAt = Js.instant(o, "created_at");
+            this.updatedAt = Js.instant(o, "updated_at");
+            this.appointmentId = Js.str(o, "appointment_id");
+            this.note = Js.str(o, "note");
+        }
+    }
+
+    /** Saves a request the patient just made, before it is sent. {@code body} is the create body. */
+    public void addLocalRequest(JSONObject body, Instant createdAt) throws JSONException {
+        JSONObject o = new JSONObject(body.toString());
+        o.put("status", REQUEST_SENDING);
+        o.put("created_at", Js.iso(createdAt));
+        RequestRow r = new RequestRow();
+        r.clientId = Js.str(body, "client_id");
+        r.createdAtMs = createdAt.toEpochMilli();
+        r.body = Sealed.seal(o);
+        dao().putRequest(r);
+    }
+
+    /** The API stored the request (201, or 200 for a repeat). */
+    public void requestAccepted(String clientId, PatientRequest created) throws JSONException {
+        RequestRow r = dao().request(clientId);
+        if (r == null) return;
+        JSONObject o = Sealed.open(r.body);
+        if (o == null) return;
+        r.requestId = created.requestId;
+        o.put("status", created.status);
+        if (created.createdAt != null) o.put("created_at", Js.iso(created.createdAt));
+        r.body = Sealed.seal(o);
+        dao().putRequest(r);
+    }
+
+    public void requestNotSent(String clientId) throws JSONException {
+        RequestRow r = dao().request(clientId);
+        if (r == null) return;
+        JSONObject o = Sealed.open(r.body);
+        if (o == null) return;
+        o.put("status", REQUEST_NOT_SENT);
+        r.body = Sealed.seal(o);
+        dao().putRequest(r);
+    }
+
+    /** Applies the statuses from endpoint 10. Returns the requests whose status changed. */
+    public List<RequestEntry> mergeServerRequests(List<PatientRequest> server) throws JSONException {
+        List<RequestEntry> changed = new ArrayList<>();
+        for (PatientRequest p : server) {
+            if (p.requestId == null) continue;
+            RequestRow r = dao().requestByServerId(p.requestId);
+            JSONObject o;
+            if (r == null) {
+                r = new RequestRow();
+                r.clientId = "server:" + p.requestId;
+                r.requestId = p.requestId;
+                r.createdAtMs = p.createdAt == null ? System.currentTimeMillis() : p.createdAt.toEpochMilli();
+                o = new JSONObject().put("type", p.type);
+            } else {
+                o = Sealed.open(r.body);
+                if (o == null) continue;
+            }
+            String before = Js.str(o, "status");
+            o.put("status", p.status);
+            Js.putNullable(o, "updated_at", p.updatedAt == null ? null : Js.iso(p.updatedAt));
+            Js.putNullable(o, "appointment_id", p.appointmentId);
+            Js.putNullable(o, "note", p.note);
+            if (p.createdAt != null) o.put("created_at", Js.iso(p.createdAt));
+            r.body = Sealed.seal(o);
+            dao().putRequest(r);
+            if (before != null && !REQUEST_SENDING.equals(before) && !Objects.equals(before, p.status)) {
+                changed.add(new RequestEntry(r.clientId, r.requestId, o));
+            }
+        }
+        return changed;
+    }
+
+    public List<RequestEntry> requests() {
+        List<RequestEntry> out = new ArrayList<>();
+        for (RequestRow r : dao().requests()) {
+            JSONObject o = Sealed.open(r.body);
+            if (o != null) out.add(new RequestEntry(r.clientId, r.requestId, o));
+        }
+        return out;
+    }
+
+    // ---- labs ----
+
+    /** Replaces the lab list. Returns the ids that are new. */
+    public List<String> replaceLabs(JSONArray items) {
+        Set<String> before = new HashSet<>();
+        for (LabRow r : dao().labs()) before.add(r.id);
+        List<LabRow> rows = new ArrayList<>();
+        List<String> fresh = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject o = items.optJSONObject(i);
+            if (o == null) continue;
+            LabResult l = LabResult.parse(o);
+            if (l.id == null) continue;
+            LabRow r = new LabRow();
+            r.id = l.id;
+            r.collectedOn = l.collectedOn == null ? "" : l.collectedOn.toString();
+            r.body = Sealed.seal(o);
+            rows.add(r);
+            if (!before.contains(l.id)) fresh.add(l.id);
+        }
+        dao().replaceLabs(rows);
+        return fresh;
+    }
+
+    public List<LabResult> labs() {
+        List<LabResult> out = new ArrayList<>();
+        for (LabRow r : dao().labs()) {
+            JSONObject o = Sealed.open(r.body);
+            if (o != null) out.add(LabResult.parse(o));
+        }
+        return out;
+    }
+
+    // ---- sync state ----
+
+    public String state(String key) { return dao().state(key); }
+
+    public long stateLong(String key) {
+        String v = state(key);
+        try {
+            return v == null ? 0L : Long.parseLong(v);
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    public void setState(String key, String value) {
+        SyncStateRow r = new SyncStateRow();
+        r.key = key;
+        r.value = value;
+        dao().putState(r);
+    }
+
+    /** Counts per outbox type, for the Your data screen. */
+    public Map<String, Integer> outboxCounts(List<String> types) {
+        Map<String, Integer> out = new HashMap<>();
+        for (String t : types) out.put(t, dao().outboxCount(t));
+        return out;
+    }
+}

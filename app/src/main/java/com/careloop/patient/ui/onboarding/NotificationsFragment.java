@@ -14,14 +14,10 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 
-import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
 import com.careloop.patient.databinding.FragmentNotificationsBinding;
-import com.careloop.patient.reminders.ReminderScheduler;
-import com.careloop.patient.sync.SyncCoordinator;
-import com.careloop.patient.sync.WorkScheduler;
-import com.careloop.patient.widget.WidgetUpdater;
+import com.careloop.patient.sync.Onboarding;
 
 public class NotificationsFragment extends Fragment {
     private FragmentNotificationsBinding binding;
@@ -31,8 +27,7 @@ public class NotificationsFragment extends Fragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        launcher = registerForActivityResult(new ActivityResultContracts.RequestPermission(),
-                granted -> finishOnboarding());
+        launcher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> finish());
     }
 
     @Override
@@ -45,20 +40,15 @@ public class NotificationsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         binding.notifAllow.setOnClickListener(v -> launcher.launch(Manifest.permission.POST_NOTIFICATIONS));
-        binding.notifSkip.setOnClickListener(v -> finishOnboarding());
+        binding.notifSkip.setOnClickListener(v -> finish());
     }
 
-    private void finishOnboarding() {
+    private void finish() {
         if (!isAdded() || binding == null || finished) return;
         finished = true;
-        Context ctx = requireContext().getApplicationContext();
-        Prefs.get(ctx).setOnboardingDone(true);
-        WorkScheduler.scheduleAll(ctx);
-        CareLoopApp.io(() -> {
-            SyncCoordinator.get().run(ctx, true);
-            ReminderScheduler.scheduleNext48h(ctx);
-            WidgetUpdater.updateAll(ctx);
-        });
+        Context app = requireContext().getApplicationContext();
+        Prefs.get(app).setOnboardingDone(true);
+        Onboarding.finished(app);
         NavHostFragment.findNavController(this).navigate(R.id.action_notifications_to_today);
     }
 

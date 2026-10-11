@@ -4,21 +4,19 @@
     android:id="@+id/nav_graph"
     app:startDestination="@id/welcomeFragment">
 
-    <action
-        android:id="@+id/action_global_check_in"
-        app:destination="@id/checkInFragment" />
-
-    <action
-        android:id="@+id/action_global_window_ended"
-        app:destination="@id/windowEndedFragment"
-        app:popUpTo="@id/nav_graph"
-        app:popUpToInclusive="true" />
-
     <fragment
         android:id="@+id/welcomeFragment"
         android:name="com.careloop.patient.ui.onboarding.WelcomeFragment">
         <action
-            android:id="@+id/action_welcome_to_enroll"
+            android:id="@+id/action_welcome_to_consent"
+            app:destination="@id/consentFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/consentFragment"
+        android:name="com.careloop.patient.ui.onboarding.ConsentFragment">
+        <action
+            android:id="@+id/action_consent_to_enroll"
             app:destination="@id/enrollFragment" />
     </fragment>
 
@@ -26,7 +24,17 @@
         android:id="@+id/enrollFragment"
         android:name="com.careloop.patient.ui.onboarding.EnrollFragment">
         <action
-            android:id="@+id/action_enroll_to_health_access"
+            android:id="@+id/action_enroll_to_confirm"
+            app:destination="@id/confirmTeamFragment"
+            app:popUpTo="@id/nav_graph"
+            app:popUpToInclusive="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/confirmTeamFragment"
+        android:name="com.careloop.patient.ui.onboarding.ConfirmTeamFragment">
+        <action
+            android:id="@+id/action_confirm_to_health_access"
             app:destination="@id/healthAccessFragment" />
     </fragment>
 
@@ -50,29 +58,25 @@
 
     <fragment
         android:id="@+id/todayFragment"
-        android:name="com.careloop.patient.ui.today.TodayFragment">
-        <action
-            android:id="@+id/action_today_to_check_in"
-            app:destination="@id/checkInFragment" />
-    </fragment>
+        android:name="com.careloop.patient.ui.today.TodayFragment" />
 
     <fragment
-        android:id="@+id/trendsFragment"
-        android:name="com.careloop.patient.ui.trends.TrendsFragment" />
+        android:id="@+id/youFragment"
+        android:name="com.careloop.patient.ui.you.YouFragment" />
 
     <fragment
-        android:id="@+id/careFragment"
-        android:name="com.careloop.patient.ui.care.CareFragment" />
+        android:id="@+id/endedFragment"
+        android:name="com.careloop.patient.ui.ended.EndedFragment" />
 
-    <fragment
-        android:id="@+id/privacyFragment"
-        android:name="com.careloop.patient.ui.privacy.PrivacyFragment" />
+    <action
+        android:id="@+id/action_global_ended"
+        app:destination="@id/endedFragment"
+        app:popUpTo="@id/nav_graph"
+        app:popUpToInclusive="true" />
 
-    <fragment
-        android:id="@+id/checkInFragment"
-        android:name="com.careloop.patient.ui.checkin.CheckInFragment" />
-
-    <fragment
-        android:id="@+id/windowEndedFragment"
-        android:name="com.careloop.patient.ui.ended.WindowEndedFragment" />
+    <action
+        android:id="@+id/action_global_welcome"
+        app:destination="@id/welcomeFragment"
+        app:popUpTo="@id/nav_graph"
+        app:popUpToInclusive="true" />
 </navigation>

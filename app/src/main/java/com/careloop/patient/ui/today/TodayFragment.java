@@ -1,60 +1,35 @@
 package com.careloop.patient.ui.today;
 
-import android.content.ActivityNotFoundException;
-import android.content.Context;
-import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.graphics.drawable.Drawable;
-import android.net.Uri;
 import android.os.Bundle;
-import android.provider.Settings;
-import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.content.res.AppCompatResources;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.navigation.NavController;
-import androidx.navigation.fragment.NavHostFragment;
+import androidx.work.WorkInfo;
+import androidx.work.WorkManager;
 
-import com.google.android.material.color.MaterialColors;
-import com.careloop.patient.Config;
 import com.careloop.patient.CareLoopApp;
-import com.careloop.patient.Prefs;
+import com.careloop.patient.Config;
 import com.careloop.patient.R;
-import com.careloop.patient.core.DataQuality;
+import com.careloop.patient.core.plan.CarePlan;
+import com.careloop.patient.core.plan.Monitoring;
+import com.careloop.patient.core.reading.DataCheck;
 import com.careloop.patient.databinding.FragmentTodayBinding;
-import com.careloop.patient.databinding.ItemVitalBinding;
-import com.careloop.patient.health.DataQualityProbe;
-import com.careloop.patient.health.HealthPerms;
-import com.careloop.patient.sync.SyncCoordinator;
-import com.careloop.patient.ui.care.CareFragment;
-import com.careloop.patient.ui.onboarding.HealthAccessFragment;
-import com.careloop.patient.ui.vitals.ManualVitalSheet;
+import com.careloop.patient.sync.WorkScheduler;
+import com.careloop.patient.ui.Format;
+import com.careloop.patient.ui.Links;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 public class TodayFragment extends Fragment {
     private FragmentTodayBinding binding;
     private TodayViewModel vm;
-    private ActivityResultLauncher<String[]> backgroundLauncher;
-    private ActivityResultLauncher<String[]> vitalsLauncher;
-    private boolean syncing;
-
-    @Override
-    public void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        backgroundLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
-                result -> runSync());
-        vitalsLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
-                result -> runSync());
-    }
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -66,194 +41,96 @@ public class TodayFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         vm = new ViewModelProvider(this).get(TodayViewModel.class);
-        binding.todayRefresh.setColorSchemeColors(
-                MaterialColors.getColor(view, com.google.android.material.R.attr.colorPrimary));
-        binding.todayRefresh.setOnRefreshListener(this::runSync);
-        binding.checkinStart.setOnClickListener(v ->
-                NavHostFragment.findNavController(this).navigate(R.id.action_today_to_check_in));
-        binding.dataCheckFix.setOnClickListener(v -> runDataCheckFix());
-        binding.medsTodayOpen.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.careFragment));
-        binding.vitals2Add.setOnClickListener(v -> new ManualVitalSheet().show(getChildFragmentManager(), "manual_vital"));
-        binding.vitals2Connect.setOnClickListener(v ->
-                vitalsLauncher.launch(new String[] {HealthPerms.READ_WEIGHT, HealthPerms.READ_BLOOD_PRESSURE}));
-        binding.nextVisitCalendar.setOnClickListener(v -> {
-            TodayViewModel.TodayState st = vm.state().getValue();
-            if (st != null && st.nextVisit != null) CareFragment.addToCalendar(this, st.nextVisit);
-        });
-        binding.vitalWeight.vitalName.setText(R.string.vital_weight);
-        binding.vitalBp.vitalName.setText(R.string.vital_bp);
-        Drawable check = AppCompatResources.getDrawable(requireContext(), R.drawable.ic_check_circle);
-        if (check != null) {
-            check = check.mutate();
-            int size = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 18, getResources().getDisplayMetrics()));
-            check.setBounds(0, 0, size, size);
-            check.setTint(MaterialColors.getColor(view, com.google.android.material.R.attr.colorPrimary));
-            binding.todayReviewed.setCompoundDrawablesRelative(check, null, null, null);
-        }
-
-        binding.vitalRhr.vitalName.setText(R.string.vital_rhr);
-        binding.vitalRr.vitalName.setText(R.string.vital_rr);
-        binding.vitalSpo2.vitalName.setText(R.string.vital_spo2);
-        binding.vitalSleep.vitalName.setText(R.string.vital_sleep);
-
+        binding.todayRefresh.setOnRefreshListener(this::syncNow);
+        binding.todaySyncNow.setOnClickListener(v -> syncNow());
+        binding.checkFix.setOnClickListener(v -> Links.openHealthConnect(this));
         vm.state().observe(getViewLifecycleOwner(), this::render);
+        CareLoopApp.CHANGED.observe(getViewLifecycleOwner(), t -> vm.load());
+        WorkManager.getInstance(requireContext()).getWorkInfosForUniqueWorkLiveData(Config.WORK_SYNC_NOW)
+                .observe(getViewLifecycleOwner(), this::renderSyncing);
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        vm.bump();
-        runDataCheck();
-        Prefs p = Prefs.get(requireContext());
-        if (!p.isShredDone()
-                && System.currentTimeMillis() - p.getLastSyncMs() > Config.FOREGROUND_SYNC_MIN_INTERVAL_MS) {
-            runSync();
-        }
+        vm.load();
     }
 
-    private void runDataCheck() {
-        Context ctx = requireContext().getApplicationContext();
-        CareLoopApp.io(() -> {
-            DataQualityProbe probe = new DataQualityProbe(ctx);
-            List<String> codes = probe.run(ctx);
-            TodayViewModel.DataCheck dc = new TodayViewModel.DataCheck(codes, probe.lastWatchSourceName(),
-                    probe.lastWatchRecord(), probe.lastWatchPackage());
-            CareLoopApp.main(() -> {
-                if (!isAdded() || binding == null) return;
-                vm.setDataCheck(dc);
-            });
-        });
+    private void syncNow() {
+        WorkScheduler.syncNow(requireContext(), WorkScheduler.REASON_MANUAL, false, false);
     }
 
-    /** Same fixes as the Data check list on Your data. */
-    public static void runFix(Fragment f, String code, String watchPackage, ActivityResultLauncher<String[]> backgroundLauncher) {
-        Context ctx = f.requireContext();
-        if (DataQuality.NO_STEPS_PERMISSION.equals(code)) {
-            HealthAccessFragment.openHealthConnect(f);
-        } else if (DataQuality.WATCH_SILENT.equals(code)) {
-            Intent launch = watchPackage == null ? null : ctx.getPackageManager().getLaunchIntentForPackage(watchPackage);
-            if (launch != null) f.startActivity(launch);
-        } else if (DataQuality.BATTERY_RESTRICTED.equals(code)) {
-            f.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:" + ctx.getPackageName())));
-        } else if (DataQuality.BACKGROUND_BLOCKED.equals(code)) {
-            backgroundLauncher.launch(new String[] {HealthPerms.READ_IN_BACKGROUND});
-        } else if (DataQuality.NO_RECENT_DATA.equals(code)) {
-            HealthAccessFragment.openHealthConnectHome(f);
-        }
+    private void renderSyncing(List<WorkInfo> infos) {
+        if (binding == null) return;
+        boolean running = false;
+        for (WorkInfo w : infos) if (w.getState() == WorkInfo.State.RUNNING) running = true;
+        binding.todayRefresh.setRefreshing(running);
+        binding.todaySyncNow.setEnabled(!running);
+        binding.todaySyncNow.setText(running ? R.string.today_syncing : R.string.today_sync_now);
     }
 
-    private void runDataCheckFix() {
-        TodayViewModel.TodayState st = vm.state().getValue();
-        if (st == null || st.dataCheckCode == null) return;
-        try {
-            runFix(this, st.dataCheckCode, st.watchPackage, backgroundLauncher);
-        } catch (ActivityNotFoundException | SecurityException e) {
-            HealthAccessFragment.openHealthConnect(this);
-        }
+    private void render(TodayViewModel.State s) {
+        if (binding == null || s == null || s.plan == null) return;
+        CarePlan plan = s.plan;
+        int hour = LocalTime.now().getHour();
+        int hello = hour < 12 ? R.string.today_morning : hour < 18 ? R.string.today_afternoon : R.string.today_evening;
+        binding.todayHello.setText(getString(hello, plan.patient.displayName()));
+
+        StringBuilder synced = new StringBuilder();
+        if (s.lastSyncMs == 0) synced.append(getString(R.string.today_synced_never));
+        else synced.append(getString(R.string.today_synced, Format.ago(requireContext(), s.lastSyncMs)));
+        if (s.waiting > 0) synced.append(" · ").append(getResources().getQuantityString(R.plurals.today_waiting, s.waiting, s.waiting));
+        if (!s.lastSyncOk) synced.append('\n').append(getString(R.string.today_synced_failed));
+        binding.todaySynced.setText(synced);
+
+        renderWindow(plan);
+        renderCheck(s.problems);
     }
 
-    private void runSync() {
-        if (!isAdded() || binding == null || syncing) return;
-        syncing = true;
-        binding.todayRefresh.setRefreshing(true);
-        Context ctx = requireContext().getApplicationContext();
-        CareLoopApp.io(() -> {
-            SyncCoordinator.SyncResult r = SyncCoordinator.get().run(ctx, true);
-            CareLoopApp.main(() -> {
-                syncing = false;
-                if (!isAdded() || binding == null) return;
-                binding.todayRefresh.setRefreshing(false);
-                if (r.shredded) {
-                    NavController nav = NavHostFragment.findNavController(this);
-                    if (nav.getCurrentDestination() != null
-                            && nav.getCurrentDestination().getId() != R.id.windowEndedFragment) {
-                        nav.navigate(R.id.action_global_window_ended);
-                    }
-                    return;
-                }
-                vm.bump();
-            });
-        });
+    private void renderWindow(CarePlan plan) {
+        Monitoring m = plan.monitoring;
+        LocalDate today = LocalDate.now();
+        int length = m.lengthDays();
+        if (m.state(today) == Monitoring.STATE_NOT_STARTED) {
+            binding.windowDay.setText(getString(R.string.window_not_started, Format.shortDate(m.startDate)));
+            binding.windowOf.setText(null);
+            binding.windowLeft.setText(null);
+            binding.windowTicks.setWindow(length, 0);
+        } else {
+            int day = m.dayNumber(today);
+            int left = m.daysLeft(today);
+            binding.windowDay.setText(getString(R.string.window_day, day));
+            binding.windowOf.setText(getString(R.string.window_of, length));
+            binding.windowLeft.setText(left <= 0 ? getString(R.string.window_last_day) : getResources().getQuantityString(R.plurals.window_left, left, left));
+            binding.windowTicks.setWindow(length, day);
+        }
+        binding.windowWith.setText(getString(R.string.window_with, plan.careTeam.doctor, Format.shortDate(m.endDate)));
     }
 
-    private void render(TodayViewModel.TodayState s) {
-        if (!isAdded() || binding == null || s == null) return;
-        binding.todayHello.setText(s.hello);
-        binding.todaySynced.setText(s.syncedText);
-
-        binding.windowDay.setText(s.dayText);
-        binding.windowLeft.setText(s.daysLeftText);
-        binding.windowOf.setText(s.windowOf);
-        binding.windowTicks.setWindow(s.lengthDays, s.dayNumber);
-        binding.windowTicks.setContentDescription(s.ticksCd);
-        binding.windowStartDate.setText(s.startDate);
-        binding.windowEndDate.setText(s.endDate);
-        binding.windowNote.setText(s.windowNote);
-
-        binding.checkinCard.setVisibility(s.checkInVisible ? View.VISIBLE : View.GONE);
-        binding.checkinCardBody.setText(s.checkInBodyRes);
-        binding.todayReviewed.setVisibility(s.reviewedText == null ? View.GONE : View.VISIBLE);
-        binding.todayReviewed.setText(s.reviewedText);
-
-        boolean dq = s.dataCheckCode != null;
-        binding.dataCheckCard.setVisibility(dq ? View.VISIBLE : View.GONE);
-        if (dq) {
-            binding.dataCheckTitle.setText(s.dataCheckTitle);
-            binding.dataCheckBody.setText(s.dataCheckBody);
-            binding.dataCheckFix.setVisibility(s.dataCheckFix == null ? View.GONE : View.VISIBLE);
-            binding.dataCheckFix.setText(s.dataCheckFix);
+    private void renderCheck(List<DataCheck.Problem> problems) {
+        if (problems.isEmpty()) {
+            binding.checkText.setText(R.string.check_ok);
+            binding.checkFix.setVisibility(View.GONE);
+            return;
         }
-
-        binding.medsTodayCard.setVisibility(s.medsVisible ? View.VISIBLE : View.GONE);
-        if (s.medsVisible) {
-            binding.medsTodayBody.setText(s.medsBody);
-            binding.medsTodayProgress.setMax(Math.max(1, s.medsDue));
-            binding.medsTodayProgress.setProgressCompat(s.medsTaken, false);
+        StringBuilder sb = new StringBuilder();
+        boolean fixable = false;
+        for (DataCheck.Problem p : problems) {
+            if (sb.length() > 0) sb.append("\n\n");
+            switch (p.code) {
+                case DataCheck.HC_UNAVAILABLE: sb.append(getString(R.string.check_hc_unavailable)); break;
+                case DataCheck.PERMISSION_OFF:
+                    sb.append(getString(R.string.check_permission_off, Format.metric(requireContext(), p.metric)));
+                    fixable = true;
+                    break;
+                case DataCheck.BACKGROUND_OFF: sb.append(getString(R.string.check_background_off)); fixable = true; break;
+                case DataCheck.BATTERY_RESTRICTED: sb.append(getString(R.string.check_battery)); break;
+                case DataCheck.WATCH_SILENT: sb.append(getString(R.string.check_watch_silent)); break;
+                default: break;
+            }
         }
-
-        binding.vitals2Card.setVisibility(s.vitals2Visible ? View.VISIBLE : View.GONE);
-        if (s.vitals2Visible) {
-            binding.vitalWeight.getRoot().setVisibility(s.showWeight ? View.VISIBLE : View.GONE);
-            binding.vitalBp.getRoot().setVisibility(s.showBp ? View.VISIBLE : View.GONE);
-            binding.vitals2Divider.setVisibility(s.showWeight && s.showBp ? View.VISIBLE : View.GONE);
-            if (s.showWeight) bindVital(binding.vitalWeight, s.weight);
-            if (s.showBp) bindVital(binding.vitalBp, s.bp);
-            Context ctx = requireContext();
-            boolean missing = ctx.checkSelfPermission(HealthPerms.READ_WEIGHT) != PackageManager.PERMISSION_GRANTED
-                    || ctx.checkSelfPermission(HealthPerms.READ_BLOOD_PRESSURE) != PackageManager.PERMISSION_GRANTED;
-            binding.vitals2Connect.setVisibility(missing ? View.VISIBLE : View.GONE);
-        }
-
-        binding.nextVisitCard.setVisibility(s.nextVisit == null ? View.GONE : View.VISIBLE);
-        if (s.nextVisit != null) {
-            binding.nextVisitTitle.setText(s.nextVisit.title);
-            binding.nextVisitWhen.setText(s.nextVisitWhen);
-        }
-
-        binding.walkGoal.setText(s.goalText);
-        binding.walkSteps.setText(s.stepsText);
-        binding.walkProgress.setProgressCompat(s.progress, false);
-        binding.walkNudge.setText(s.nudge);
-
-        bindVital(binding.vitalRhr, s.rhr);
-        bindVital(binding.vitalRr, s.rr);
-        bindVital(binding.vitalSpo2, s.spo2);
-        bindVital(binding.vitalSleep, s.sleep);
-
-    }
-
-    private void bindVital(ItemVitalBinding row, TodayViewModel.VitalRow v) {
-        row.vitalValue.setText(v.value);
-        row.vitalUnit.setText(v.unit);
-        row.vitalUnit.setVisibility(v.unit == null || v.unit.isEmpty() ? View.GONE : View.VISIBLE);
-        row.vitalNote.setText(v.note);
-        row.vitalNote.setVisibility(v.note == null || v.note.isEmpty() ? View.GONE : View.VISIBLE);
-        int color = MaterialColors.getColor(row.getRoot(), v.warn
-                ? com.google.android.material.R.attr.colorTertiary
-                : com.google.android.material.R.attr.colorOnSurfaceVariant);
-        row.vitalNote.setTextColor(color);
-        row.vitalSpark.setData(v.spark, v.warn);
+        binding.checkText.setText(sb);
+        binding.checkFix.setVisibility(fixable ? View.VISIBLE : View.GONE);
     }
 
     @Override

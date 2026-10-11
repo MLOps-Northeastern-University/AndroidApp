@@ -1,0 +1,23 @@
+package com.careloop.patient.sync;
+
+import android.content.Context;
+
+import com.careloop.patient.Prefs;
+import com.careloop.patient.core.plan.CarePlan;
+import com.careloop.patient.core.plan.PlanSettings;
+
+/** Applies a new care plan on the phone: the window, the sync interval, and everything set from the plan. */
+public final class PlanApplier {
+    private PlanApplier() {}
+
+    /** {@code before} is null right after enroll. */
+    public static void apply(Context ctx, CarePlan before, CarePlan after) {
+        Prefs p = Prefs.get(ctx);
+        p.setWindow(after.monitoring.startDate, after.monitoring.endDate);
+        int minutes = Math.max(PlanSettings.MIN_SYNC_MINUTES, after.settings.syncIntervalMinutes);
+        if (minutes != p.syncIntervalMinutes()) {
+            p.setSyncIntervalMinutes(minutes);
+            if (before != null) WorkScheduler.ensurePeriodic(ctx);
+        }
+    }
+}

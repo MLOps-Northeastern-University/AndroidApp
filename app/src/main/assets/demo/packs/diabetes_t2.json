@@ -1,0 +1,41 @@
+{
+  "id": "diabetes_t2",
+  "version": 1,
+  "metrics": ["blood_glucose", "steps", "sleep", "heart_rate"],
+  "questionnaire": {
+    "ask": "daily 20:00",
+    "questions": [
+      { "id": "meal_size", "type": "choice",
+        "text": "How big was your last meal?",
+        "options": ["Small", "Medium", "Large"] },
+      { "id": "symptoms", "type": "multi",
+        "text": "Do you feel any of these?",
+        "options": ["Shaky", "Very thirsty", "Blurry vision", "Confused", "None"] }
+    ]
+  },
+  "safety_rules": [
+    { "id": "GLUCOSE_VERY_LOW",
+      "when": "glucose_mg_dl < 54 or answers.symptoms contains \"Confused\"",
+      "show": "call_911",
+      "title": "Your sugar may be dangerously low",
+      "message": "Eat or drink 15 g of fast sugar now, like juice or glucose tablets. If you feel confused or faint, call 911." },
+    { "id": "GLUCOSE_VERY_HIGH",
+      "when": "glucose_mg_dl > 300",
+      "show": "call_care_team" },
+    { "id": "GLUCOSE_LOW",
+      "when": "glucose_mg_dl < 70",
+      "show": "info",
+      "title": "Your sugar is low",
+      "message": "Eat or drink 15 g of fast sugar, then check again in 15 minutes." }
+  ],
+  "model": "diabetes-spike",
+  "nudges": {
+    "spike_risk_2h": { "title": "Your sugar may rise soon",
+                       "body": "A short walk may help. Check your level again in 2 hours." }
+  },
+  "score_weights": {
+    "model": 0.4, "rules": 0.2,
+    "self_report": 0.2, "adherence": 0.1,
+    "data_gap": 0.1
+  }
+}

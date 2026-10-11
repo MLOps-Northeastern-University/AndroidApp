@@ -1,18 +1,31 @@
 package com.careloop.patient.net;
 
-public class ApiException extends Exception {
-    public static final int NETWORK = -1;
-    public static final int BAD_RESPONSE = -2;
+import com.careloop.patient.core.sync.CallOutcome;
 
-    /** HTTP status, or NETWORK / BAD_RESPONSE. */
-    public final int code;
+/** A call that did not succeed. The message never holds health data; it is the contract code or a status. */
+public final class ApiException extends Exception {
+    public static final int NO_RESPONSE = 0;     // network error or timeout
+    public static final int BAD_RESPONSE = -1;   // a 2xx body that was not the contract shape
 
-    public ApiException(int code, String message) {
+    public final int status;
+    public final String code;               // the contract error code, or null
+    public final long retryAfterSeconds;    // from Retry-After on a 429, or -1
+
+    public ApiException(int status, String code, String message, long retryAfterSeconds) {
         super(message);
+        this.status = status;
         this.code = code;
+        this.retryAfterSeconds = retryAfterSeconds;
     }
 
-    public boolean isRetryable() {
-        return code == NETWORK || code >= 500;
+    /** What to do next, per the contract's error table. */
+    public int outcome() {
+        if (status == NO_RESPONSE || status == BAD_RESPONSE) return CallOutcome.RETRY;
+        return CallOutcome.of(status, code);
+    }
+
+    /** For logs: a status and a code, nothing else. */
+    public String brief() {
+        return status + (code == null ? "" : " " + code);
     }
 }

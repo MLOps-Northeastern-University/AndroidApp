@@ -25,4 +25,8 @@
         <item name="android:minHeight">56dp</item>
         <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
     </style>
+    <style name="Widget.CareLoop.Button.Danger" parent="Widget.CareLoop.Button.Primary">
+        <item name="backgroundTint">?attr/colorError</item>
+        <item name="android:textColor">?attr/colorOnError</item>
+    </style>
 </resources>

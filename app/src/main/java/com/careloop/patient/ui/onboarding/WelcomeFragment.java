@@ -10,9 +10,9 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 
+import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
 import com.careloop.patient.databinding.FragmentWelcomeBinding;
-import com.careloop.patient.ui.widget.ChartColors;
 
 public class WelcomeFragment extends Fragment {
     private FragmentWelcomeBinding binding;
@@ -26,11 +26,10 @@ public class WelcomeFragment extends Fragment {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        binding.welcomeTicks.setWindow(45, 1);
-        binding.welcomeTicks.setTickColor(
-                ChartColors.resolve(binding.welcomeTicks, com.google.android.material.R.attr.colorPrimary));
+        boolean signedOut = Prefs.ENDED_SIGNED_OUT.equals(Prefs.get(requireContext()).endedReason());
+        binding.welcomeSignedOutCard.setVisibility(signedOut ? View.VISIBLE : View.GONE);
         binding.welcomeStart.setOnClickListener(v ->
-                NavHostFragment.findNavController(this).navigate(R.id.action_welcome_to_enroll));
+                NavHostFragment.findNavController(this).navigate(R.id.action_welcome_to_consent));
     }
 
     @Override

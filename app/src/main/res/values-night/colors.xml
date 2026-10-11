@@ -28,7 +28,4 @@
     <color name="md_surface_container">#1E201D</color>
     <color name="md_surface_container_high">#282B27</color>
     <color name="md_surface_container_highest">#333532</color>
-    <color name="widget_bg">#005225</color>
-    <color name="widget_on_bg">#9EF6AF</color>
-    <color name="widget_track">#559EF6AF</color>
 </resources>

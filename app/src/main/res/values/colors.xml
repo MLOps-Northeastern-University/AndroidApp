@@ -29,7 +29,4 @@
     <color name="md_surface_container_high">#E7E9E3</color>
     <color name="md_surface_container_highest">#E2E3DE</color>
     <color name="ic_launcher_background">#2E6B3F</color>
-    <color name="widget_bg">#2E6B3F</color>
-    <color name="widget_on_bg">#FFFFFF</color>
-    <color name="widget_track">#55FFFFFF</color>
 </resources>

@@ -16,9 +16,10 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * One AES-256-GCM key in Android Keystore protects every health value stored on the phone.
- * Deleting the key (crypto-shred) makes all stored ciphertext permanently unreadable.
- * Blob format: 12-byte IV followed by ciphertext with 16-byte tag.
+ * One AES-256-GCM key in Android Keystore protects every health value and the patient token stored on
+ * the phone. Deleting the key (crypto-shred) makes all stored ciphertext permanently unreadable.
+ * Blob format: 12-byte IV followed by ciphertext with 16-byte tag. The alias overloads exist for the one
+ * other secret, the stop-sharing retry token, which must outlive the vault key by one call.
  */
 public final class VaultCipher {
     private VaultCipher() {}
@@ -28,12 +29,14 @@ public final class VaultCipher {
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
 
-    public static synchronized void createKeyIfMissing() {
+    public static synchronized void createKeyIfMissing() { createKeyIfMissing(Config.VAULT_KEY_ALIAS); }
+
+    public static synchronized void createKeyIfMissing(String alias) {
         try {
             KeyStore ks = keyStore();
-            if (ks.containsAlias(Config.VAULT_KEY_ALIAS)) return;
+            if (ks.containsAlias(alias)) return;
             KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE);
-            kg.init(new KeyGenParameterSpec.Builder(Config.VAULT_KEY_ALIAS,
+            kg.init(new KeyGenParameterSpec.Builder(alias,
                     KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -46,18 +49,22 @@ public final class VaultCipher {
         }
     }
 
-    public static synchronized boolean keyExists() {
+    public static synchronized boolean keyExists() { return keyExists(Config.VAULT_KEY_ALIAS); }
+
+    public static synchronized boolean keyExists(String alias) {
         try {
-            return keyStore().containsAlias(Config.VAULT_KEY_ALIAS);
+            return keyStore().containsAlias(alias);
         } catch (GeneralSecurityException | IOException e) {
             return false;
         }
     }
 
-    public static byte[] encrypt(byte[] plain) {
+    public static byte[] encrypt(byte[] plain) { return encrypt(Config.VAULT_KEY_ALIAS, plain); }
+
+    public static byte[] encrypt(String alias, byte[] plain) {
         try {
             Cipher c = Cipher.getInstance(TRANSFORMATION);
-            c.init(Cipher.ENCRYPT_MODE, key());
+            c.init(Cipher.ENCRYPT_MODE, key(alias));
             byte[] iv = c.getIV();
             byte[] ct = c.doFinal(plain);
             byte[] out = new byte[iv.length + ct.length];
@@ -69,11 +76,13 @@ public final class VaultCipher {
         }
     }
 
-    public static byte[] decrypt(byte[] blob) {
+    public static byte[] decrypt(byte[] blob) { return decrypt(Config.VAULT_KEY_ALIAS, blob); }
+
+    public static byte[] decrypt(String alias, byte[] blob) {
         if (blob == null || blob.length <= IV_BYTES) throw new VaultException("bad blob", null);
         try {
             Cipher c = Cipher.getInstance(TRANSFORMATION);
-            c.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(TAG_BITS, blob, 0, IV_BYTES));
+            c.init(Cipher.DECRYPT_MODE, key(alias), new GCMParameterSpec(TAG_BITS, blob, 0, IV_BYTES));
             return c.doFinal(blob, IV_BYTES, blob.length - IV_BYTES);
         } catch (GeneralSecurityException e) {
             throw new VaultException("decrypt failed", e);
@@ -81,18 +90,20 @@ public final class VaultCipher {
     }
 
     /** Crypto-shred. After this, nothing encrypted by this app can be read again. */
-    public static synchronized void destroyKey() {
+    public static synchronized void destroyKey() { destroyKey(Config.VAULT_KEY_ALIAS); }
+
+    public static synchronized void destroyKey(String alias) {
         try {
             KeyStore ks = keyStore();
-            if (ks.containsAlias(Config.VAULT_KEY_ALIAS)) ks.deleteEntry(Config.VAULT_KEY_ALIAS);
+            if (ks.containsAlias(alias)) ks.deleteEntry(alias);
         } catch (GeneralSecurityException | IOException e) {
             throw new VaultException("key delete failed", e);
         }
     }
 
-    private static SecretKey key() throws GeneralSecurityException {
+    private static SecretKey key(String alias) throws GeneralSecurityException {
         try {
-            Key k = keyStore().getKey(Config.VAULT_KEY_ALIAS, null);
+            Key k = keyStore().getKey(alias, null);
             if (!(k instanceof SecretKey)) throw new VaultShreddedException();
             return (SecretKey) k;
         } catch (IOException e) {
