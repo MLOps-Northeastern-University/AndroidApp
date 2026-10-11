@@ -43,10 +43,14 @@ public class RequestFormFragment extends Fragment {
         return b;
     }
 
+    private static final String STATE_TIMES = "times";
+    private static final String STATE_DAY = "picking_day";
+
     private FragmentRequestFormBinding binding;
     private String type;
     private final List<Instant> times = new ArrayList<>();
     private boolean sending;
+    private LocalDate pickingDay;   // the day the open time picker is for
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -62,7 +66,31 @@ public class RequestFormFragment extends Fragment {
                 : PatientRequest.CALL_BACK.equals(type) ? R.string.request_call_back : R.string.request_appointment);
         binding.requestAddTime.setOnClickListener(v -> pickDate());
         binding.requestSend.setOnClickListener(v -> send());
+        if (savedInstanceState != null) {
+            times.clear();
+            long[] saved = savedInstanceState.getLongArray(STATE_TIMES);
+            if (saved != null) for (long ms : saved) times.add(Instant.ofEpochMilli(ms));
+            String day = savedInstanceState.getString(STATE_DAY);
+            pickingDay = day == null ? null : LocalDate.parse(day);
+        }
+        // Pickers that were open survive a rotation, but their listeners do not: attach them again.
+        Fragment date = getChildFragmentManager().findFragmentByTag("date");
+        if (date instanceof MaterialDatePicker) listenDate(castDate(date));
+        Fragment time = getChildFragmentManager().findFragmentByTag("time");
+        if (time instanceof MaterialTimePicker && pickingDay != null) listenTime((MaterialTimePicker) time);
         renderTimes();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static MaterialDatePicker<Long> castDate(Fragment f) { return (MaterialDatePicker<Long>) f; }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        long[] ms = new long[times.size()];
+        for (int i = 0; i < ms.length; i++) ms[i] = times.get(i).toEpochMilli();
+        out.putLongArray(STATE_TIMES, ms);
+        if (pickingDay != null) out.putString(STATE_DAY, pickingDay.toString());
     }
 
     private void pickDate() {
@@ -71,15 +99,27 @@ public class RequestFormFragment extends Fragment {
                 .setCalendarConstraints(new CalendarConstraints.Builder()
                         .setValidator(DateValidatorPointForward.now()).build())
                 .build();
-        d.addOnPositiveButtonClickListener(ms -> pickTime(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()));
+        listenDate(d);
         d.show(getChildFragmentManager(), "date");
     }
 
+    private void listenDate(MaterialDatePicker<Long> d) {
+        d.addOnPositiveButtonClickListener(ms -> pickTime(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()));
+    }
+
     private void pickTime(LocalDate day) {
+        if (!isAdded()) return;
+        pickingDay = day;
         MaterialTimePicker t = new MaterialTimePicker.Builder()
                 .setTimeFormat(DateFormat.is24HourFormat(requireContext()) ? TimeFormat.CLOCK_24H : TimeFormat.CLOCK_12H)
                 .setHour(10)
                 .build();
+        listenTime(t);
+        t.show(getChildFragmentManager(), "time");
+    }
+
+    private void listenTime(MaterialTimePicker t) {
+        LocalDate day = pickingDay;
         t.addOnPositiveButtonClickListener(v -> {
             Instant at = day.atTime(t.getHour(), t.getMinute()).atZone(ZoneId.systemDefault()).toInstant();
             if (at.isAfter(Instant.now()) && !times.contains(at) && times.size() < PatientRequest.MAX_PREFERRED_TIMES) {
@@ -88,7 +128,6 @@ public class RequestFormFragment extends Fragment {
                 renderTimes();
             }
         });
-        t.show(getChildFragmentManager(), "time");
     }
 
     private void renderTimes() {

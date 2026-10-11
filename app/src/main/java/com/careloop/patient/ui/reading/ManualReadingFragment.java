@@ -46,6 +46,9 @@ import java.util.Locale;
 public class ManualReadingFragment extends Fragment {
     private static final List<String> TYPES = Arrays.asList(Metric.BLOOD_GLUCOSE, Metric.BLOOD_PRESSURE, Metric.WEIGHT);
 
+    private static final String STATE_METRIC = "metric";
+    private static final String STATE_TIME = "time";
+
     private FragmentManualReadingBinding binding;
     private String metric;
     private LocalTime time;   // null = now
@@ -65,6 +68,13 @@ public class ManualReadingFragment extends Fragment {
         });
         binding.readingWhenChange.setOnClickListener(v -> pickTime());
         binding.readingSave.setOnClickListener(v -> save());
+        if (savedInstanceState != null) {   // a rotation: keep the chosen type and time (the fields keep their text)
+            metric = savedInstanceState.getString(STATE_METRIC);
+            String t = savedInstanceState.getString(STATE_TIME);
+            time = t == null ? null : LocalTime.parse(t);
+        }
+        Fragment open = getChildFragmentManager().findFragmentByTag("time");
+        if (open instanceof MaterialTimePicker) listen((MaterialTimePicker) open);
         renderTime();
         Context app = requireContext().getApplicationContext();
         CareLoopApp.db(() -> {
@@ -90,7 +100,15 @@ public class ManualReadingFragment extends Fragment {
             });
             binding.readingType.addView(c);
         }
-        ((Chip) binding.readingType.getChildAt(0)).setChecked(true);
+        int chosen = metric == null ? 0 : Math.max(0, types.indexOf(metric));
+        ((Chip) binding.readingType.getChildAt(chosen)).setChecked(true);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString(STATE_METRIC, metric);
+        if (time != null) out.putString(STATE_TIME, time.toString());
     }
 
     private void show(String t) {
@@ -108,11 +126,15 @@ public class ManualReadingFragment extends Fragment {
                 .setHour(current.getHour())
                 .setMinute(current.getMinute())
                 .build();
+        listen(p);
+        p.show(getChildFragmentManager(), "time");
+    }
+
+    private void listen(MaterialTimePicker p) {
         p.addOnPositiveButtonClickListener(v -> {
             time = LocalTime.of(p.getHour(), p.getMinute());
-            renderTime();
+            if (binding != null) renderTime();
         });
-        p.show(getChildFragmentManager(), "time");
     }
 
     private void renderTime() {

@@ -37,8 +37,15 @@ import java.util.List;
 
 /** The current prescription, today's doses with Taken and Skip, the last 7 days, and reminder times. */
 public class MedicinesFragment extends Fragment {
+    private static final String PICKER_TAG = "reminder";
+    private static final String STATE_MED = "reminder_medicine";
+    private static final String STATE_SLOT = "reminder_slot";
+
     private FragmentMedicinesBinding binding;
     private MedicinesViewModel vm;
+    // The reminder the open time picker is for. Saved, so the picker still works after a rotation.
+    private String pickerMedicineId;
+    private LocalTime pickerSlot;
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -50,6 +57,13 @@ public class MedicinesFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         vm = new ViewModelProvider(this).get(MedicinesViewModel.class);
+        if (savedInstanceState != null && savedInstanceState.getString(STATE_SLOT) != null) {
+            pickerMedicineId = savedInstanceState.getString(STATE_MED);
+            pickerSlot = LocalTime.parse(savedInstanceState.getString(STATE_SLOT));
+        }
+        // A picker that was open survives a rotation, but its listeners do not: attach them again.
+        Fragment open = getChildFragmentManager().findFragmentByTag(PICKER_TAG);
+        if (open instanceof MaterialTimePicker && pickerSlot != null) listen((MaterialTimePicker) open);
         binding.medsChanged.medsChangedOpen.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(R.id.medicinesChangedFragment));
         vm.state().observe(getViewLifecycleOwner(), this::render);
@@ -167,15 +181,33 @@ public class MedicinesFragment extends Fragment {
                 .setTitleText(getString(R.string.meds_reminder_hint))
                 .setNegativeButtonText(R.string.meds_reset_reminder)
                 .build();
-        picker.addOnPositiveButtonClickListener(v -> save(m, slot, LocalTime.of(picker.getHour(), picker.getMinute())));
-        picker.addOnNegativeButtonClickListener(v -> save(m, slot, slot));
-        picker.show(getChildFragmentManager(), "reminder");
+        pickerMedicineId = m.medicineId;
+        pickerSlot = slot;
+        listen(picker);
+        picker.show(getChildFragmentManager(), PICKER_TAG);
     }
 
-    private void save(Medicine m, LocalTime slot, LocalTime reminder) {
-        Prefs.get(requireContext()).setReminderTime(m.medicineId, slot, reminder);
+    private void listen(MaterialTimePicker picker) {
+        String medicineId = pickerMedicineId;
+        LocalTime slot = pickerSlot;
+        picker.addOnPositiveButtonClickListener(v -> save(medicineId, slot, LocalTime.of(picker.getHour(), picker.getMinute())));
+        picker.addOnNegativeButtonClickListener(v -> save(medicineId, slot, slot));
+    }
+
+    private void save(String medicineId, LocalTime slot, LocalTime reminder) {
+        if (!isAdded()) return;
+        Prefs.get(requireContext()).setReminderTime(medicineId, slot, reminder);
         vm.reminderChanged();
         vm.load();
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        if (pickerSlot != null) {
+            out.putString(STATE_MED, pickerMedicineId);
+            out.putString(STATE_SLOT, pickerSlot.toString());
+        }
     }
 
     @Override
