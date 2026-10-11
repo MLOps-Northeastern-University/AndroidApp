@@ -36,6 +36,8 @@ import java.util.Set;
  */
 public final class LocalStore {
     public static final String STATE_NEWEST_MESSAGE_ID = "newest_message_id";
+    /** Set after the first message fetch, which can return none, so later fetches notify. */
+    public static final String STATE_MESSAGES_FETCHED = "messages_fetched";
     public static final String STATE_MODELS_ETAG = "models_etag";
     public static final String STATE_MODELS_CHECKED_MS = "models_checked_ms";
     public static final String STATE_PUSH_TOKEN_SENT = "push_token_sent";

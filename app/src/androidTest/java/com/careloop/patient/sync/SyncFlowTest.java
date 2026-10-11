@@ -144,4 +144,50 @@ public class SyncFlowTest {
             assertFalse("found in plain text: " + secret, all.contains(secret));
         }
     }
+
+    /** A new patient has no messages, so the first fetch leaves no newest id. The first real message still notifies. */
+    @Test public void theFirstMessageAfterAnEmptyStartNotifies() throws Exception {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                .grantRuntimePermission(app.getPackageName(), android.Manifest.permission.POST_NOTIFICATIONS);
+        android.app.NotificationManager nm = app.getSystemService(android.app.NotificationManager.class);
+        // Only the message step, with a demo server of its own, and holding the sync lock so a background sync
+        // left over from another test cannot fetch messages into the same store meanwhile.
+        String file = "first_message_server.json";
+        new java.io.File(app.getFilesDir(), file).delete();
+        FakeServer server = new FakeServer(app, file);
+        // The demo server greets a new patient with a message; a real one may not. The first messages call
+        // answers with none, as a real server would for a brand new patient.
+        boolean[] answeredEmpty = {false};
+        com.careloop.patient.net.CareLoopApi api = new com.careloop.patient.net.CareLoopApi(r -> {
+            if (!answeredEmpty[0] && "GET".equals(r.method) && r.path.startsWith("/v1/me/messages")) {
+                answeredEmpty[0] = true;
+                return new com.careloop.patient.net.Transport.Response(200, new java.util.HashMap<>(),
+                        "{\"messages\":[],\"has_more\":false}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            return server.send(r);
+        }, "1.0.0");
+        String token = api.enroll("DEMO-CARE").patientToken;
+        LocalStore store = LocalStore.get(app);
+        boolean shown = false;
+        synchronized (SyncEngine.class) {
+            store.setState(LocalStore.STATE_NEWEST_MESSAGE_ID, null);
+            store.setState(LocalStore.STATE_MESSAGES_FETCHED, null);
+            nm.cancelAll();
+            SyncEngine.fetchMessagesAndRequests(app, api, token, store);   // the first fetch: none yet
+            assertNull(store.state(LocalStore.STATE_NEWEST_MESSAGE_ID));
+            assertTrue(server.simulate(FakeServer.SIM_MESSAGE));
+            SyncEngine.fetchMessagesAndRequests(app, api, token, store);
+            long until = android.os.SystemClock.uptimeMillis() + 5000;
+            while (!shown && android.os.SystemClock.uptimeMillis() < until) {
+                for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) {
+                    int id = n.getId();
+                    if (id >= com.careloop.patient.Config.NOTIF_MESSAGE_BASE
+                            && id < com.careloop.patient.Config.NOTIF_MESSAGE_BASE + 1000) shown = true;
+                }
+                if (!shown) android.os.SystemClock.sleep(100);
+            }
+        }
+        new java.io.File(app.getFilesDir(), file).delete();
+        assertTrue("the first message was saved without a notification", shown);
+    }
 }

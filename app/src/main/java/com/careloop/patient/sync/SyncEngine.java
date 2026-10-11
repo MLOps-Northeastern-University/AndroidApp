@@ -330,23 +330,31 @@ public final class SyncEngine {
 
     // ---- 5. Messages and request statuses
 
-    private static void fetchMessagesAndRequests(Context app, CareLoopApi api, String token, LocalStore store) throws Stop {
+    static void fetchMessagesAndRequests(Context app, CareLoopApi api, String token, LocalStore store) throws Stop {
         try {
             String after = store.state(LocalStore.STATE_NEWEST_MESSAGE_ID);
-            boolean first = after == null;
+            // The first fetch after enrolling brings the history, which is not notified. A first fetch with no
+            // messages leaves no newest id, so a separate mark says it happened.
+            boolean first = after == null && store.state(LocalStore.STATE_MESSAGES_FETCHED) == null;
             List<Message> fresh = new ArrayList<>();
-            for (int page = 0; page < MAX_MESSAGE_PAGES; page++) {
-                JSONObject resp = api.getMessages(token, after);
-                JSONArray items = Js.arr(resp, "messages");
-                fresh.addAll(store.saveMessages(items));
-                if (items.length() > 0) {
-                    String last = Js.str(items.optJSONObject(items.length() - 1), "id");
-                    if (last != null) {
-                        after = last;
-                        store.setState(LocalStore.STATE_NEWEST_MESSAGE_ID, last);
+            ApiException pageFailed = null;
+            try {
+                for (int page = 0; page < MAX_MESSAGE_PAGES; page++) {
+                    JSONObject resp = api.getMessages(token, after);
+                    JSONArray items = Js.arr(resp, "messages");
+                    fresh.addAll(store.saveMessages(items));
+                    if (items.length() > 0) {
+                        String last = Js.str(items.optJSONObject(items.length() - 1), "id");
+                        if (last != null) {
+                            after = last;
+                            store.setState(LocalStore.STATE_NEWEST_MESSAGE_ID, last);
+                        }
                     }
+                    store.setState(LocalStore.STATE_MESSAGES_FETCHED, "1");
+                    if (!Js.bool(resp, "has_more", false) || items.length() == 0) break;
                 }
-                if (!Js.bool(resp, "has_more", false) || items.length() == 0) break;
+            } catch (ApiException e) {
+                pageFailed = e;   // the pages already saved are past the newest id: notify them below, now or never
             }
             boolean requestMessage = false;
             if (!first) {
@@ -357,6 +365,7 @@ public final class SyncEngine {
                 if (fresh.size() > 3) Notifications.showMessages(app, fresh.size());
                 else for (Message m : fresh) Notifications.showMessage(app, m);
             }
+            if (pageFailed != null) throw pageFailed;
 
             List<LocalStore.RequestEntry> changed = store.mergeServerRequests(PatientRequest.parseList(api.getRequests(token)));
             if (!requestMessage) {

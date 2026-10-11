@@ -80,7 +80,7 @@ public final class FakeServer implements Transport {
     FakeServer(Context app) { this(app, "fake_server.json"); }
 
     /** Tests use their own state file, so they never touch the demo patient. */
-    FakeServer(Context app, String stateFile) {
+    public FakeServer(Context app, String stateFile) {
         this.app = app;
         this.file = new AtomicFile(new java.io.File(app.getFilesDir(), stateFile));
     }
