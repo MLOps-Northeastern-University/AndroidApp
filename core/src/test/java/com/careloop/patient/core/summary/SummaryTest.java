@@ -154,4 +154,42 @@ public class SummaryTest {
         assertEquals(2.5, Compare.usual(Arrays.asList(1, 2, 3, 4)), 0.001);
         assertTrue(Compare.usual(Arrays.asList(1, 2)) == null);
     }
+
+    /** A nap is not "last night", does not restart the day, and its heart rate is not counted as awake. */
+    @Test public void aNapIsNotTheNight() {
+        List<Reading> r = new ArrayList<>();
+        for (int d = 1; d <= 4; d++) r.add(night(TODAY.minusDays(d), 90, 240, 100, 20, 2));
+        r.add(night(TODAY, 85, 250, 95, 10, 1));   // ends 06:30, 7 h 10 min asleep
+        Instant napStart = TODAY.atTime(13, 0).atZone(ZONE).toInstant();
+        Instant napEnd = napStart.plus(Duration.ofMinutes(60));
+        r.add(Reading.sleepSession("nap", napStart, napEnd, SleepStages.compute(napStart.getEpochSecond(),
+                napEnd.getEpochSecond(), java.util.Collections.singletonList(new SleepStages.Segment(
+                        napStart.getEpochSecond(), napEnd.getEpochSecond(), SleepStages.LIGHT))), null));
+        r.add(hr(TODAY.atTime(9, 0).atZone(ZONE).toInstant(), 80, 95));    // awake, before the nap
+        r.add(hr(TODAY.atTime(13, 15).atZone(ZONE).toInstant(), 58, 61));  // during the nap
+        r.add(hr(TODAY.atTime(14, 30).atZone(ZONE).toInstant(), 84, 99));  // awake, after it
+
+        SleepSummary s = SleepSummary.latest(r, NOW);
+        assertEquals(430, s.asleepMin);   // the night, not the 60-minute nap
+        assertTrue(s.endedOn(TODAY, ZONE));
+        DaySummary d = DaySummary.of(r, NOW, ZONE);
+        assertEquals(Integer.valueOf(80), d.hrLow);    // 09:00 still counts: the nap did not start the day
+        assertEquals(Integer.valueOf(82), d.hrAverage);
+    }
+
+    /** On the day the clocks go back, steps by 10:00 are compared with earlier days up to 10:00, not 11:00. */
+    @Test public void usualStepsUseTheSameClockTimeOnADaylightSavingDay() {
+        LocalDate fallBack = LocalDate.of(2026, 11, 1);
+        Instant now = fallBack.atTime(10, 0).atZone(ZONE).toInstant();
+        List<Reading> r = new ArrayList<>();
+        for (int d = 1; d <= 3; d++) {
+            LocalDate day = fallBack.minusDays(d);
+            r.add(steps(day.atTime(8, 0).atZone(ZONE).toInstant(), 500));
+            r.add(steps(day.atTime(10, 30).atZone(ZONE).toInstant(), 1000));   // after 10:00: not "by now"
+        }
+        r.add(steps(fallBack.atTime(8, 0).atZone(ZONE).toInstant(), 520));
+        DaySummary d = DaySummary.of(r, now, ZONE);
+        assertEquals(500.0, d.usualStepsByNow, 0.01);
+        assertEquals(Compare.SAME, d.stepsCompared());
+    }
 }

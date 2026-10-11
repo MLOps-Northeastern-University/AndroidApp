@@ -6,6 +6,7 @@ import com.careloop.patient.core.reading.Reading;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,12 +58,13 @@ public final class DaySummary {
     public static DaySummary of(List<Reading> readings, Instant now, ZoneId zone) {
         LocalDate today = now.atZone(zone).toLocalDate();
         Instant midnight = today.atStartOfDay(zone).toInstant();
-        List<Reading> sessions = SleepSummary.sessions(readings);
+        List<Reading> sessions = SleepSummary.sessions(readings);   // naps too: their heart rate is not "awake"
+        List<Reading> nights = SleepSummary.nights(readings);
 
-        // Heart rate today while awake: after waking up (the end of a sleep session that ended today), or from
-        // 05:00 when there is none yet, so a night in progress is not counted as the day.
+        // Heart rate today while awake: after waking up (the end of a night that ended today), or from 05:00
+        // when there is none yet, so a night in progress is not counted as the day. A nap does not restart it.
         Instant awakeFrom = midnight.plus(Duration.ofHours(DAY_STARTS_HOUR));
-        for (Reading s : sessions) if (!s.time.isBefore(midnight) && !s.time.isAfter(now)) awakeFrom = s.time;
+        for (Reading s : nights) if (!s.time.isBefore(midnight) && !s.time.isAfter(now)) awakeFrom = s.time;
         Integer low = null, high = null;
         double sum = 0;
         long n = 0;
@@ -83,8 +85,8 @@ public final class DaySummary {
         Integer asleep = null;
         List<Integer> earlier = new ArrayList<>();
         SleepSummary last = SleepSummary.latest(readings, now);
-        for (int i = sessions.size() - 1; i >= 0; i--) {
-            Reading s = sessions.get(i);
+        for (int i = nights.size() - 1; i >= 0; i--) {
+            Reading s = nights.get(i);
             Integer a = averageIn(readings, s.start(), s.time);
             if (a == null) continue;
             if (last != null && s.time.equals(last.end)) asleep = a;
@@ -93,15 +95,17 @@ public final class DaySummary {
             }
         }
 
-        // Steps today, and on earlier days up to the same clock time.
-        Duration sinceMidnight = Duration.between(midnight, now);
+        // Steps today, and on earlier days up to the same clock time (not the same time since midnight, which is
+        // an hour off on a daylight saving day).
+        LocalTime clock = now.atZone(zone).toLocalTime();
         long steps = stepsBetween(readings, midnight, now);
         List<Long> usual = new ArrayList<>();
         for (int d = 1; d <= USUAL_DAYS; d++) {
-            Instant dayStart = today.minusDays(d).atStartOfDay(zone).toInstant();
-            Instant dayEnd = today.minusDays(d - 1).atStartOfDay(zone).toInstant();
+            LocalDate day = today.minusDays(d);
+            Instant dayStart = day.atStartOfDay(zone).toInstant();
+            Instant dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant();
             if (!hasSteps(readings, dayStart, dayEnd)) continue;
-            usual.add(stepsBetween(readings, dayStart, dayStart.plus(sinceMidnight)));
+            usual.add(stepsBetween(readings, dayStart, day.atTime(clock).atZone(zone).toInstant()));
         }
         return new DaySummary(low, high, average, asleep, Compare.usual(earlier), steps, Compare.usual(usual));
     }
