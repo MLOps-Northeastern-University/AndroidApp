@@ -19,15 +19,17 @@ The thirteen features of contract version 1:
 
 1. **Enroll**: welcome, consent (what is shared, with whom, until when), the clinic's code, confirm the care
    team, Health Connect access for the pack metrics only, and notifications.
-2. **Today**: day N of the window, today's medicines with Taken buttons, the check-in, the newest messages,
-   the last sync time, and Sync now. Two descriptive cards (an addition to the contract): last night's sleep,
-   and the day's heart rate and steps, each next to the patient's own usual, with no score.
+2. **Today**: day N of the window, today's medicines with Taken buttons, the check-in, the next appointment,
+   the newest messages, the last sync time, and Sync now. Additions to the contract, all descriptive with no
+   score: the latest blood sugar, blood pressure, and weight (with an 8-day history), last night's sleep, and
+   the day's heart rate and steps, each next to the patient's own usual.
 3. **Health data sync**: every hour in the background, plus a data check that says what is missing.
 4. **Check-in**: the questions from the patient's condition packs, at the pack's time or when the care team
    asks. The pack's safety rules check the answers at once, with no network.
 5. **Manual readings**: blood sugar (with the meal), blood pressure, and weight, for what no device sends.
-6. **Medicines**: the prescription, a reminder at each dose time with Taken or Skip, the last 7 days, and
-   "Your medicines changed" with what was added, changed, and stopped.
+6. **Medicines**: the prescription, a reminder at each dose time with Taken, Skip, or a 10-minute snooze, the
+   last 7 days, and "Your medicines changed" with what was added, changed, and stopped. Reminders keep going
+   while the phone is offline.
 7. **Appointments**: place or video link, reminders the day before and 2 hours before, Add to calendar.
 8. **Requests**: an appointment, an urgent appointment (the 911 screen comes first, every time), or a call
    back, with each request's status.
@@ -48,7 +50,9 @@ The thirteen features of contract version 1:
 ```
 
 Every write goes to a local outbox first. One sync worker sends it and then fetches updates, in the
-contract's order. Four things start it: the hourly timer, a patient action, a push, and opening the app. The
+contract's order. Four things start it: the hourly timer, a patient action, a push, and opening the app.
+Between syncs, a 15-minute local run reads Health Connect, runs the model, and checks the safety rules with no
+network, as the architecture page asks. The
 app talks only to our API and Firebase, never opens a port, and never puts health data in logs, pushes, or
 URLs. Details, and every choice the contract left to the app, are in
 [docs/CONTRACT_NOTES.md](docs/CONTRACT_NOTES.md).
@@ -105,6 +109,9 @@ docs/   Contract notes, the acceptance checklist, and screenshots.
 ```
 
 ## Checks
+
+GitHub Actions (`.github/workflows/build.yml`) runs the core tests, lint, both builds, and the contract checks
+on every push and pull request.
 
 ```
 ./gradlew :core:test :app:lintDebug

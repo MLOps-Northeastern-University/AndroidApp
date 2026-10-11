@@ -1,0 +1,42 @@
+# Builds and checks CareLoop on every push and pull request: core unit tests (including the contract
+# fixtures), Android lint, debug and release builds, and the static contract checks. The instrumented tests
+# need a device, so they are run by hand on an emulator (see the README).
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Android 16 (API 36) platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Core tests, lint, and builds
+        run: ./gradlew --no-daemon :core:test :app:lintDebug :app:assembleDebug :app:assembleRelease
+
+      - name: Contract checks
+        run: python3 tools/check_contract.py
+
+      - name: Test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            core/build/reports/tests
+            app/build/reports/lint-results-debug.html

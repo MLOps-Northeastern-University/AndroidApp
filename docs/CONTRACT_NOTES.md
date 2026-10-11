@@ -47,6 +47,11 @@ timer (the care plan's `sync_interval_minutes`, at least 15), a patient action, 
 
 A sync started by a patient action within 60 seconds of a full sync only sends the outbox.
 
+Between syncs, `sync/LocalWorker` runs every 15 minutes (when the plan's interval is longer): steps 1 and 2,
+missed doses, and the dose schedule and alarms, rebuilt from the saved plan, with no network. The architecture
+page runs the model every 15 minutes, and dose alarms only reach 48 hours ahead, so this keeps both going while
+the phone is offline. It shares the sync engine's lock.
+
 Retries: the periodic sync has no network constraint, so steps 1 and 2 work offline. When a call fails with
 a network error, 500, or 503, a network-constrained one-time sync is queued with exponential backoff from
 30 seconds. A 429 waits for `Retry-After`. A 413 splits the batch in halves.
@@ -92,6 +97,12 @@ median of up to 7 earlier days, shown only with at least 3): time asleep, stages
 awake and asleep, and steps so far. They are computed on the phone from readings it already read and send
 nothing new. They give no score and no good or bad label, which keeps to "the app does not show the risk
 score, or any diagnosis". Before waking up, the card shows the night before, named by its date.
+
+**Latest readings and history.** Today shows the newest blood sugar, blood pressure, and weight the plan asks
+for, and "Your readings" lists the last 8 days (the newest 300 of a kind). Values only, as recorded.
+
+**Snooze.** A dose reminder can be pushed back 10 minutes. It has its own alarm kind, so the 15-minute refresh
+of the dose alarms keeps it.
 
 **Synthetic week replay** (debug builds). `tools/make_replay.py` writes eight days of synthetic data
 (simglucose blood sugar; modelled sleep, heart rate, steps, blood pressure, and weight). By default Demo tools
