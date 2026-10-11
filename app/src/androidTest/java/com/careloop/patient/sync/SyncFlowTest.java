@@ -190,4 +190,25 @@ public class SyncFlowTest {
         new java.io.File(app.getFilesDir(), file).delete();
         assertTrue("the first message was saved without a notification", shown);
     }
+
+    /** A plan the parser rejects (here end_date: null) keeps the plan on the phone and does not stop the sync. */
+    @Test public void aPlanThatDoesNotParseKeepsTheOldOne() throws Exception {
+        String file = "bad_plan_server.json";
+        new java.io.File(app.getFilesDir(), file).delete();
+        FakeServer server = new FakeServer(app, file);
+        com.careloop.patient.net.CareLoopApi api = new com.careloop.patient.net.CareLoopApi(r -> {
+            com.careloop.patient.net.Transport.Response resp = server.send(r);
+            if (!r.path.startsWith("/v1/me/care-plan") || resp.status != 200) return resp;
+            String body = new String(resp.body, java.nio.charset.StandardCharsets.UTF_8)
+                    .replaceAll("\"end_date\"\\s*:\\s*\"[0-9-]+\"", "\"end_date\":null");
+            return new com.careloop.patient.net.Transport.Response(200, resp.headers,
+                    body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }, "1.0.0");
+        String token = api.enroll("DEMO-CARE").patientToken;
+        LocalStore store = LocalStore.get(app);
+        CarePlan before = store.carePlan();
+        assertTrue(before == SyncEngine.fetchCarePlan(app, api, token, store, before));
+        assertEquals(before.version, store.carePlan().version);
+        new java.io.File(app.getFilesDir(), file).delete();
+    }
 }

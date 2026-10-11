@@ -304,7 +304,7 @@ public final class SyncEngine {
 
     // ---- 4. Care plan
 
-    private static CarePlan fetchCarePlan(Context app, CareLoopApi api, String token, LocalStore store, CarePlan before)
+    static CarePlan fetchCarePlan(Context app, CareLoopApi api, String token, LocalStore store, CarePlan before)
             throws Stop {
         try {
             CareLoopApi.Fetched f = api.getCarePlan(token, store.carePlanEtag());
@@ -319,7 +319,9 @@ public final class SyncEngine {
             PlanApplier.apply(app, before, after);
             Log.i(Config.TAG, "care plan updated to version " + after.version);
             return after;
-        } catch (JSONException e) {
+        } catch (JSONException | IllegalArgumentException | java.time.DateTimeException e) {
+            // The parser also throws these, for a missing end_date or a time like "8:00". Nothing was saved, so
+            // the plan on the phone stays, and the rest of the sync still runs.
             Log.w(Config.TAG, "care plan not saved: bad shape");
             return before;
         } catch (ApiException e) {
