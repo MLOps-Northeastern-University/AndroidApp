@@ -72,12 +72,4 @@ public class SafetyRuleEvaluatorTest {
         List<SafetyRule> m = SafetyRuleEvaluator.matching(Arrays.asList(info, team, er), facts("glucose_mg_dl", 450.0));
         assertEquals(Arrays.asList("E", "T", "I"), Arrays.asList(m.get(0).id, m.get(1).id, m.get(2).id));
     }
-
-    @Test public void namesAreTheFactsAnExpressionReads() {
-        assertEquals(new java.util.HashSet<>(Arrays.asList("systolic_mmhg", "diastolic_mmhg", "answers.headache")),
-                SafetyRuleEvaluator.names("(systolic_mmhg >= 180 or diastolic_mmhg >= 120) and answers.headache >= 7"));
-        assertEquals(Collections.singleton("answers.symptoms"),
-                SafetyRuleEvaluator.names("not answers.symptoms contains \"Confused\""));
-        assertTrue(SafetyRuleEvaluator.names("glucose_mg_dl >").isEmpty());   // does not parse
-    }
 }

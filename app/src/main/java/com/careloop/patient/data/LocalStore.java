@@ -549,6 +549,22 @@ public final class LocalStore {
 
     public String state(String key) { return dao().state(key); }
 
+    /** A state value holding health data: sealed like every other private value, then Base64. */
+    public void setSealedState(String key, JSONObject value) {
+        setState(key, value == null ? null : android.util.Base64.encodeToString(Sealed.seal(value), android.util.Base64.NO_WRAP));
+    }
+
+    /** The value saved with {@link #setSealedState}, or null. */
+    public JSONObject sealedState(String key) {
+        String v = state(key);
+        if (v == null) return null;
+        try {
+            return Sealed.open(android.util.Base64.decode(v, android.util.Base64.NO_WRAP));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     public long stateLong(String key) {
         String v = state(key);
         try {

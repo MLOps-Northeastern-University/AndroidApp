@@ -84,6 +84,8 @@ public final class CheckIns {
         Alarms.rescheduleCheckIn(app);
         Log.i(Config.TAG, "check-in saved: " + queued + " responses, trigger " + trigger);
         WorkScheduler.syncNow(app, WorkScheduler.REASON_ACTION, false, false);
-        return Safety.check(plan, Safety.recentFacts(store, now), answers.facts());
+        List<SafetyRule> hits = Safety.check(plan, Safety.recentFacts(store, now), answers.facts());
+        Safety.saveAnswers(store, answers.facts(), now);   // a reading that comes next is checked with these
+        return hits;
     }
 }

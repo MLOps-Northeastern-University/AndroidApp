@@ -3,11 +3,9 @@ package com.careloop.patient.core.pack;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Evaluates a pack's safety-rule expressions on the phone, with no network.
@@ -47,14 +45,6 @@ public final class SafetyRuleEvaluator {
         } catch (IllegalArgumentException e) {
             return false;
         }
-    }
-
-    /** The fact names an expression reads, such as glucose_mg_dl or answers.headache. Empty when it does not parse. */
-    public static Set<String> names(String expression) {
-        Set<String> out = new HashSet<>();
-        if (!isValid(expression)) return out;
-        for (Token t : tokenize(expression)) if (t.kind == 'i') out.add(t.text);
-        return out;
     }
 
     /** True when the expression parses. Used to report bad rules in a pack. */

@@ -173,4 +173,32 @@ public class CareFlowsTest {
             java.util.TimeZone.setDefault(old);
         }
     }
+
+    /** The headache comes first, the blood pressure second: the reading is checked with the answers, so 911 wins. */
+    @Test public void aReadingAfterACheckInIsCheckedWithItsAnswers() {
+        Answers a = new Answers();
+        a.set("meal_size", "Small");
+        a.set("symptoms", Collections.singletonList("None"));
+        a.set("headache", 8.0);
+        a.set("salt_meal", "No");
+        assertTrue(CheckIns.submit(app, a).isEmpty());   // no blood pressure yet
+        List<SafetyRule> hits = com.careloop.patient.readings.ManualReadings.save(app,
+                com.careloop.patient.readings.ManualReadings.bloodPressure(Instant.now(), 190, 100));
+        assertEquals("BP_CRISIS_SYMPTOMS", hits.get(0).id);
+    }
+
+    /** "Confused" in the last check-in matched at the time; a normal blood sugar later does not raise it again. */
+    @Test public void anOldAnswerAloneDoesNotAlertAgain() {
+        Answers a = new Answers();
+        a.set("meal_size", "Small");
+        a.set("symptoms", Collections.singletonList("Confused"));
+        a.set("headache", 1.0);
+        a.set("salt_meal", "No");
+        assertEquals("GLUCOSE_VERY_LOW", CheckIns.submit(app, a).get(0).id);
+        Instant now = Instant.now();
+        Reading normal = Reading.point(ClientIds.random(), Metric.BLOOD_GLUCOSE, now, 110, null, null, Reading.ENTRY_DEVICE);
+        SyncEngine.queueReadings(store, Collections.singletonList(normal));
+        assertNull(Safety.ruleForNewReadings(store.carePlan(), Safety.recentFacts(store, now),
+                Collections.singletonList(normal), now));
+    }
 }
