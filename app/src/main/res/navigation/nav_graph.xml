@@ -131,6 +131,10 @@
         android:name="com.careloop.patient.ui.you.YouFragment" />
 
     <fragment
+        android:id="@+id/debugToolsFragment"
+        android:name="com.careloop.patient.ui.you.DebugToolsFragment" />
+
+    <fragment
         android:id="@+id/endedFragment"
         android:name="com.careloop.patient.ui.ended.EndedFragment" />
 

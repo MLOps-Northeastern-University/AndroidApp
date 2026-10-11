@@ -312,6 +312,29 @@
     <string name="you_stop_working">Stopping</string>
     <string name="you_version">CareLoop %1$s, API mode: %2$s</string>
 
+    <!-- Demo tools (debug builds) -->
+    <string name="debug_open">Demo tools</string>
+    <string name="debug_title">Demo tools</string>
+    <string name="debug_body">Debug builds only. The server actions work with the offline demo server.</string>
+    <string name="debug_hc">Health Connect</string>
+    <string name="debug_seed">Write demo readings (last 2 days)</string>
+    <string name="debug_unseed">Remove demo readings</string>
+    <string name="debug_server">What the care team does (demo server)</string>
+    <string name="debug_sim_prescription">Change the prescription</string>
+    <string name="debug_sim_appointment">Move an appointment</string>
+    <string name="debug_sim_message">Send a review message</string>
+    <string name="debug_sim_checkin">Ask for a check-in</string>
+    <string name="debug_sim_lab">Add a lab result</string>
+    <string name="debug_sim_model_new">Roll out model v2</string>
+    <string name="debug_sim_model_rollback">Roll back to model v1</string>
+    <string name="debug_sim_model_bad">Send a bad model file</string>
+    <string name="debug_sim_end">End monitoring</string>
+    <string name="debug_network">Network</string>
+    <string name="debug_offline">No connection to the server</string>
+    <string name="debug_errors">Server errors (503)</string>
+    <string name="debug_done">Done: %1$s</string>
+    <string name="debug_not_fake">Only with the demo server (API mode: fake).</string>
+
     <!-- Ended -->
     <string name="ended_title">Monitoring has ended</string>
     <string name="ended_body_window">Your monitoring period is over, or your care team ended it.</string>

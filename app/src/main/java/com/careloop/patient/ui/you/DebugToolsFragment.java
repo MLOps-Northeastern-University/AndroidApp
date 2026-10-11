@@ -1,0 +1,146 @@
+package com.careloop.patient.ui.you;
+
+import android.content.Context;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.snackbar.Snackbar;
+import com.careloop.patient.CareLoopApp;
+import com.careloop.patient.Prefs;
+import com.careloop.patient.R;
+import com.careloop.patient.core.sync.Outbox;
+import com.careloop.patient.data.LocalStore;
+import com.careloop.patient.data.ModelRow;
+import com.careloop.patient.databinding.FragmentDebugToolsBinding;
+import com.careloop.patient.debugtools.DemoSeeder;
+import com.careloop.patient.model.ModelManager;
+import com.careloop.patient.net.ApiProvider;
+import com.careloop.patient.net.FakeServer;
+import com.careloop.patient.sync.WorkScheduler;
+import com.careloop.patient.ui.Format;
+
+import java.util.Map;
+
+/** Debug builds only: demo readings, care team actions on the demo server, and network switches. */
+public class DebugToolsFragment extends Fragment {
+    private FragmentDebugToolsBinding binding;
+    private ActivityResultLauncher<String[]> writeLauncher;
+
+    private static final Object[][] SIMS = {
+            {FakeServer.SIM_PRESCRIPTION, R.string.debug_sim_prescription},
+            {FakeServer.SIM_APPOINTMENT, R.string.debug_sim_appointment},
+            {FakeServer.SIM_MESSAGE, R.string.debug_sim_message},
+            {FakeServer.SIM_CHECKIN, R.string.debug_sim_checkin},
+            {FakeServer.SIM_LAB, R.string.debug_sim_lab},
+            {FakeServer.SIM_MODEL_NEW, R.string.debug_sim_model_new},
+            {FakeServer.SIM_MODEL_ROLLBACK, R.string.debug_sim_model_rollback},
+            {FakeServer.SIM_MODEL_BAD, R.string.debug_sim_model_bad},
+            {FakeServer.SIM_END, R.string.debug_sim_end},
+    };
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        writeLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> seed());
+    }
+
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        binding = FragmentDebugToolsBinding.inflate(inflater, container, false);
+        return binding.getRoot();
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        Context app = requireContext().getApplicationContext();
+        binding.debugSeed.setOnClickListener(v -> writeLauncher.launch(DemoSeeder.writePermissions()));
+        binding.debugUnseed.setOnClickListener(v -> CareLoopApp.io(() -> say(DemoSeeder.remove(app))));
+        binding.debugSync.setOnClickListener(v -> WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, true, true));
+        FakeServer fake = ApiProvider.fake(app);
+        for (Object[] sim : SIMS) {
+            MaterialButton b = new MaterialButton(requireContext(), null,
+                    com.google.android.material.R.attr.materialButtonOutlinedStyle);
+            b.setText((Integer) sim[1]);
+            b.setEnabled(fake != null);
+            b.setOnClickListener(v -> CareLoopApp.io(() -> {
+                boolean ok = fake != null && fake.simulate((String) sim[0]);
+                say(ok ? getString(R.string.debug_done, b.getText()) : getString(R.string.debug_not_fake));
+            }));
+            binding.debugSimList.addView(b, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        binding.debugOffline.setEnabled(fake != null);
+        binding.debugErrors.setEnabled(fake != null);
+        if (fake != null) {
+            binding.debugOffline.setChecked(fake.isOffline());
+            binding.debugErrors.setChecked(fake.hasServerErrors());
+            binding.debugOffline.setOnCheckedChangeListener((c, on) -> fake.setOffline(on));
+            binding.debugErrors.setOnCheckedChangeListener((c, on) -> fake.setServerErrors(on));
+        }
+        CareLoopApp.CHANGED.observe(getViewLifecycleOwner(), t -> status());
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        status();
+    }
+
+    private void seed() {
+        Context app = requireContext().getApplicationContext();
+        CareLoopApp.io(() -> {
+            say(DemoSeeder.seed(app));
+            WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, false, false);
+        });
+    }
+
+    private void say(String s) {
+        CareLoopApp.main(() -> {
+            if (binding != null) Snackbar.make(binding.getRoot(), s, Snackbar.LENGTH_LONG).show();
+        });
+    }
+
+    /** Counts and ids only; no health values. */
+    private void status() {
+        Context app = requireContext().getApplicationContext();
+        CareLoopApp.db(() -> {
+            LocalStore store = LocalStore.get(app);
+            StringBuilder sb = new StringBuilder();
+            Prefs p = Prefs.get(app);
+            sb.append("last sync: ").append(p.lastSyncMs() == 0 ? "never" : Format.ago(app, p.lastSyncMs()))
+                    .append(p.lastSyncOk() ? "" : " (failed)").append('\n');
+            sb.append("outbox:");
+            for (Map.Entry<String, Integer> e : store.outboxCounts(Outbox.SEND_ORDER).entrySet()) {
+                sb.append(' ').append(e.getKey()).append('=').append(e.getValue());
+            }
+            sb.append('\n');
+            FakeServer fake = ApiProvider.fake(app);
+            if (fake != null) sb.append("server received: ").append(fake.receivedCounts()).append('\n');
+            for (ModelRow m : ModelManager.rows(store)) {
+                sb.append("model ").append(m.modelId).append(": ").append(m.status);
+                if (m.reason != null) sb.append(" (").append(m.reason).append(')');
+                sb.append('\n');
+            }
+            String text = sb.toString().trim();
+            CareLoopApp.main(() -> {
+                if (binding != null) binding.debugStatus.setText(text);
+            });
+        });
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
+    }
+}

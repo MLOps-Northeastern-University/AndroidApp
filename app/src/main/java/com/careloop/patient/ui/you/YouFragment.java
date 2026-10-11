@@ -17,6 +17,7 @@ import com.careloop.patient.BuildConfig;
 import com.careloop.patient.R;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.databinding.FragmentYouBinding;
+import com.careloop.patient.debugtools.DemoSeeder;
 import com.careloop.patient.ui.Format;
 import com.careloop.patient.ui.Links;
 
@@ -40,6 +41,8 @@ public class YouFragment extends Fragment {
         com.careloop.patient.CareLoopApp.CHANGED.observe(getViewLifecycleOwner(), t -> vm.load());
         binding.openNotifications.setOnClickListener(v -> Links.notificationSettings(this));
         binding.stopSharing.setOnClickListener(v -> confirmStop());
+        binding.debugTools.setVisibility(DemoSeeder.isAvailable() ? View.VISIBLE : View.GONE);
+        binding.debugTools.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.debugToolsFragment));
         binding.youVersion.setText(getString(R.string.you_version, BuildConfig.VERSION_NAME, BuildConfig.API_MODE));
         vm.plan().observe(getViewLifecycleOwner(), this::render);
         vm.stopping().observe(getViewLifecycleOwner(), busy -> {
