@@ -28,8 +28,25 @@ android {
         javaCompileOptions { annotationProcessorOptions { arguments += mapOf("room.schemaLocation" to "$projectDir/schemas") } }
     }
 
+    // Release signing comes from Gradle properties, never from the repo: -PcareloopKeystoreFile=... or, on CI,
+    // ORG_GRADLE_PROJECT_careloopKeystorePassword and friends. Without them the release APK is unsigned.
+    val keystore = project.findProperty("careloopKeystoreFile") as String?
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = project.findProperty("careloopKeystorePassword") as String?
+                keyAlias = project.findProperty("careloopKeyAlias") as String?
+                keyPassword = project.findProperty("careloopKeyPassword") as String?
+            }
+        }
+    }
+
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     buildFeatures {

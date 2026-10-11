@@ -95,6 +95,16 @@ To use a real API:
 | `careloopApiBaseUrl` | The API base URL. Emulator: `http://10.0.2.2:8000`. Phone over USB: `http://127.0.0.1:8000` with `adb reverse tcp:8000 tcp:8000`. Cloud: the Cloud Run `https://` URL. Only debug builds allow plain HTTP, and only to local hosts. |
 | `careloopFirebaseAppId`, `careloopFirebaseApiKey`, `careloopFirebaseProjectId`, `careloopFirebaseSenderId` | Turn push on. Without them, push is off and the hourly sync does the same work, only slower. No `google-services.json` is needed. |
 
+A signed release APK, for testers:
+
+```
+./gradlew :app:assembleRelease -PcareloopKeystoreFile=/path/to/key.jks -PcareloopKeystorePassword=... \
+    -PcareloopKeyAlias=careloop -PcareloopKeyPassword=...
+```
+
+On CI, pass the same values as `ORG_GRADLE_PROJECT_careloopKeystorePassword` and so on. Without them the release
+APK is unsigned. Keep the keystore out of the repo (`.gitignore` blocks `*.jks` and `*.keystore`).
+
 ## Project layout
 
 ```
