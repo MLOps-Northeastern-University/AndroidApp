@@ -173,8 +173,9 @@ allow plain HTTP, and only to those local hosts.
   the safety rule evaluator, answers,
   doses and prescription changes, readings and buckets, the outbox rules, the model checks and decisions,
   the data check, and the Today summaries.
-- Instrumented tests on an emulator (21), with the demo server (and one with a local HTTP server, which checks that PATCH works on Android):
-  - the API client: the contract headers on every call, 304, reject codes, 413, the 401s, 422, repeated
+- Instrumented tests on an emulator (23), with the demo server (and one with a local HTTP server, which checks that PATCH works on Android):
+  - the API client: the contract headers on every call, 304, reject codes, 413, the 401s, 422, message paging
+    with after, lab files (a PDF, or 404 when there is none), repeated
     requests, and the model file's sha256
   - the sync: the outbox survives a failed sync, 503s keep it, and the end of monitoring deletes everything
   - privacy: no name, medicine, phone number, reading value, or message text in the database files

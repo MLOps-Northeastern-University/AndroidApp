@@ -211,6 +211,47 @@ public class ApiContractTest {
         }
     }
 
+    @Test public void messagesPageWithAfter() throws Exception {
+        String token = enroll();
+        JSONObject first = api.getMessages(token, null);
+        JSONArray all = first.getJSONArray("messages");
+        assertTrue(all.length() >= 1);
+        assertFalse(first.getBoolean("has_more"));
+        String newest = all.getJSONObject(all.length() - 1).getString("id");
+        assertEquals(0, api.getMessages(token, newest).getJSONArray("messages").length());
+        assertEquals("/v1/me/messages?after=" + newest, sent.get(sent.size() - 1).path);
+    }
+
+    @Test public void labsListAndFiles() throws Exception {
+        String token = enroll();
+        List<com.careloop.patient.core.api.LabResult> labs =
+                com.careloop.patient.core.api.LabResult.parseList(api.getLabs(token));
+        assertFalse(labs.isEmpty());
+        File out = new File(ctx.getCacheDir(), "test_lab.pdf");
+        try {
+            for (com.careloop.patient.core.api.LabResult l : labs) {
+                if (l.hasFile) {
+                    api.downloadLabFile(token, l.id, out);
+                    byte[] head = new byte[4];
+                    try (InputStream in = new FileInputStream(out)) {
+                        assertEquals(4, in.read(head));
+                    }
+                    assertEquals("%PDF", new String(head, java.nio.charset.StandardCharsets.US_ASCII));
+                } else {
+                    try {
+                        api.downloadLabFile(token, l.id, out);
+                        fail("a lab with no file is 404");
+                    } catch (ApiException e) {
+                        assertEquals(404, e.status);
+                        assertEquals(ApiError.NOT_FOUND, e.code);
+                    }
+                }
+            }
+        } finally {
+            out.delete();
+        }
+    }
+
     @Test public void networkFailureIsRetried() {
         CareLoopApi offline = new CareLoopApi(r -> { throw new IOException("no network"); }, "1.0.0");
         try {
