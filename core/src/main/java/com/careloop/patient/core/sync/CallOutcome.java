@@ -1,0 +1,27 @@
+package com.careloop.patient.core.sync;
+
+import com.careloop.patient.core.api.ApiError;
+
+/** What the app does after a call, from the contract's error table. */
+public final class CallOutcome {
+    private CallOutcome() {}
+
+    public static final int OK = 0;              // 2xx (or 304): continue
+    public static final int RETRY = 1;           // network, 500, 503: retry with backoff, keep the outbox
+    public static final int WAIT = 2;            // 429: wait for Retry-After
+    public static final int SPLIT = 3;           // 413: split the batch and send again
+    public static final int DROP = 4;            // 400, 404, 422 and other 4xx: do not retry this call
+    public static final int ENROLL_AGAIN = 5;    // 401 UNAUTHORIZED
+    public static final int ENDED = 6;           // 401 ENROLLMENT_ENDED: same clean-up as Stop sharing
+
+    /** status is the HTTP status, or 0 for a network failure. */
+    public static int of(int status, String errorCode) {
+        if (status == 0) return RETRY;
+        if (status >= 200 && status < 300 || status == 304) return OK;
+        if (status == 401) return ApiError.ENROLLMENT_ENDED.equals(errorCode) ? ENDED : ENROLL_AGAIN;
+        if (status == 413) return SPLIT;
+        if (status == 429) return WAIT;
+        if (status >= 500) return RETRY;
+        return DROP;
+    }
+}

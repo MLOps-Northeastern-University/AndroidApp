@@ -1,0 +1,61 @@
+package com.careloop.patient.core.sync;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * What the outbox may hold, the order the sync sends it in, and how many items go in one call.
+ * Requests go one per call, because endpoint 9 takes a single request body.
+ */
+public final class Outbox {
+    private Outbox() {}
+
+    public static final String READING = "reading";
+    public static final String PREDICTION = "prediction";
+    public static final String RESPONSE = "response";
+    public static final String DOSE = "dose";
+    public static final String REQUEST = "request";
+
+    /** The contract's send order: readings, predictions, answers, doses, requests. */
+    public static final List<String> SEND_ORDER = Collections.unmodifiableList(
+            Arrays.asList(READING, PREDICTION, RESPONSE, DOSE, REQUEST));
+
+    public static int maxPerCall(String type) {
+        switch (type) {
+            case READING: return 500;
+            case PREDICTION: return 500;
+            case RESPONSE: return 50;
+            case DOSE: return 200;
+            case REQUEST: return 1;
+            default: throw new IllegalArgumentException("unknown outbox type " + type);
+        }
+    }
+
+    /** The key that wraps a batch in the request body, for example {"readings": [...]}. */
+    public static String bodyKey(String type) {
+        switch (type) {
+            case READING: return "readings";
+            case PREDICTION: return "predictions";
+            case RESPONSE: return "responses";
+            case DOSE: return "doses";
+            default: throw new IllegalArgumentException("not a batched type " + type);
+        }
+    }
+
+    /** Splits items into calls of at most {@code max}. */
+    public static <T> List<List<T>> batches(List<T> items, int max) {
+        if (max < 1) throw new IllegalArgumentException("max < 1");
+        List<List<T>> out = new ArrayList<>();
+        for (int i = 0; i < items.size(); i += max) out.add(new ArrayList<>(items.subList(i, Math.min(items.size(), i + max))));
+        return out;
+    }
+
+    /** After a 413, split the batch in two and send each half again. */
+    public static <T> List<List<T>> halves(List<T> batch) {
+        if (batch.size() < 2) return Collections.singletonList(batch);
+        int mid = batch.size() / 2;
+        return Arrays.asList(new ArrayList<>(batch.subList(0, mid)), new ArrayList<>(batch.subList(mid, batch.size())));
+    }
+}
