@@ -2,6 +2,7 @@ package com.careloop.patient.checkin;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -15,7 +16,9 @@ import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.core.json.Js;
 import com.careloop.patient.core.pack.Answers;
 import com.careloop.patient.core.pack.SafetyRule;
+import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.reading.ClientIds;
+import com.careloop.patient.core.reading.Metric;
 import com.careloop.patient.core.reading.Reading;
 import com.careloop.patient.core.sync.Outbox;
 import com.careloop.patient.crypto.TokenStore;
@@ -23,6 +26,7 @@ import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.meds.Medicines;
 import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.privacy.Cleanup;
+import com.careloop.patient.safety.Safety;
 import com.careloop.patient.sync.SyncEngine;
 
 import org.json.JSONObject;
@@ -129,5 +133,22 @@ public class CareFlowsTest {
         assertEquals(1, q.size());
         assertEquals("taken", Js.str(q.get(0).body, "status"));
         assertEquals(d.clientId(), q.get(0).clientId);
+    }
+
+    @Test public void aCatchUpBatchIsJudgedByItsNewestValue() {
+        Instant now = Instant.now();
+        Reading high = Reading.point(ClientIds.random(), Metric.BLOOD_GLUCOSE, now.minus(Duration.ofHours(3)), 320, null,
+                null, Reading.ENTRY_DEVICE);
+        Reading low = Reading.point(ClientIds.random(), Metric.BLOOD_GLUCOSE, now.minus(Duration.ofMinutes(10)), 48, null,
+                null, Reading.ENTRY_DEVICE);
+        List<Reading> batch = Arrays.asList(high, low);   // oldest first, as a catch-up read returns them
+        SyncEngine.queueReadings(store, batch);
+        CarePlan plan = store.carePlan();
+        assertEquals("GLUCOSE_VERY_LOW", Safety.ruleForNewReadings(plan, Safety.recentFacts(store, now), batch, now).id);
+
+        // A later blood pressure in range does not raise the blood sugar alert again.
+        Reading bp = Reading.bloodPressure(ClientIds.random(), now, 122, 78, null, Reading.ENTRY_DEVICE);
+        SyncEngine.queueReadings(store, Collections.singletonList(bp));
+        assertNull(Safety.ruleForNewReadings(plan, Safety.recentFacts(store, now), Collections.singletonList(bp), now));
     }
 }

@@ -14,10 +14,13 @@ import com.careloop.patient.notify.Notifications;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The pack's fixed safety rules, run on the phone with no network: on check-in answers, on typed readings, and
@@ -52,16 +55,30 @@ public final class Safety {
         return SafetyRuleEvaluator.matching(plan.safetyRules(), facts);
     }
 
-    /** New device readings from a sync: if one matches a rule, show the help notification for the most urgent. */
+    /**
+     * New device readings from a sync: shows the help notification for the most urgent rule that matches the
+     * newest value of each fact. Only rules that read a fact one of the new readings carries count, so a
+     * steps bucket never raises an alert again for a blood sugar from hours ago, and in a catch-up batch the
+     * current value decides, not the first one that matched.
+     */
     public static void checkDeviceReadings(Context app, CarePlan plan, Collection<Reading> fresh, Instant now) {
+        SafetyRule rule = ruleForNewReadings(plan, recentFacts(LocalStore.get(app), now), fresh, now);
+        if (rule == null) return;
+        Log.i(Config.TAG, "safety rule matched on a device reading");
+        Notifications.showHelp(app, rule);
+    }
+
+    /** The most urgent rule to show for {@code fresh}, judged on {@code facts} (already holding them), or null. */
+    public static SafetyRule ruleForNewReadings(CarePlan plan, Map<String, Object> facts, Collection<Reading> fresh,
+                                                Instant now) {
+        Set<String> newFacts = new HashSet<>();
         for (Reading r : fresh) {
-            if (r.time.isBefore(now.minus(RECENT))) continue;
-            List<SafetyRule> hits = check(plan, recentFacts(LocalStore.get(app), now), r.facts());
-            if (!hits.isEmpty()) {
-                Log.i(Config.TAG, "safety rule matched on a device reading");
-                Notifications.showHelp(app, hits.get(0));
-                return;
-            }
+            if (!r.time.isBefore(now.minus(RECENT))) newFacts.addAll(r.facts().keySet());
         }
+        if (newFacts.isEmpty()) return null;
+        for (SafetyRule rule : check(plan, facts, Collections.emptyMap())) {
+            if (!Collections.disjoint(SafetyRuleEvaluator.names(rule.when), newFacts)) return rule;
+        }
+        return null;
     }
 }
