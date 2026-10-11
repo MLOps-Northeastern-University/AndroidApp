@@ -46,8 +46,16 @@ import java.util.Map;
 
 /** The questions from every pack (without duplicates). The safety rules check the answers at once. */
 public class CheckInFragment extends Fragment {
+    /**
+     * The answers so far, kept across a rotation or a dark mode switch. Only in memory: health answers are not
+     * written to the saved state, so a process that is killed starts the check-in again.
+     */
+    public static final class Held extends androidx.lifecycle.ViewModel {
+        final Answers answers = new Answers();
+    }
+
     private FragmentCheckInBinding binding;
-    private final Answers answers = new Answers();
+    private Answers answers;
     private final List<Question> questions = new ArrayList<>();
     private final Map<String, ItemQuestionBinding> cards = new HashMap<>();
     private boolean sending;
@@ -61,6 +69,7 @@ public class CheckInFragment extends Fragment {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        answers = new androidx.lifecycle.ViewModelProvider(this).get(Held.class).answers;
         Context app = requireContext().getApplicationContext();
         boolean asked = CheckInResponse.TRIGGER_CARE_TEAM.equals(CheckIns.trigger(app));
         binding.checkinIntro.setText(asked ? R.string.checkin_intro_asked : R.string.checkin_intro);
@@ -100,6 +109,8 @@ public class CheckInFragment extends Fragment {
     private View chips(Question q, boolean multi) {
         ChipGroup g = new ChipGroup(requireContext());
         g.setSingleSelection(!multi);
+        // After a rotation, the answer given before it. Read once: checking a chip below updates the answer.
+        Object had = answers.get(q.id);
         for (String option : q.options) {
             Chip c = new Chip(requireContext(), null, com.google.android.material.R.attr.chipStyle);
             c.setText(option);
@@ -117,6 +128,7 @@ public class CheckInFragment extends Fragment {
                 answered(q);
             });
             g.addView(c);
+            if (multi ? had instanceof List && ((List<?>) had).contains(option) : option.equals(had)) c.setChecked(true);
         }
         return g;
     }
@@ -142,6 +154,7 @@ public class CheckInFragment extends Fragment {
             e.setMinHeight((int) (56 * getResources().getDisplayMetrics().density));
             l.setHint(q.unit == null ? getString(R.string.checkin_text_hint) : q.unit);
             l.addView(e);
+            if (answers.get(q.id) instanceof Double) e.setText(plain((Double) answers.get(q.id)));
             e.addTextChangedListener(watcher(s -> {
                 try {
                     answers.set(q.id, s.trim().isEmpty() ? null : Double.parseDouble(s.trim()));
@@ -175,9 +188,19 @@ public class CheckInFragment extends Fragment {
             @Override public void onStartTrackingTouch(@NonNull Slider sl) {}
             @Override public void onStopTrackingTouch(@NonNull Slider sl) { record.accept(sl.getValue()); }
         });
+        if (answers.get(q.id) instanceof Double) {
+            float had = (float) Math.max(q.min, Math.min(q.max, (Double) answers.get(q.id)));
+            s.setValue(had);
+            value.setText(getString(R.string.checkin_number_value, String.format(Locale.getDefault(), "%d", Math.round(had))));
+        }
         col.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         col.addView(value);
         return col;
+    }
+
+    /** 7.0 as "7", 7.5 as "7.5", for a number answer put back in its field. */
+    private static String plain(double v) {
+        return v == Math.rint(v) ? Long.toString((long) v) : String.valueOf(v);   // the digits the field parses
     }
 
     private View text(Question q) {
@@ -190,6 +213,7 @@ public class CheckInFragment extends Fragment {
         e.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(Answers.MAX_TEXT)});
         l.setHint(R.string.checkin_text_hint);
         l.addView(e);
+        if (answers.get(q.id) instanceof String) e.setText((String) answers.get(q.id));
         e.addTextChangedListener(watcher(s -> {
             answers.set(q.id, s.trim().isEmpty() ? null : s);
             answered(q);
