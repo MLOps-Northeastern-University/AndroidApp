@@ -39,6 +39,8 @@ public final class ReadingsCollector {
     public static final class Result {
         public final List<Reading> readings = new ArrayList<>();
         public final Set<String> notPermitted = new LinkedHashSet<>();
+        /** Metrics read without an error (with or without records). */
+        public final Set<String> readable = new LinkedHashSet<>();
         public int failedMetrics;
     }
 
@@ -47,6 +49,24 @@ public final class ReadingsCollector {
     public ReadingsCollector(HealthConnectGateway hc) { this.hc = hc; }
 
     public Result collect(Collection<String> metrics, Instant since, Instant now) {
+        return collect(metrics, since, now, now.minus(SETTLE));
+    }
+
+    /**
+     * Heart rate and steps buckets up to now, settled or not, for the model's inputs only: they are neither
+     * saved nor sent (collect() saves the settled ones). Without them the "last 60 minutes" would hold only
+     * the 45 minutes that have settled.
+     */
+    public Result collectForModel(Collection<String> metrics, Instant since, Instant now) {
+        List<String> dense = new ArrayList<>();
+        for (String raw : metrics) {
+            String m = Metric.normalize(raw);
+            if (Metric.HEART_RATE.equals(m) || Metric.STEPS.equals(m)) dense.add(m);
+        }
+        return collect(dense, since, now, now);
+    }
+
+    private Result collect(Collection<String> metrics, Instant since, Instant now, Instant settledBy) {
         Result out = new Result();
         if (!hc.isAvailable()) return out;
         for (String raw : metrics) {
@@ -56,7 +76,8 @@ public final class ReadingsCollector {
                 continue;
             }
             try {
-                out.readings.addAll(read(metric, since, now));
+                out.readings.addAll(read(metric, since, now, settledBy));
+                out.readable.add(metric);
             } catch (HealthReadException | SecurityException e) {
                 out.failedMetrics++;
                 Log.w(Config.TAG, "read failed for one metric: " + e.getClass().getSimpleName());
@@ -65,7 +86,7 @@ public final class ReadingsCollector {
         return out;
     }
 
-    private List<Reading> read(String metric, Instant since, Instant now) {
+    private List<Reading> read(String metric, Instant since, Instant now, Instant settledBy) {
         String perm = HealthPerms.forMetric(metric);
         List<Reading> out = new ArrayList<>();
         switch (metric) {
@@ -116,12 +137,12 @@ public final class ReadingsCollector {
                         samples.add(new Buckets.HrSample(s.getTime(), s.getBeatsPerMinute(), src));
                     }
                 }
-                out.addAll(Buckets.heartRate(samples, now.minus(SETTLE)));
+                out.addAll(Buckets.heartRate(samples, settledBy));
                 break;
             }
             case Metric.STEPS:
                 for (HealthConnectGateway.StepsBucket b : hc.stepsBuckets(Buckets.start(since), Buckets.start(now), Buckets.SIZE)) {
-                    Reading r = Buckets.steps(b.start, b.end, b.steps, b.source, now.minus(SETTLE));
+                    Reading r = Buckets.steps(b.start, b.end, b.steps, b.source, settledBy);
                     if (r != null) out.add(r);
                 }
                 break;

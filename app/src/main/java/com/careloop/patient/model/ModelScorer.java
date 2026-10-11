@@ -13,10 +13,13 @@ import com.careloop.patient.core.pack.Nudge;
 import com.careloop.patient.core.pack.Pack;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.reading.ClientIds;
+import com.careloop.patient.core.reading.Metric;
 import com.careloop.patient.core.reading.Reading;
 import com.careloop.patient.core.sync.Outbox;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.data.ModelRow;
+import com.careloop.patient.health.HealthConnectGateway;
+import com.careloop.patient.health.ReadingsCollector;
 import com.careloop.patient.notify.Notifications;
 
 import org.json.JSONException;
@@ -24,7 +27,12 @@ import org.json.JSONObject;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Runs each pack's active model on the newest readings, nudges the patient when the output is over the
@@ -36,12 +44,15 @@ public final class ModelScorer {
 
     /** The longest window any feature looks back (minutes_since_meal caps at 12 hours). */
     private static final Duration LOOKBACK = Duration.ofHours(12);
+    /** How far back the unsettled buckets are read: the 60-minute inputs, and the bucket in progress. */
+    private static final Duration FRESH_WINDOW = Duration.ofMinutes(75);
 
     /** Blocking. Returns how many predictions were queued. */
     public static int score(Context ctx, CarePlan plan, LocalStore store, Instant now) {
         Context app = ctx.getApplicationContext();
         LoadGuard.recover(app, store);
         List<Reading> recent = null;
+        Set<String> noSource = new HashSet<>();
         int queued = 0;
         for (Pack pack : plan.packs) {
             if (pack.modelFamily == null) continue;
@@ -53,8 +64,8 @@ public final class ModelScorer {
             } catch (JSONException e) {
                 continue;
             }
-            if (recent == null) recent = store.readingsSince(now.minus(LOOKBACK));
-            float[] inputs = Features.compute(a.inputs, recent, now);
+            if (recent == null) recent = withNewest(app, plan, store.readingsSince(now.minus(LOOKBACK)), now, noSource);
+            float[] inputs = Features.compute(a.inputs, recent, now, noSource);
             if (inputs == null) continue;   // a required input is missing: do not guess
             long t0 = System.nanoTime();
             float[] output = ModelRuntime.run(app, active, inputs);
@@ -81,5 +92,23 @@ public final class ModelScorer {
         }
         if (queued > 0) Log.i(Config.TAG, "model ran: " + queued + " predictions queued");
         return queued;
+    }
+
+    /**
+     * The saved readings plus the heart rate and steps buckets that have not settled yet, read now, so the
+     * 60-minute inputs cover the full hour. Fills {@code noSource} with steps when Health Connect cannot read
+     * them and none were saved either (a demo replay saves them without Health Connect).
+     */
+    private static List<Reading> withNewest(Context app, CarePlan plan, List<Reading> saved, Instant now,
+                                            Set<String> noSource) {
+        ReadingsCollector.Result live = new ReadingsCollector(new HealthConnectGateway(app))
+                .collectForModel(plan.metrics(), now.minus(FRESH_WINDOW), now);
+        Map<String, Reading> byId = new LinkedHashMap<>();
+        for (Reading r : saved) byId.put(r.clientId, r);
+        for (Reading r : live.readings) byId.put(r.clientId, r);   // the same bucket, with what came in since
+        boolean savedSteps = false;
+        for (Reading r : saved) if (Metric.STEPS.equals(r.metric)) savedSteps = true;
+        if (!savedSteps && !live.readable.contains(Metric.STEPS)) noSource.add(Metric.STEPS);
+        return new ArrayList<>(byId.values());
     }
 }

@@ -27,8 +27,9 @@ import java.util.Set;
  *   <li>minutes_since_meal: minutes since the newest glucose reading tagged after_meal, capped at 720;
  *       720 when there is none in the last 12 hours.</li>
  * </ul>
- * A required value that is missing (no glucose in 3 hours, no heart rate in 60 minutes) means the
- * model is not run, rather than run on made-up numbers.
+ * A required value that is missing (no glucose in 3 hours, no heart rate in 60 minutes, no steps source at
+ * all) means the model is not run, rather than run on made-up numbers. With a steps source, an hour with no
+ * buckets is 0 steps.
  */
 public final class Features {
     private Features() {}
@@ -44,9 +45,14 @@ public final class Features {
 
     /** The inputs in the model's order, or null when one of them cannot be computed now. */
     public static float[] compute(List<String> names, List<Reading> recent, Instant now) {
+        return compute(names, recent, now, Collections.<String>emptySet());
+    }
+
+    /** As above; {@code noSource} names the metrics with no source at all, whose inputs are missing, not 0. */
+    public static float[] compute(List<String> names, List<Reading> recent, Instant now, Set<String> noSource) {
         float[] out = new float[names.size()];
         for (int i = 0; i < names.size(); i++) {
-            Double v = value(names.get(i), recent, now);
+            Double v = value(names.get(i), recent, now, noSource);
             if (v == null) return null;
             out[i] = (float) (double) v;
         }
@@ -54,6 +60,10 @@ public final class Features {
     }
 
     static Double value(String name, List<Reading> recent, Instant now) {
+        return value(name, recent, now, Collections.<String>emptySet());
+    }
+
+    static Double value(String name, List<Reading> recent, Instant now, Set<String> noSource) {
         switch (name) {
             case "glucose_last": {
                 Reading g = newest(recent, Metric.BLOOD_GLUCOSE, now.minus(Duration.ofHours(3)), now);
@@ -61,6 +71,7 @@ public final class Features {
             }
             case "glucose_slope_30m": return glucoseSlope(recent, now);
             case "steps_60m": {
+                if (noSource.contains(Metric.STEPS)) return null;   // not "sitting still": nothing to tell
                 double sum = 0;
                 for (Reading r : recent) {
                     if (Metric.STEPS.equals(r.metric) && within(r.time, now.minus(Duration.ofMinutes(60)), now)) sum += r.value();

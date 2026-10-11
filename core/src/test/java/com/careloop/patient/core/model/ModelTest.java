@@ -135,6 +135,14 @@ public class ModelTest {
                 Arrays.asList("glucose_last", "glucose_slope_30m", "minutes_since_meal"), onlyGlucose, now), 0f);
     }
 
+    @Test public void noStepsSourceIsMissingNotZero() {
+        Instant now = Instant.parse("2026-11-20T18:15:00Z");
+        List<Reading> r = Collections.singletonList(Reading.point("g", Metric.BLOOD_GLUCOSE, now, 120, null, null, "manual"));
+        List<String> names = Arrays.asList("glucose_last", "steps_60m");
+        assertArrayEquals(new float[] {120f, 0f}, Features.compute(names, r, now), 0f);   // a source, no steps: 0
+        assertNull(Features.compute(names, r, now, Collections.singleton(Metric.STEPS)));  // no source: no run
+    }
+
     @Test public void nudgeThresholdAndCooldown() {
         Instant now = Instant.parse("2026-11-20T18:15:00Z");
         assertTrue(NudgePolicy.shouldNudge(new float[] {0.71f}, 0.6, null, now));
