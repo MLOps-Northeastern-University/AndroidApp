@@ -59,6 +59,19 @@ public final class VaultCipher {
         }
     }
 
+    /**
+     * True only when the Keystore answered and the key is not there (destroyed at the end, or a restored
+     * phone). False when the Keystore could not be read just now, which can pass: nothing irreversible may
+     * be done on that.
+     */
+    public static synchronized boolean keyGone() {
+        try {
+            return !keyStore().containsAlias(Config.VAULT_KEY_ALIAS);
+        } catch (GeneralSecurityException | IOException e) {
+            return false;
+        }
+    }
+
     public static byte[] encrypt(byte[] plain) { return encrypt(Config.VAULT_KEY_ALIAS, plain); }
 
     public static byte[] encrypt(String alias, byte[] plain) {

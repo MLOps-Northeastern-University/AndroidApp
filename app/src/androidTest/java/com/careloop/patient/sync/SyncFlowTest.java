@@ -288,4 +288,22 @@ public class SyncFlowTest {
         assertTrue(store.labs().size() > before);
         assertEquals(Prefs.LABS_NONE, Prefs.get(app).pendingLabs());
     }
+
+    /** Only a token that can never be read again signs the patient out; one failed read does not. */
+    @Test public void aMissingTokenIsGoneForGoodOnlyWhenNoneIsSaved() {
+        assertFalse(TokenStore.goneForGood(app));   // saved, and the key is there
+        TokenStore.clear(app);
+        assertTrue(TokenStore.goneForGood(app));
+    }
+
+    /** A newer push token saved while the old one was on its way is not cleared after the send. */
+    @Test public void aNewerPushTokenStaysPending() {
+        LocalStore store = LocalStore.get(app);
+        String key = com.careloop.patient.push.PushSetup.STATE_PUSH_TOKEN_PENDING;
+        store.setState(key, "newer");
+        store.clearStateIf(key, "older");
+        assertEquals("newer", store.state(key));
+        store.clearStateIf(key, "newer");
+        assertNull(store.state(key));
+    }
 }

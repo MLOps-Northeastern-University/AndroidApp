@@ -32,6 +32,14 @@ public final class TokenStore {
     }
 
     /** Null when there is no token or the vault key is gone. */
+    /**
+     * True when no token can ever be read again: none was saved, or the vault key is gone. False when only
+     * this read failed (the Keystore busy after a restart), so callers retry instead of signing the patient out.
+     */
+    public static boolean goneForGood(Context ctx) {
+        return sp(ctx).getString(K_TOKEN, null) == null || VaultCipher.keyGone();
+    }
+
     public static String get(Context ctx) {
         String s = sp(ctx).getString(K_TOKEN, null);
         if (s == null || !VaultCipher.keyExists()) return null;

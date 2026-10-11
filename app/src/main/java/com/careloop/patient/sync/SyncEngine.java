@@ -111,6 +111,12 @@ public final class SyncEngine {
             return report;
         }
         String token = TokenStore.get(app);
+        if (token == null && !TokenStore.goneForGood(app)) {
+            // The Keystore did not answer this time. Signing out cannot be undone, so only try again later.
+            Log.w(Config.TAG, "token not readable just now; will retry");
+            report.outcome = RETRY;
+            return report;
+        }
         LocalStore store = LocalStore.get(app);
         CarePlan plan = token == null ? null : store.carePlan();
         if (token == null || plan == null) {
@@ -220,10 +226,9 @@ public final class SyncEngine {
 
     /** Saves readings on the phone and queues them. Used for device and manual readings alike. */
     public static void queueReadings(LocalStore store, List<Reading> readings) {
-        store.saveReadings(readings);
         java.util.Map<String, org.json.JSONObject> items = new java.util.LinkedHashMap<>();
         for (Reading x : readings) items.put(x.clientId, x.toJson());
-        store.enqueueAll(Outbox.READING, items);
+        store.saveAndQueueReadings(readings, items);
     }
 
     // ---- Push token (endpoint 4): after enroll and whenever Firebase gives a new one; retried each sync.
@@ -234,7 +239,8 @@ public final class SyncEngine {
         try {
             api.postPushToken(token, fcm);
             store.setState(LocalStore.STATE_PUSH_TOKEN_SENT, fcm);
-            store.setState(PushSetup.STATE_PUSH_TOKEN_PENDING, null);
+            // Firebase may have handed over a newer token while this one was on its way: that one still goes.
+            store.clearStateIf(PushSetup.STATE_PUSH_TOKEN_PENDING, fcm);
             Log.i(Config.TAG, "push token sent");
         } catch (ApiException e) {
             fail(app, e);

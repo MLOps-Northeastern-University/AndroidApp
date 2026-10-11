@@ -236,6 +236,17 @@ public final class LocalStore {
 
     // ---- readings kept on the phone ----
 
+    /**
+     * Saves readings on the phone and queues them, in one transaction. A reading saved here counts as known and
+     * is not read again, so the two writes must not be split by a process that dies in between.
+     */
+    public void saveAndQueueReadings(List<Reading> readings, Map<String, JSONObject> items) {
+        AppDatabase.get(app).runInTransaction(() -> {
+            saveReadings(readings);
+            enqueueAll(com.careloop.patient.core.sync.Outbox.READING, items);
+        });
+    }
+
     public void saveReadings(List<Reading> readings) {
         if (readings.isEmpty()) return;
         List<LocalReadingRow> rows = new ArrayList<>();
@@ -548,6 +559,13 @@ public final class LocalStore {
     // ---- sync state ----
 
     public String state(String key) { return dao().state(key); }
+
+    /** Clears a state value only if it still holds {@code expected}: a newer value saved meanwhile stays. */
+    public void clearStateIf(String key, String expected) {
+        AppDatabase.get(app).runInTransaction(() -> {
+            if (expected != null && expected.equals(state(key))) setState(key, null);
+        });
+    }
 
     /** A state value holding health data: sealed like every other private value, then Base64. */
     public void setSealedState(String key, JSONObject value) {
