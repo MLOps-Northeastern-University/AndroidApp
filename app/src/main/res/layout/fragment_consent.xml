@@ -78,6 +78,15 @@
             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/consent_policy"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:minHeight="48dp"
+            android:text="@string/rationale_title" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/consent_agree"
             style="@style/Widget.CareLoop.Button.Primary"
             android:layout_width="match_parent"

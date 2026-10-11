@@ -39,6 +39,8 @@ public class YouFragment extends Fragment {
         binding.openHc.setOnClickListener(v -> Links.openHealthConnect(this));
         binding.profileEdit.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.profileEditFragment));
         com.careloop.patient.CareLoopApp.CHANGED.observe(getViewLifecycleOwner(), t -> vm.load());
+        binding.openPolicy.setOnClickListener(v ->
+                startActivity(new android.content.Intent(requireContext(), com.careloop.patient.PermissionsRationaleActivity.class)));
         binding.openNotifications.setOnClickListener(v -> Links.notificationSettings(this));
         binding.stopSharing.setOnClickListener(v -> confirmStop());
         binding.debugTools.setVisibility(DemoSeeder.isAvailable() ? View.VISIBLE : View.GONE);

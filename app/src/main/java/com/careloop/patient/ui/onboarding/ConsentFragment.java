@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 
+import com.careloop.patient.PermissionsRationaleActivity;
 import com.careloop.patient.R;
 import com.careloop.patient.databinding.FragmentConsentBinding;
 
@@ -28,6 +29,8 @@ public class ConsentFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         binding.consentAgree.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(R.id.action_consent_to_enroll));
+        binding.consentPolicy.setOnClickListener(v ->
+                startActivity(new android.content.Intent(requireContext(), PermissionsRationaleActivity.class)));
         binding.consentNotNow.setOnClickListener(v -> NavHostFragment.findNavController(this).popBackStack());
     }
 
