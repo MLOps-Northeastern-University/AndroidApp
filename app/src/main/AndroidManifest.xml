@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Health Connect, read only. Only the metrics in the patient's packs are requested (health.HealthPerms). -->
     <uses-permission android:name="android.permission.health.READ_BLOOD_GLUCOSE" />
@@ -76,6 +77,20 @@
                 <action android:name="android.health.connect.action.SHOW_ONBOARDING" />
             </intent-filter>
         </activity-alias>
+
+        <!-- Push: Firebase is started by hand (push.PushSetup) and only when it is configured, so its
+             automatic start-up provider is removed, and no token is made before enroll. -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <service android:name=".push.CareLoopMessagingService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <receiver android:name=".reminders.ReminderReceiver" android:exported="false" />
         <receiver android:name=".reminders.DoseActionReceiver" android:exported="false" />

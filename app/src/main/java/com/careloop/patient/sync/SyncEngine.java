@@ -22,6 +22,7 @@ import com.careloop.patient.health.HealthConnectGateway;
 import com.careloop.patient.health.ReadingsCollector;
 import com.careloop.patient.checkin.CheckIns;
 import com.careloop.patient.meds.Medicines;
+import com.careloop.patient.push.PushSetup;
 import com.careloop.patient.safety.Safety;
 import com.careloop.patient.net.ApiException;
 import com.careloop.patient.net.ApiProvider;
@@ -120,6 +121,7 @@ public final class SyncEngine {
                 report.queued = collectReadings(app, store, plan, now);
                 Medicines.markMissed(store, now);
             }
+            sendPushToken(app, api, token, store);
             report.sent = sendOutbox(app, api, token, store);
             if (!sendOnly) {
                 CarePlan fetched = fetchCarePlan(app, api, token, store, plan);
@@ -169,6 +171,21 @@ public final class SyncEngine {
     public static void queueReadings(LocalStore store, List<Reading> readings) {
         store.saveReadings(readings);
         for (Reading x : readings) store.enqueue(Outbox.READING, x.clientId, x.toJson());
+    }
+
+    // ---- Push token (endpoint 4): after enroll and whenever Firebase gives a new one; retried each sync.
+
+    private static void sendPushToken(Context app, CareLoopApi api, String token, LocalStore store) throws Stop {
+        String fcm = store.state(PushSetup.STATE_PUSH_TOKEN_PENDING);
+        if (fcm == null) return;
+        try {
+            api.postPushToken(token, fcm);
+            store.setState(LocalStore.STATE_PUSH_TOKEN_SENT, fcm);
+            store.setState(PushSetup.STATE_PUSH_TOKEN_PENDING, null);
+            Log.i(Config.TAG, "push token sent");
+        } catch (ApiException e) {
+            fail(app, e);
+        }
     }
 
     // ---- 3. Send the outbox

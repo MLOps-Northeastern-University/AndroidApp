@@ -10,6 +10,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.net.FakeServer;
 import com.careloop.patient.notify.Notifications;
+import com.careloop.patient.push.PushSetup;
 import com.careloop.patient.sync.PushHandler;
 import com.careloop.patient.sync.WorkScheduler;
 import com.careloop.patient.ui.care.LabPdfFragment;
@@ -33,6 +34,7 @@ public class CareLoopApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        PushSetup.init(this);
         Notifications.createChannels(this);
         LabPdfFragment.deleteAll(this);   // a report left open when the process died
         FakeServer fake = ApiProvider.isFake() ? ApiProvider.fake(this) : null;

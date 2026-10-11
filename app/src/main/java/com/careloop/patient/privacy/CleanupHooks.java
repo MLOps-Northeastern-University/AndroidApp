@@ -2,6 +2,7 @@ package com.careloop.patient.privacy;
 
 import android.content.Context;
 
+import com.careloop.patient.push.PushSetup;
 import com.careloop.patient.reminders.Alarms;
 
 /** What other parts of the app must undo before the data is deleted. */
@@ -10,5 +11,6 @@ final class CleanupHooks {
 
     static void beforeDelete(Context app) {
         Alarms.cancelAll(app);
+        PushSetup.stop();
     }
 }
