@@ -94,4 +94,10 @@ public class CarePlanContractTest {
         assertEquals(Question.MULTI, p.questions().get(1).type);
         assertEquals(4, p.questions().get(1).options.size());
     }
+
+    @Test public void upcomingAppointmentsLeaveOutEndedOnes() throws Exception {
+        CarePlan p = CarePlan.parse(Fixtures.load("care_plan.json"));
+        assertEquals(1, p.upcoming(Instant.parse("2026-11-20T15:45:00Z")).size());   // still going on
+        assertEquals(0, p.upcoming(Instant.parse("2026-11-20T16:00:01Z")).size());
+    }
 }

@@ -1,9 +1,6 @@
 package com.careloop.patient.ui.care;
 
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
-import android.provider.CalendarContract;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,7 +14,6 @@ import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.snackbar.Snackbar;
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.R;
 import com.careloop.patient.core.api.PatientRequest;
@@ -93,19 +89,7 @@ public class CareFragment extends Fragment {
         if (s.upcoming.isEmpty()) binding.appointmentsList.addView(note(R.string.care_no_appointments));
         for (Appointment a : s.upcoming) {
             ItemAppointmentBinding b = ItemAppointmentBinding.inflate(inflater, binding.appointmentsList, true);
-            b.apptWhen.setText(Format.dateTime(a.start));
-            String with = a.with == null ? plan.careTeam.doctor : a.with;
-            b.apptWhat.setText(getString(a.isVideo() ? R.string.appt_video : R.string.appt_in_person, with));
-            String where = a.isVideo() ? null : a.location;
-            if ("requested".equals(a.status)) where = where == null ? getString(R.string.appt_requested) : where + " · " + getString(R.string.appt_requested);
-            b.apptWhere.setVisibility(where == null ? View.GONE : View.VISIBLE);
-            b.apptWhere.setText(where);
-            b.apptJoin.setVisibility(a.isVideo() ? View.VISIBLE : View.GONE);
-            b.apptJoin.setOnClickListener(v -> {
-                Uri u = Uri.parse(a.videoUrl);
-                if ("https".equalsIgnoreCase(u.getScheme())) Links.open(this, u);
-            });
-            b.apptCalendar.setOnClickListener(v -> addToCalendar(a, with));
+            AppointmentRows.bind(this, b, a, plan.careTeam.doctor);
         }
 
         binding.requestsList.removeAllViews();
@@ -120,19 +104,6 @@ public class CareFragment extends Fragment {
             b.reqNote.setVisibility(r.note == null ? View.GONE : View.VISIBLE);
             b.reqNote.setText(r.note);
             b.reqWhen.setText(r.createdAt == null ? null : getString(R.string.request_sent_on, Format.dateTime(r.createdAt)));
-        }
-    }
-
-    private void addToCalendar(Appointment a, String with) {
-        Intent i = new Intent(Intent.ACTION_INSERT)
-                .setData(CalendarContract.Events.CONTENT_URI)
-                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, a.start.toEpochMilli())
-                .putExtra(CalendarContract.Events.TITLE, getString(R.string.appt_calendar_title, with));
-        if (a.end != null) i.putExtra(CalendarContract.EXTRA_EVENT_END_TIME, a.end.toEpochMilli());
-        if (a.isVideo()) i.putExtra(CalendarContract.Events.DESCRIPTION, a.videoUrl);
-        else if (a.location != null) i.putExtra(CalendarContract.Events.EVENT_LOCATION, a.location);
-        if (!Links.tryStart(this, i)) {
-            Snackbar.make(binding.getRoot(), R.string.appt_no_calendar, Snackbar.LENGTH_SHORT).show();
         }
     }
 

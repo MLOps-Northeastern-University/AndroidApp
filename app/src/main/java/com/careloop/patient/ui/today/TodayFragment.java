@@ -31,7 +31,10 @@ import com.careloop.patient.core.summary.SleepSummary;
 import com.careloop.patient.ui.widget.StageBarView;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.databinding.FragmentTodayBinding;
+import com.careloop.patient.core.plan.Appointment;
+import com.careloop.patient.databinding.ItemAppointmentBinding;
 import com.careloop.patient.databinding.ItemDoseBinding;
+import com.careloop.patient.ui.care.AppointmentRows;
 import com.careloop.patient.databinding.ItemMessageBinding;
 import com.careloop.patient.ui.messages.MessagesFragment;
 import com.careloop.patient.ui.meds.DoseRows;
@@ -43,6 +46,7 @@ import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 public class TodayFragment extends Fragment {
@@ -64,6 +68,7 @@ public class TodayFragment extends Fragment {
         binding.checkFix.setOnClickListener(v -> Links.openHealthConnect(this));
         binding.checkinNow.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.checkInFragment));
         binding.addReading.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.manualReadingFragment));
+        binding.apptAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.careFragment));
         binding.todayMessagesAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.messagesFragment));
         binding.todayMedsAll.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.medicinesFragment));
         binding.todayMedsChanged.medsChangedOpen.setOnClickListener(v ->
@@ -111,6 +116,7 @@ public class TodayFragment extends Fragment {
         renderWindow(plan);
         renderMedicines(s);
         renderCheckIn(s);
+        renderAppointment(s);
         renderSleep(s.sleep);
         renderDay(s.plan, s.day);
         binding.todayMessages.setVisibility(s.messages.isEmpty() ? View.GONE : View.VISIBLE);
@@ -169,6 +175,25 @@ public class TodayFragment extends Fragment {
         else if (s.checkInTime != null) binding.checkinText.setText(getString(R.string.today_checkin_at, Format.time(s.checkInTime)));
         else binding.checkinText.setText(R.string.today_checkin_any);
         binding.checkinNow.setVisibility(hasQuestions && !s.checkInDone ? View.VISIBLE : View.GONE);
+    }
+
+    /** The contract's Today shows the next appointment: when, with whom, where or a Join button. */
+    private void renderAppointment(TodayViewModel.State s) {
+        Appointment a = s.nextAppointment;
+        binding.apptCard.setVisibility(a == null ? View.GONE : View.VISIBLE);
+        binding.apptSlot.removeAllViews();
+        if (a == null) return;
+        ZoneId z = ZoneId.systemDefault();
+        long days = ChronoUnit.DAYS.between(LocalDate.now(z), a.start.atZone(z).toLocalDate());
+        String when = days <= 0 ? getString(R.string.today_appt_today) : days == 1 ? getString(R.string.today_appt_tomorrow)
+                : getResources().getQuantityString(R.plurals.today_appt_in_days, (int) days, (int) days);
+        binding.apptTitle.setText(getString(R.string.today_appt_title, when));
+        ItemAppointmentBinding row = ItemAppointmentBinding.inflate(getLayoutInflater(), binding.apptSlot, true);
+        // The row is a card of its own on Care; inside this card it drops its outline and margin.
+        row.getRoot().setStrokeWidth(0);
+        row.getRoot().setCardBackgroundColor(android.graphics.Color.TRANSPARENT);
+        ((ViewGroup.MarginLayoutParams) row.getRoot().getLayoutParams()).topMargin = 0;
+        AppointmentRows.bind(this, row, a, s.plan.careTeam.doctor);
     }
 
     /**

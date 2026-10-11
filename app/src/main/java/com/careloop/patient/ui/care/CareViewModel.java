@@ -36,13 +36,7 @@ public class CareViewModel extends AndroidViewModel {
             State s = new State();
             s.plan = store.carePlan();
             if (s.plan == null) return;
-            Instant now = Instant.now();
-            for (Appointment a : s.plan.appointments) {
-                if (a.isCancelled() || a.start == null) continue;
-                Instant end = a.end == null ? a.start : a.end;
-                if (end.isAfter(now)) s.upcoming.add(a);
-            }
-            s.upcoming.sort((x, y) -> x.start.compareTo(y.start));
+            s.upcoming = s.plan.upcoming(Instant.now());
             s.requests = store.requests();
             state.postValue(s);
         });

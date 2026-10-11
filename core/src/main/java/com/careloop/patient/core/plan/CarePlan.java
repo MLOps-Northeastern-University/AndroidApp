@@ -77,6 +77,18 @@ public final class CarePlan {
         return new ArrayList<>(out.values());
     }
 
+    /** Appointments that are not cancelled and have not ended, soonest first. */
+    public List<Appointment> upcoming(java.time.Instant now) {
+        List<Appointment> out = new ArrayList<>();
+        for (Appointment a : appointments) {
+            if (a.isCancelled() || a.start == null) continue;
+            java.time.Instant end = a.end == null ? a.start : a.end;
+            if (end.isAfter(now)) out.add(a);
+        }
+        out.sort((x, y) -> x.start.compareTo(y.start));
+        return out;
+    }
+
     public List<SafetyRule> safetyRules() {
         List<SafetyRule> out = new ArrayList<>();
         for (Pack p : packs) out.addAll(p.safetyRules);

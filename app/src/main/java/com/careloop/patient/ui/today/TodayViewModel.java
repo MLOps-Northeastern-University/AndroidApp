@@ -16,6 +16,7 @@ import com.careloop.patient.health.DataCheckProbe;
 
 import com.careloop.patient.Config;
 import com.careloop.patient.checkin.CheckIns;
+import com.careloop.patient.core.plan.Appointment;
 import com.careloop.patient.core.reading.Metric;
 import com.careloop.patient.core.reading.Reading;
 import com.careloop.patient.core.summary.DaySummary;
@@ -45,6 +46,7 @@ public class TodayViewModel extends AndroidViewModel {
         public List<LocalStore.MessageEntry> messages = Collections.emptyList();
         public SleepSummary sleep;   // null when there is no session from last night, or sleep is not in the plan
         public DaySummary day;       // null when neither heart rate nor steps is in the plan
+        public Appointment nextAppointment;
     }
 
     private final MutableLiveData<State> state = new MutableLiveData<>();
@@ -74,6 +76,8 @@ public class TodayViewModel extends AndroidViewModel {
             s.checkInDone = CheckIns.doneToday(app) && !s.checkInAsked;
             s.checkInTime = CheckIns.dailyTime(s.plan);
             Instant now = Instant.now();
+            List<Appointment> upcoming = s.plan.upcoming(now);
+            s.nextAppointment = upcoming.isEmpty() ? null : upcoming.get(0);
             List<Reading> recent = store.readingsSince(now.minus(Duration.ofDays(Config.LOCAL_READING_DAYS)));
             if (s.plan.metrics().contains(Metric.SLEEP_SESSION)) s.sleep = SleepSummary.latest(recent, now);
             if (s.plan.metrics().contains(Metric.HEART_RATE) || s.plan.metrics().contains(Metric.STEPS)) {

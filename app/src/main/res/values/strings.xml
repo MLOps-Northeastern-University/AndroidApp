@@ -175,6 +175,14 @@
     <string name="today_checkin_done">Done for today. Thank you.</string>
     <string name="today_checkin_now">Check in now</string>
     <string name="today_add_reading">Add a reading</string>
+    <string name="today_appt_title">Next appointment · %1$s</string>
+    <string name="today_appt_today">Today</string>
+    <string name="today_appt_tomorrow">Tomorrow</string>
+    <plurals name="today_appt_in_days">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <string name="today_appt_all">All appointments</string>
     <string name="sleep_title">Last night</string>
     <string name="sleep_title_date">Your last sleep, %1$s</string>
     <string name="sleep_asleep">%1$s asleep</string>
