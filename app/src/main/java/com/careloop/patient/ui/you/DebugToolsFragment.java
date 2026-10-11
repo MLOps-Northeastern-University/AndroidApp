@@ -22,6 +22,7 @@ import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.data.ModelRow;
 import com.careloop.patient.databinding.FragmentDebugToolsBinding;
 import com.careloop.patient.debugtools.DemoSeeder;
+import com.careloop.patient.debugtools.Replay;
 import com.careloop.patient.model.ModelManager;
 import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.net.FakeServer;
@@ -34,6 +35,7 @@ import java.util.Map;
 public class DebugToolsFragment extends Fragment {
     private FragmentDebugToolsBinding binding;
     private ActivityResultLauncher<String[]> writeLauncher;
+    private ActivityResultLauncher<String[]> replayLauncher;
 
     private static final Object[][] SIMS = {
             {FakeServer.SIM_PRESCRIPTION, R.string.debug_sim_prescription},
@@ -51,6 +53,7 @@ public class DebugToolsFragment extends Fragment {
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         writeLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> seed());
+        replayLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> replay(true));
     }
 
     @Override
@@ -65,6 +68,11 @@ public class DebugToolsFragment extends Fragment {
         Context app = requireContext().getApplicationContext();
         binding.debugSeed.setOnClickListener(v -> writeLauncher.launch(DemoSeeder.writePermissions()));
         binding.debugUnseed.setOnClickListener(v -> CareLoopApp.io(() -> say(DemoSeeder.remove(app))));
+        binding.debugReplay.setEnabled(Replay.isAvailable());
+        binding.debugReplay.setOnClickListener(v -> {
+            if (binding.debugReplayHc.isChecked()) replayLauncher.launch(DemoSeeder.writePermissions());
+            else replay(false);
+        });
         binding.debugSync.setOnClickListener(v -> WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, true, true));
         FakeServer fake = ApiProvider.fake(app);
         for (Object[] sim : SIMS) {
@@ -101,6 +109,18 @@ public class DebugToolsFragment extends Fragment {
         CareLoopApp.io(() -> {
             say(DemoSeeder.seed(app));
             WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, false, false);
+        });
+    }
+
+    private void replay(boolean toHealthConnect) {
+        Context app = requireContext().getApplicationContext();
+        binding.debugReplay.setEnabled(false);
+        CareLoopApp.io(() -> {
+            say(Replay.run(app, toHealthConnect));
+            CareLoopApp.notifyChanged();
+            CareLoopApp.main(() -> {
+                if (binding != null) binding.debugReplay.setEnabled(true);
+            });
         });
     }
 

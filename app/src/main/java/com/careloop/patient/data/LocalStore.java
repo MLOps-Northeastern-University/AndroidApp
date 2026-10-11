@@ -96,6 +96,22 @@ public final class LocalStore {
         dao().putOutbox(r);
     }
 
+    /** Saves many items of one type in one transaction (a sync or an import can queue thousands). */
+    public void enqueueAll(String type, Map<String, JSONObject> byClientId) {
+        if (byClientId.isEmpty()) return;
+        List<OutboxRow> rows = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (Map.Entry<String, JSONObject> e : byClientId.entrySet()) {
+            OutboxRow r = new OutboxRow();
+            r.clientId = e.getKey();
+            r.type = type;
+            r.createdAtMs = now;
+            r.body = Sealed.seal(e.getValue());
+            rows.add(r);
+        }
+        dao().putOutboxAll(rows);
+    }
+
     /** The oldest items of a type. Items that cannot be opened any more are dropped. */
     public List<Item> pending(String type, int limit) {
         List<Item> out = new ArrayList<>();

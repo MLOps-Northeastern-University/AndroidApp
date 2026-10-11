@@ -319,6 +319,10 @@
     <string name="debug_hc">Health Connect</string>
     <string name="debug_seed">Write demo readings (last 2 days)</string>
     <string name="debug_unseed">Remove demo readings</string>
+    <string name="debug_replay">Synthetic week</string>
+    <string name="debug_replay_body">Eight days made by tools/make_replay.py: blood sugar from simglucose, with sleep, heart rate, steps, blood pressure, and weight. Day 8 is today. It includes a bad night, a high after a big dinner, and a low overnight.</string>
+    <string name="debug_replay_run">Replay the synthetic week</string>
+    <string name="debug_replay_hc">Write to Health Connect instead (for the emulator: other apps can see it)</string>
     <string name="debug_server">What the care team does (demo server)</string>
     <string name="debug_sim_prescription">Change the prescription</string>
     <string name="debug_sim_appointment">Move an appointment</string>

@@ -174,7 +174,9 @@ public final class SyncEngine {
     /** Saves readings on the phone and queues them. Used for device and manual readings alike. */
     public static void queueReadings(LocalStore store, List<Reading> readings) {
         store.saveReadings(readings);
-        for (Reading x : readings) store.enqueue(Outbox.READING, x.clientId, x.toJson());
+        java.util.Map<String, org.json.JSONObject> items = new java.util.LinkedHashMap<>();
+        for (Reading x : readings) items.put(x.clientId, x.toJson());
+        store.enqueueAll(Outbox.READING, items);
     }
 
     // ---- Push token (endpoint 4): after enroll and whenever Firebase gives a new one; retried each sync.
