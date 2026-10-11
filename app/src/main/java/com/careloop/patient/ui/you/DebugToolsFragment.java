@@ -135,7 +135,7 @@ public class DebugToolsFragment extends Fragment {
 
     private void say(String s) {
         CareLoopApp.main(() -> {
-            if (binding != null) Snackbar.make(binding.getRoot(), s, Snackbar.LENGTH_LONG).show();
+            if (binding != null) Snackbar.make(binding.getRoot(), s, Snackbar.LENGTH_LONG).setTextMaxLines(5).show();
         });
     }
 
