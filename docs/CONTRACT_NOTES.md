@@ -179,6 +179,8 @@ allow plain HTTP, and only to those local hosts.
   - privacy: no name, medicine, phone number, reading value, or message text in the database files
   - check-ins (one response per pack, safety rules most urgent first), missed doses, snooze, and an Espresso
     walk through the start of onboarding, and that a refresh keeps an alarm still waiting in its window
+- App JVM tests (3): the real HTTP transport against a local socket server: what it sends, 200 with an ETag,
+  304 and 204 with no body, and an error body with Retry-After.
 - `tools/check_contract.py`: static checks for the rules a compiler cannot see.
 - CI runs the unit tests, lint, both builds, and the checks on every push and pull request.
 
