@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 
 import com.careloop.patient.CareLoopApp;
+import com.careloop.patient.Prefs;
 import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.meds.Medicines;
 import com.careloop.patient.notify.Notifications;
@@ -18,6 +19,10 @@ public final class DoseActionReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        // A notification can outlive the enrollment (an old one tapped after Stop sharing): do nothing, so the
+        // deleted database is not opened again.
+        Prefs p = Prefs.get(context);
+        if (!p.isEnrolled() || p.isEnded()) return;
         String clientId = intent.getStringExtra(EXTRA_CLIENT_ID);
         if (clientId != null && ACTION_SNOOZE.equals(intent.getAction())) {
             Context app = context.getApplicationContext();
