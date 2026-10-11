@@ -318,4 +318,25 @@ public class SyncFlowTest {
         assertTrue(outcome == SyncEngine.ENDED || outcome == SyncEngine.NOT_ENROLLED);
         assertTrue(Prefs.get(app).isEnded());
     }
+
+    /** Work that reaches the store after the end (a reading saved as Stop sharing runs) is dropped, no crash. */
+    @Test public void nothingIsSavedAfterTheEnd() throws Exception {
+        Cleanup.run(app, Prefs.ENDED_BY_CARE_TEAM);
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        com.careloop.patient.CareLoopApp.io(() -> {
+            try {
+                com.careloop.patient.readings.ManualReadings.save(app, glucose(140));
+            } finally {
+                done.countDown();
+            }
+        });
+        assertTrue(done.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        try {
+            LocalStore.get(app).carePlan();
+            org.junit.Assert.fail("the store opened after the end");
+        } catch (com.careloop.patient.crypto.VaultShreddedException expected) {
+            // nothing may be kept after the end
+        }
+        assertFalse(app.getDatabasePath(Config.DB_NAME).exists());
+    }
 }

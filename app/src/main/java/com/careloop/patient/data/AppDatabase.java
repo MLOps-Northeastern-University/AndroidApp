@@ -7,6 +7,8 @@ import androidx.room.Room;
 import androidx.room.RoomDatabase;
 
 import com.careloop.patient.Config;
+import com.careloop.patient.Prefs;
+import com.careloop.patient.crypto.VaultShreddedException;
 
 /** The contract's local tables, plus local_readings (see docs/CONTRACT_NOTES.md). */
 @Database(entities = {OutboxRow.class, CarePlanRow.class, ModelRow.class, DoseRow.class, MessageRow.class,
@@ -22,6 +24,9 @@ public abstract class AppDatabase extends RoomDatabase {
             synchronized (AppDatabase.class) {
                 db = instance;
                 if (db == null) {
+                    // After the end of monitoring nothing is kept again: a screen that reloads late, or work that
+                    // was already running, would otherwise make a new database file after the clean-up.
+                    if (Prefs.get(ctx).isEnded()) throw new VaultShreddedException();
                     instance = db = Room.databaseBuilder(ctx.getApplicationContext(), AppDatabase.class, Config.DB_NAME)
                             .build();
                 }

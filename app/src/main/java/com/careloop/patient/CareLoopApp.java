@@ -4,9 +4,11 @@ import android.app.Application;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.lifecycle.MutableLiveData;
 
+import com.careloop.patient.crypto.VaultShreddedException;
 import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.net.FakeServer;
 import com.careloop.patient.notify.Notifications;
@@ -51,9 +53,25 @@ public class CareLoopApp extends Application {
         }
     }
 
-    public static void io(Runnable r) { IO.execute(r); }
-    public static void db(Runnable r) { DB.execute(r); }
-    public static void net(Runnable r) { NET.execute(r); }
+    public static void io(Runnable r) { IO.execute(guarded(r)); }
+    public static void db(Runnable r) { DB.execute(guarded(r)); }
+    public static void net(Runnable r) { NET.execute(guarded(r)); }
+
+    /**
+     * Monitoring can end while a task runs (a sync in the background, Stop sharing): the vault key is then gone
+     * and nothing may be saved. Such a task is dropped instead of crashing the app, and the screen moves to
+     * where it belongs.
+     */
+    private static Runnable guarded(Runnable r) {
+        return () -> {
+            try {
+                r.run();
+            } catch (VaultShreddedException e) {
+                Log.w(Config.TAG, "task dropped: the enrollment ended while it ran");
+                ENDED.postValue(true);
+            }
+        };
+    }
     public static void main(Runnable r) { MAIN.post(r); }
 
     public static void notifyChanged() { CHANGED.postValue(System.currentTimeMillis()); }

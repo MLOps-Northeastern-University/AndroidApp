@@ -30,6 +30,9 @@ public class MainActivity extends AppCompatActivity {
 
     private static final Set<Integer> TABS = new HashSet<>(Arrays.asList(R.id.todayFragment, R.id.medicinesFragment,
             R.id.careFragment, R.id.messagesFragment, R.id.youFragment));
+    private static final Set<Integer> ONBOARDING = new HashSet<>(Arrays.asList(R.id.welcomeFragment,
+            R.id.consentFragment, R.id.enrollFragment, R.id.confirmTeamFragment, R.id.healthAccessFragment,
+            R.id.notificationsFragment));
 
     private ActivityMainBinding binding;
     private NavController nav;
@@ -110,7 +113,9 @@ public class MainActivity extends AppCompatActivity {
         int here = cur == null ? 0 : cur.getId();
         if (p.isEnded()) {
             if (here != R.id.endedFragment) nav.navigate(R.id.action_global_ended);
-        } else if (!p.isEnrolled() && (TABS.contains(here) || here == R.id.endedFragment)) {
+        } else if (!p.isEnrolled() && !ONBOARDING.contains(here)) {
+            // Signed out in the background: leave any screen of the old enrollment, not only the tabs, so
+            // nothing there can try to save into the deleted data.
             nav.navigate(R.id.action_global_welcome);
         }
     }
