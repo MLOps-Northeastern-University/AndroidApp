@@ -8,13 +8,13 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
+import com.careloop.patient.ui.Nav;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.databinding.FragmentConfirmTeamBinding;
@@ -37,7 +37,7 @@ public class ConfirmTeamFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         binding.confirmYes.setEnabled(false);
         binding.confirmYes.setOnClickListener(v ->
-                NavHostFragment.findNavController(this).navigate(R.id.action_confirm_to_health_access));
+                Nav.go(this, R.id.action_confirm_to_health_access));
         binding.confirmNo.setOnClickListener(v -> askForget());
         android.content.Context app = requireContext().getApplicationContext();
         CareLoopApp.db(() -> {
@@ -77,7 +77,7 @@ public class ConfirmTeamFragment extends Fragment {
                     CareLoopApp.net(() -> {
                         Cleanup.run(app, Prefs.FORGOT_CODE);
                         CareLoopApp.main(() -> {
-                            if (binding != null) NavHostFragment.findNavController(this).navigate(R.id.action_global_welcome);
+                            if (binding != null) Nav.go(this, R.id.action_global_welcome);
                         });
                     });
                 })

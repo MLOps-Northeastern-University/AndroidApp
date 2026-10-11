@@ -8,10 +8,10 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.fragment.NavHostFragment;
 
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
+import com.careloop.patient.ui.Nav;
 import com.careloop.patient.databinding.FragmentWelcomeBinding;
 
 public class WelcomeFragment extends Fragment {
@@ -29,7 +29,7 @@ public class WelcomeFragment extends Fragment {
         boolean signedOut = Prefs.ENDED_SIGNED_OUT.equals(Prefs.get(requireContext()).endedReason());
         binding.welcomeSignedOutCard.setVisibility(signedOut ? View.VISIBLE : View.GONE);
         binding.welcomeStart.setOnClickListener(v ->
-                NavHostFragment.findNavController(this).navigate(R.id.action_welcome_to_consent));
+                Nav.go(this, R.id.action_welcome_to_consent));
     }
 
     @Override

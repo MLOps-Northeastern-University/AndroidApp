@@ -15,6 +15,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.careloop.patient.BuildConfig;
 import com.careloop.patient.R;
+import com.careloop.patient.ui.Nav;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.databinding.FragmentYouBinding;
 import com.careloop.patient.debugtools.DemoSeeder;
@@ -52,7 +53,7 @@ public class YouFragment extends Fragment {
             binding.stopSharing.setText(busy != null && busy ? R.string.you_stop_working : R.string.you_stop_button);
         });
         vm.stopped().observe(getViewLifecycleOwner(), done -> {
-            if (done != null && done) NavHostFragment.findNavController(this).navigate(R.id.action_global_ended);
+            if (done != null && done) Nav.go(this, R.id.action_global_ended);
         });
         vm.load();
     }

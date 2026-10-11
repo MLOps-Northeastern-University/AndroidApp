@@ -19,6 +19,7 @@ import com.google.android.material.timepicker.TimeFormat;
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
+import com.careloop.patient.ui.Nav;
 import com.careloop.patient.core.pack.SafetyRule;
 import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.core.plan.CarePlan;
@@ -213,7 +214,7 @@ public class ManualReadingFragment extends Fragment {
         }
         CareLoopApp.notifyChanged();
         if (!hits.isEmpty()) {
-            NavHostFragment.findNavController(this).navigate(R.id.action_manual_reading_to_help, HelpFragment.args(hits.get(0).id));
+            Nav.go(this, R.id.action_manual_reading_to_help, HelpFragment.args(hits.get(0).id));
             return;
         }
         Snackbar.make(requireActivity().findViewById(android.R.id.content), R.string.reading_saved, Snackbar.LENGTH_LONG).show();

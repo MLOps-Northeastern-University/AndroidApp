@@ -8,9 +8,9 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.fragment.NavHostFragment;
 
 import com.careloop.patient.R;
+import com.careloop.patient.ui.Nav;
 import com.careloop.patient.core.api.PatientRequest;
 import com.careloop.patient.databinding.FragmentEmergencyBinding;
 import com.careloop.patient.ui.Links;
@@ -29,8 +29,7 @@ public class EmergencyFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         binding.emergencyCall.setOnClickListener(v -> Links.dial(this, "911"));
-        binding.emergencyContinue.setOnClickListener(v -> NavHostFragment.findNavController(this)
-                .navigate(R.id.action_emergency_to_form, RequestFormFragment.args(PatientRequest.URGENT_APPOINTMENT)));
+        binding.emergencyContinue.setOnClickListener(v -> Nav.go(this, R.id.action_emergency_to_form, RequestFormFragment.args(PatientRequest.URGENT_APPOINTMENT)));
     }
 
     @Override

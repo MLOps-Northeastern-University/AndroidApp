@@ -25,6 +25,7 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.R;
+import com.careloop.patient.ui.Nav;
 import com.careloop.patient.checkin.CheckIns;
 import com.careloop.patient.core.pack.Answers;
 import com.careloop.patient.core.pack.CheckInResponse;
@@ -245,7 +246,7 @@ public class CheckInFragment extends Fragment {
         }
         CareLoopApp.notifyChanged();
         if (!hits.isEmpty()) {
-            NavHostFragment.findNavController(this).navigate(R.id.action_check_in_to_help, HelpFragment.args(hits.get(0).id));
+            Nav.go(this, R.id.action_check_in_to_help, HelpFragment.args(hits.get(0).id));
             return;
         }
         Snackbar.make(requireActivity().findViewById(android.R.id.content), R.string.checkin_thanks, Snackbar.LENGTH_LONG).show();

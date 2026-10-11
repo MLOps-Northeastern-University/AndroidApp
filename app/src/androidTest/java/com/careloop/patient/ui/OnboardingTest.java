@@ -80,4 +80,19 @@ public class OnboardingTest {
             onView(withId(R.id.confirm_yes)).check(matches(isDisplayed()));
         }
     }
+
+    /** Two taps that both run before the screen changes: the second is ignored instead of crashing the app. */
+    @Test public void aDoubleTapDoesNotCrash() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            waitFor(withId(R.id.welcome_start));
+            scenario.onActivity(a -> {
+                androidx.navigation.fragment.NavHostFragment host = (androidx.navigation.fragment.NavHostFragment)
+                        a.getSupportFragmentManager().findFragmentById(R.id.nav_host);
+                androidx.fragment.app.Fragment welcome = host.getChildFragmentManager().getPrimaryNavigationFragment();
+                Nav.go(welcome, R.id.action_welcome_to_consent);
+                Nav.go(welcome, R.id.action_welcome_to_consent);   // the second tap, from the consent screen
+            });
+            waitFor(withId(R.id.consent_agree));
+        }
+    }
 }

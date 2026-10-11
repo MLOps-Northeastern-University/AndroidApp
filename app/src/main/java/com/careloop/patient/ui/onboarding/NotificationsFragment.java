@@ -12,10 +12,10 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.fragment.NavHostFragment;
 
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
+import com.careloop.patient.ui.Nav;
 import com.careloop.patient.databinding.FragmentNotificationsBinding;
 import com.careloop.patient.sync.Onboarding;
 
@@ -49,7 +49,7 @@ public class NotificationsFragment extends Fragment {
         Context app = requireContext().getApplicationContext();
         Prefs.get(app).setOnboardingDone(true);
         Onboarding.finished(app);
-        NavHostFragment.findNavController(this).navigate(R.id.action_notifications_to_today);
+        Nav.go(this, R.id.action_notifications_to_today);
     }
 
     @Override

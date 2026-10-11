@@ -11,11 +11,11 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.android.material.color.MaterialColors;
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.R;
+import com.careloop.patient.ui.Nav;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.databinding.FragmentHealthAccessBinding;
@@ -68,7 +68,7 @@ public class HealthAccessFragment extends Fragment {
         });
         binding.accessOpenHc.setOnClickListener(v -> Links.openHealthConnect(this));
         binding.accessContinue.setOnClickListener(v ->
-                NavHostFragment.findNavController(this).navigate(R.id.action_health_access_to_notifications));
+                Nav.go(this, R.id.action_health_access_to_notifications));
         Context app = requireContext().getApplicationContext();
         CareLoopApp.db(() -> {
             CarePlan p = LocalStore.get(app).carePlan();

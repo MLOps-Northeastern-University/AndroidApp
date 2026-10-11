@@ -10,9 +10,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.navigation.fragment.NavHostFragment;
 
 import com.careloop.patient.R;
+import com.careloop.patient.ui.Nav;
 import com.careloop.patient.databinding.FragmentEnrollBinding;
 import com.careloop.patient.net.ApiProvider;
 
@@ -59,7 +59,7 @@ public class EnrollFragment extends Fragment {
             Integer res = vm.errorRes().getValue();
             if (res != null) binding.enrollCodeLayout.setError(getString(res));
         } else if (state == EnrollViewModel.SUCCESS) {
-            NavHostFragment.findNavController(this).navigate(R.id.action_enroll_to_confirm);
+            Nav.go(this, R.id.action_enroll_to_confirm);
         }
     }
 
