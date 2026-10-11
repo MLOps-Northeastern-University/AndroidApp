@@ -19,6 +19,7 @@ import com.google.android.material.timepicker.TimeFormat;
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
+import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.plan.Medicine;
 import com.careloop.patient.data.LocalStore;
@@ -103,7 +104,36 @@ public class MedicinesFragment extends Fragment {
             ItemHistoryDayBinding row = ItemHistoryDayBinding.inflate(inflater, binding.medsHistoryList, true);
             row.historyDay.setText(Format.dayDate(d.date));
             row.historyCounts.setText(getString(R.string.meds_history_counts, d.taken, d.total));
+            row.getRoot().setOnClickListener(v -> showDay(plan, d));
+            row.getRoot().setContentDescription(Format.dayDate(d.date) + ", "
+                    + getString(R.string.meds_history_counts, d.taken, d.total));
         }
+    }
+
+    /** One past day: each dose and what happened to it. */
+    private void showDay(CarePlan plan, MedicinesViewModel.Day d) {
+        StringBuilder sb = new StringBuilder();
+        ZoneId zone = ZoneId.systemDefault();
+        for (LocalStore.DoseEntry e : d.doses) {
+            Medicine m = plan.prescription.medicine(e.dose.medicineId);
+            String status;
+            if (Dose.TAKEN.equals(e.status) && e.recordedAt != null) {
+                status = getString(R.string.dose_status_taken, Format.time(e.recordedAt.atZone(zone).toLocalTime()));
+            } else if (Dose.SKIPPED.equals(e.status)) {
+                status = getString(R.string.dose_status_skipped);
+            } else if (Dose.MISSED.equals(e.status)) {
+                status = getString(R.string.meds_day_missed);
+            } else {
+                status = getString(R.string.meds_day_not_marked);
+            }
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(getString(R.string.meds_day_line, Format.time(e.dose.time), m == null ? e.dose.medicineId : m.name, status));
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(Format.dayDate(d.date))
+                .setMessage(sb)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private TextView note(int res) {

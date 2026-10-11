@@ -23,10 +23,12 @@ public class MedicinesViewModel extends AndroidViewModel {
         public final LocalDate date;
         public final int taken;
         public final int total;
-        Day(LocalDate date, int taken, int total) {
+        public final List<LocalStore.DoseEntry> doses;
+        Day(LocalDate date, int taken, int total, List<LocalStore.DoseEntry> doses) {
             this.date = date;
             this.taken = taken;
             this.total = total;
+            this.doses = doses;
         }
     }
 
@@ -59,7 +61,7 @@ public class MedicinesViewModel extends AndroidViewModel {
                 if (list.isEmpty()) continue;
                 int taken = 0;
                 for (LocalStore.DoseEntry e : list) if (Dose.TAKEN.equals(e.status)) taken++;
-                s.history.add(new Day(d, taken, list.size()));
+                s.history.add(new Day(d, taken, list.size(), list));
             }
             s.changed = store.medicinesChanged();
             state.postValue(s);

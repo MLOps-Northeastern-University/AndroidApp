@@ -122,6 +122,9 @@
     <string name="meds_prescribed_by">From %1$s, updated %2$s</string>
     <string name="meds_history">Last 7 days</string>
     <string name="meds_history_none">No doses yet.</string>
+    <string name="meds_day_line">%1$s  %2$s: %3$s</string>
+    <string name="meds_day_missed">Missed</string>
+    <string name="meds_day_not_marked">Not marked</string>
     <string name="meds_history_counts">Taken: %1$d of %2$d</string>
     <string name="meds_reminders_at">Reminders: %1$s</string>
     <string name="meds_reminder_moved">%1$s (reminder at %2$s)</string>
