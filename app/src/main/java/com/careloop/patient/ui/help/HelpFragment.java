@@ -6,6 +6,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -20,6 +21,9 @@ import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.databinding.FragmentHelpBinding;
 import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.ui.Links;
+import com.careloop.patient.ui.Nav;
+
+import java.util.List;
 
 /** Help for a matched safety rule. Works with no network: everything comes from the saved pack. */
 public class HelpFragment extends Fragment {
@@ -29,6 +33,21 @@ public class HelpFragment extends Fragment {
         Bundle b = new Bundle();
         b.putString(ARG_RULE, ruleId);
         return b;
+    }
+
+    /**
+     * After a check-in or a typed reading: opens Help for the most urgent matched rule from {@code from}. When
+     * that screen is gone (the patient pressed Home or rotated before the answer came) Help cannot open there,
+     * so the help notification comes instead of nothing. Returns false when no rule matched.
+     */
+    public static boolean open(Fragment from, Context app, List<SafetyRule> hits, @IdRes int action) {
+        if (hits.isEmpty()) return false;
+        if (!from.isAdded() || from.getView() == null || from.isStateSaved()) {
+            Notifications.showHelp(app, hits.get(0));
+        } else {
+            Nav.go(from, action, args(hits.get(0).id));
+        }
+        return true;
     }
 
     private FragmentHelpBinding binding;

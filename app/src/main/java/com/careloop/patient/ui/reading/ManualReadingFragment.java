@@ -19,9 +19,7 @@ import com.google.android.material.timepicker.TimeFormat;
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
-import com.careloop.patient.ui.Nav;
 import com.careloop.patient.core.pack.SafetyRule;
-import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.reading.ManualRanges;
 import com.careloop.patient.core.reading.Metric;
@@ -228,17 +226,9 @@ public class ManualReadingFragment extends Fragment {
     }
 
     private void done(Context app, List<SafetyRule> hits) {
-        if (binding == null || isStateSaved()) {
-            // The patient left the screen (Home, a rotation) before the answer came: Help cannot open here, so
-            // a matched rule comes as the help notification instead of being lost.
-            if (!hits.isEmpty()) Notifications.showHelp(app, hits.get(0));
-            return;
-        }
         CareLoopApp.notifyChanged();
-        if (!hits.isEmpty()) {
-            Nav.go(this, R.id.action_manual_reading_to_help, HelpFragment.args(hits.get(0).id));
-            return;
-        }
+        if (HelpFragment.open(this, app, hits, R.id.action_manual_reading_to_help)) return;
+        if (binding == null || isStateSaved()) return;
         Snackbar.make(requireActivity().findViewById(android.R.id.content), R.string.reading_saved, Snackbar.LENGTH_LONG).show();
         NavHostFragment.findNavController(this).popBackStack();
     }

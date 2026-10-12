@@ -5,7 +5,9 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
 import android.app.Activity;
@@ -98,5 +100,24 @@ public class HelpNotificationTest {
         tap.send();
         waitFor(withId(R.id.help_title));
         onView(withId(R.id.help_title)).check(matches(withText(rule.title)));
+    }
+
+    /** A check-in result for a screen the patient already left comes as the help notification, not nothing. */
+    @Test public void aResultForAScreenThatIsGoneComesAsTheNotification() {
+        app.getSystemService(NotificationManager.class).cancelAll();
+        com.careloop.patient.ui.checkin.CheckInFragment gone = new com.careloop.patient.ui.checkin.CheckInFragment();
+        assertTrue(com.careloop.patient.ui.help.HelpFragment.open(gone, app, java.util.Collections.singletonList(rule),
+                R.id.action_check_in_to_help));
+        boolean posted = false;
+        long until = SystemClock.uptimeMillis() + 5000;
+        while (!posted && SystemClock.uptimeMillis() < until) {
+            for (StatusBarNotification n : app.getSystemService(NotificationManager.class).getActiveNotifications()) {
+                if (n.getId() == Config.NOTIF_SAFETY) posted = true;
+            }
+            if (!posted) SystemClock.sleep(100);
+        }
+        assertTrue("no help notification", posted);
+        assertFalse(com.careloop.patient.ui.help.HelpFragment.open(gone, app, java.util.Collections.emptyList(),
+                R.id.action_check_in_to_help));
     }
 }
