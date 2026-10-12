@@ -339,4 +339,38 @@ public class SyncFlowTest {
         }
         assertFalse(app.getDatabasePath(Config.DB_NAME).exists());
     }
+
+    /** A process that dies between saving a reading and queueing it leaves neither, so the next read finds it. */
+    @Test public void aReadingIsSavedAndQueuedTogetherOrNotAtAll() {
+        LocalStore store = LocalStore.get(app);
+        Reading r = glucose(150);
+        java.util.Map<String, org.json.JSONObject> dies = new java.util.LinkedHashMap<String, org.json.JSONObject>() {
+            @Override public java.util.Set<java.util.Map.Entry<String, org.json.JSONObject>> entrySet() {
+                throw new IllegalStateException("the process dies between the two writes");
+            }
+        };
+        dies.put(r.clientId, r.toJson());
+        try {
+            store.saveAndQueueReadings(Collections.singletonList(r), dies);
+            org.junit.Assert.fail("the second write should have failed");
+        } catch (IllegalStateException expected) {
+            // as if the process died here
+        }
+        assertTrue(store.knownReadingIds(Collections.singletonList(r.clientId)).isEmpty());   // read again next time
+        assertFalse(waiting(store, r.clientId));
+    }
+
+    /** A token that cannot be read once, with the vault key still there, does not sign the patient out. */
+    @Test public void aTokenThatCannotBeReadOnceDoesNotSignOut() {
+        byte[] garbage = new byte[64];
+        new java.security.SecureRandom().nextBytes(garbage);
+        app.getSharedPreferences("careloop_token", Context.MODE_PRIVATE).edit()
+                .putString("token_ct", android.util.Base64.encodeToString(garbage, android.util.Base64.NO_WRAP)).commit();
+        assertNull(TokenStore.get(app));
+        assertFalse(TokenStore.goneForGood(app));
+        assertEquals(SyncEngine.RETRY, SyncEngine.run(app, new SyncEngine.Options()).outcome);
+        assertTrue(Prefs.get(app).isEnrolled());
+        assertFalse(Prefs.get(app).isEnded());
+        assertTrue(app.getDatabasePath(Config.DB_NAME).exists());
+    }
 }
