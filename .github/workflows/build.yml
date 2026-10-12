@@ -21,8 +21,8 @@ jobs:
 
       - uses: android-actions/setup-android@v3
 
-      - name: Android 16 (API 36) platform
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Android 17 (API 37) platform for compiling
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
 

@@ -30,12 +30,12 @@ public final class DoseRows {
         int color = MaterialColors.getColor(b.getRoot(), com.google.android.material.R.attr.colorOnSurfaceVariant);
         if (Dose.TAKEN.equals(e.status) && e.recordedAt != null) {
             status = ctx.getString(R.string.dose_status_taken, Format.time(e.recordedAt.atZone(ZoneId.systemDefault()).toLocalTime()));
-            color = MaterialColors.getColor(b.getRoot(), com.google.android.material.R.attr.colorPrimary);
+            color = MaterialColors.getColor(b.getRoot(), androidx.appcompat.R.attr.colorPrimary);
         } else if (Dose.SKIPPED.equals(e.status)) {
             status = ctx.getString(R.string.dose_status_skipped);
         } else if (Dose.MISSED.equals(e.status)) {
             status = ctx.getString(R.string.dose_status_missed);
-            color = MaterialColors.getColor(b.getRoot(), com.google.android.material.R.attr.colorError);
+            color = MaterialColors.getColor(b.getRoot(), androidx.appcompat.R.attr.colorError);
         }
         b.doseStatus.setVisibility(status == null ? View.GONE : View.VISIBLE);
         b.doseStatus.setText(status);

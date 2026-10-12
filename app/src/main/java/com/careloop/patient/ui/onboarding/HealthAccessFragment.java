@@ -122,7 +122,7 @@ public class HealthAccessFragment extends Fragment {
     }
 
     private void status(ItemAccessRowBinding row, boolean ok) {
-        int on = MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorPrimary);
+        int on = MaterialColors.getColor(binding.getRoot(), androidx.appcompat.R.attr.colorPrimary);
         int off = MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorOnSurfaceVariant);
         row.accessRowStatus.setText(ok ? R.string.access_allowed : R.string.access_not_allowed);
         row.accessRowStatus.setTextColor(ok ? on : off);

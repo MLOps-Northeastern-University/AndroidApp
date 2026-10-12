@@ -4,15 +4,15 @@ plugins {
 
 android {
     namespace = "com.careloop.patient"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.careloop.patient"
         minSdk = 36
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.careloop.patient.CareLoopTestRunner"
         val apiMode = (project.findProperty("careloopApiMode") as String?) ?: "fake"
         val apiBaseUrl = (project.findProperty("careloopApiBaseUrl") as String?) ?: "https://api.careloop.invalid"
         buildConfigField("String", "API_MODE", "\"$apiMode\"")
@@ -66,26 +66,27 @@ android {
 
 dependencies {
     implementation(project(":core"))
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.activity:activity:1.9.3")
-    implementation("androidx.fragment:fragment:1.8.5")
-    implementation("androidx.core:core:1.13.1")
-    implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.navigation:navigation-fragment:2.7.7")
-    implementation("androidx.navigation:navigation-ui:2.7.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-livedata:2.8.7")
-    implementation("androidx.room:room-runtime:2.7.2")
-    annotationProcessor("androidx.room:room-compiler:2.7.2")
-    implementation("androidx.work:work-runtime:2.9.1")
-    implementation("androidx.recyclerview:recyclerview:1.3.2")
-    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("androidx.activity:activity:1.13.0")
+    implementation("androidx.fragment:fragment:1.9.1")
+    implementation("androidx.core:core:1.19.1")
+    implementation("com.google.android.material:material:1.14.0")
+    implementation("androidx.navigation:navigation-fragment:2.10.2")
+    implementation("androidx.navigation:navigation-ui:2.10.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-livedata:2.11.0")
+    implementation("androidx.room:room-runtime:2.8.5")
+    annotationProcessor("androidx.room:room-compiler:2.8.5")
+    implementation("androidx.work:work-runtime:2.12.0")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
     // The on-device model: LiteRT's CompiledModel runs the .tflite file the API assigns.
     implementation("com.google.ai.edge.litert:litert:2.3.0")
     implementation(platform("com.google.firebase:firebase-bom:35.0.0"))
     implementation("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.work:work-testing:2.12.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
 }

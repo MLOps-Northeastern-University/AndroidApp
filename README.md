@@ -61,8 +61,10 @@ URLs. Details, and every choice the contract left to the app, are in
 
 ## Build and run
 
-Needs Android Studio (for its JDK), the Android 16 (API 36) SDK, and a phone or emulator on Android 16 or
-later, with Health Connect.
+Needs Android Studio (for its JDK 21), the Android 17 (API 37) SDK platform to compile against, and a phone or
+emulator on Android 16 or later, with Health Connect. The build uses Gradle 9.8 and Android Gradle plugin 9.4.
+The app targets API 37 (Android 17). On Android 17, reaching a server on the local network (for example
+`10.0.2.2` from an emulator) needs the `ACCESS_LOCAL_NETWORK` permission; the built-in demo server and Cloud Run do not.
 
 ```
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
@@ -132,7 +134,9 @@ on every push and pull request.
 python3 tools/check_contract.py
 ```
 
-Instrumented tests run on a device with the demo server. The API tests check the headers on every call,
+Instrumented tests run on a device with the demo server. Their runner (`CareLoopTestRunner`) gives WorkManager a test instance, so the
+app's own background syncs never start during a test and race its setup; the tests drive the sync engine
+themselves. The API tests check the headers on every call,
 ETags and 304, reject codes, 413, 401 UNAUTHORIZED and ENROLLMENT_ENDED, 422, repeated requests, and the model
 file's sha256. The sync tests check that the outbox survives a failed sync and is then sent once, that the end
 of monitoring deletes everything, and that no name, medicine, phone number, reading value, or message text can

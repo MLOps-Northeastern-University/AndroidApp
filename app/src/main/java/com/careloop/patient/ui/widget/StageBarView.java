@@ -31,7 +31,7 @@ public class StageBarView extends View {
     /** The colours, in the same order, for the legend under the bar. */
     public static int[] colors(View v) {
         return new int[] {
-                MaterialColors.getColor(v, com.google.android.material.R.attr.colorPrimary),
+                MaterialColors.getColor(v, androidx.appcompat.R.attr.colorPrimary),
                 MaterialColors.getColor(v, com.google.android.material.R.attr.colorPrimaryContainer),
                 MaterialColors.getColor(v, com.google.android.material.R.attr.colorTertiary),
                 MaterialColors.getColor(v, com.google.android.material.R.attr.colorOutlineVariant)};

@@ -125,9 +125,9 @@ public class CareFragment extends Fragment {
     private String statusLabel(String status) { return getString(statusLabelRes(status)); }
 
     private static int statusColor(String status) {
-        if (LocalStore.REQUEST_NOT_SENT.equals(status)) return com.google.android.material.R.attr.colorError;
+        if (LocalStore.REQUEST_NOT_SENT.equals(status)) return androidx.appcompat.R.attr.colorError;
         if (PatientRequest.SCHEDULED.equals(status) || PatientRequest.CALLED_BACK.equals(status)) {
-            return com.google.android.material.R.attr.colorPrimary;
+            return androidx.appcompat.R.attr.colorPrimary;
         }
         return com.google.android.material.R.attr.colorOnSurfaceVariant;
     }
