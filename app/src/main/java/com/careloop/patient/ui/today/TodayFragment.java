@@ -42,6 +42,7 @@ import com.careloop.patient.ui.care.AppointmentRows;
 import com.careloop.patient.databinding.ItemMessageBinding;
 import com.careloop.patient.ui.messages.MessagesFragment;
 import com.careloop.patient.ui.meds.DoseRows;
+import com.careloop.patient.readings.ManualReadings;
 import com.careloop.patient.sync.WorkScheduler;
 import com.careloop.patient.ui.Format;
 import com.careloop.patient.ui.Links;
@@ -122,9 +123,11 @@ public class TodayFragment extends Fragment {
         renderMedicines(s);
         renderCheckIn(s);
         renderAppointment(s);
+        binding.addReading.setVisibility(ManualReadings.offered(plan) ? View.VISIBLE : View.GONE);
         renderLatest(s.latest);
         renderSleep(s.sleep);
         renderDay(s.plan, s.day);
+        renderWatch(s);
         binding.todayMessages.setVisibility(s.messages.isEmpty() ? View.GONE : View.VISIBLE);
         binding.todayMessagesList.removeAllViews();
         for (LocalStore.MessageEntry e : s.messages) {
@@ -301,6 +304,22 @@ public class TodayFragment extends Fragment {
         return sb;
     }
 
+    /** The watch's wrist movement today: minutes worn, and when the newest data came, or what to do when none has. */
+    private void renderWatch(TodayViewModel.State s) {
+        binding.watchCard.setVisibility(s.watch ? View.VISIBLE : View.GONE);
+        if (!s.watch) return;
+        String wrist = Format.wrist(requireContext(), s.plan.settings.watch.wrist);
+        if (s.watchLastEnd == null) {
+            binding.watchWorn.setText(getString(R.string.watch_none_yet, wrist));
+            binding.watchLast.setText(getString(R.string.watch_hours, Format.time(s.plan.settings.watch.from),
+                    Format.time(s.plan.settings.watch.to)));
+            return;
+        }
+        binding.watchWorn.setText(getString(R.string.watch_worn_today, Format.duration(requireContext(), s.watchWornMinutes)));
+        binding.watchLast.setText(getString(R.string.watch_last_data,
+                Format.time(s.watchLastEnd.atZone(java.time.ZoneId.systemDefault()).toLocalTime())));
+    }
+
     private void renderDay(CarePlan plan, DaySummary d) {
         boolean show = d != null && (d.hasHeart() || d.steps > 0);
         binding.dayCard.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -351,6 +370,7 @@ public class TodayFragment extends Fragment {
                 case DataCheck.BACKGROUND_OFF: sb.append(getString(R.string.check_background_off)); fixable = true; break;
                 case DataCheck.BATTERY_RESTRICTED: sb.append(getString(R.string.check_battery)); break;
                 case DataCheck.WATCH_SILENT: sb.append(getString(R.string.check_watch_silent)); break;
+                case DataCheck.NO_WATCH_MOVEMENT: sb.append(getString(R.string.check_no_watch_movement)); break;
                 default: break;
             }
         }

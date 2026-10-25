@@ -21,7 +21,7 @@
     <!-- Onboarding: consent -->
     <string name="consent_title">Before you start</string>
     <string name="consent_what_title">What is shared</string>
-    <string name="consent_what_body">The readings your care plan needs from Health Connect (for example steps, heart rate, sleep, or blood sugar), readings you type in, your check-in answers, the medicines you mark as taken or skipped, your requests, and what the app\'s risk model saw and said.</string>
+    <string name="consent_what_body">The readings your care plan needs from Health Connect (for example steps, heart rate, sleep, or blood sugar), wrist movement from your watch if your care plan uses one, readings you type in, your check-in answers, the medicines you mark as taken or skipped, your requests, and what the app\'s risk model saw and said.</string>
     <string name="consent_who_title">Who sees it</string>
     <string name="consent_who_body">Only the care team at the clinic that gave you your code. The next screens show their names.</string>
     <string name="consent_until_title">Until when</string>
@@ -34,7 +34,7 @@
     <string name="enroll_title">Enter your code</string>
     <string name="enroll_body">Your clinic printed a code on your discharge paper.</string>
     <string name="enroll_hint">Code</string>
-    <string name="enroll_helper_demo">Demo code: DEMO-CARE</string>
+    <string name="enroll_helper_demo">Demo codes: DEMO-PARK (Parkinson\'s) or DEMO-CARE (diabetes and blood pressure)</string>
     <string name="enroll_submit">Continue</string>
     <string name="enroll_error_empty">Enter the code from your discharge paper.</string>
     <string name="enroll_error_code">Check the code on your discharge paper, or call the clinic.</string>
@@ -50,6 +50,8 @@
     <string name="confirm_no">This is not my care team</string>
     <string name="confirm_no_title">Call the clinic</string>
     <string name="confirm_no_body">Your code may be wrong. The app will forget it. Call %1$s for the right code.</string>
+    <string name="confirm_no_body_unset">Your code may be wrong. The app will forget it. Call the clinic for the right code.</string>
+    <string name="care_team_not_set">Your care team is not added yet. Call the clinic number on your discharge sheet.</string>
     <string name="confirm_no_ok">Forget this code</string>
 
     <!-- Onboarding: Health Connect -->
@@ -112,6 +114,18 @@
     <string name="check_background_off">Reading while the app is closed is turned off, so readings arrive only when you open the app.</string>
     <string name="check_battery">Battery saver limits this app. Readings may arrive late.</string>
     <string name="check_watch_silent">No readings from your watch or phone in the last day. Check that it is on and syncing to Health Connect.</string>
+    <!-- The watch's wrist movement (plans that record the watch) -->
+    <string name="watch_title">Your watch</string>
+    <string name="watch_worn_today">Worn %1$s today</string>
+    <string name="watch_last_data">Newest movement data: %1$s</string>
+    <string name="watch_none_yet">No movement data from your watch yet today. Wear it on %1$s.</string>
+    <string name="watch_hours">It records from %1$s to %2$s.</string>
+    <string name="watch_confirm">Your care plan uses your watch. Wear it on %1$s, from %2$s to %3$s, and open CareLoop on the watch.</string>
+    <string name="wrist_left">your left wrist</string>
+    <string name="wrist_right">your right wrist</string>
+    <string name="wrist_most_affected">the wrist on the side your symptoms affect most</string>
+    <string name="wrist_least_affected">the wrist on the side your symptoms affect least</string>
+    <string name="check_no_watch_movement">No movement data from your watch in the last 2 hours. Wear the watch, open CareLoop on it, and keep it near your phone.</string>
     <string name="check_fix">Fix in Health Connect</string>
 
     <!-- Medicines -->
@@ -120,6 +134,9 @@
     <string name="meds_none_today">No medicines today.</string>
     <string name="meds_prescription">Your prescription</string>
     <string name="meds_prescribed_by">From %1$s, updated %2$s</string>
+    <!-- The Backend sends no prescriber or date: these are used then. -->
+    <string name="meds_prescribed_by_no_date">From %1$s</string>
+    <string name="meds_prescribed_by_team">From your care team</string>
     <string name="meds_history">Last 7 days</string>
     <string name="meds_history_none">No doses yet.</string>
     <string name="meds_day_line">%1$s  %2$s: %3$s</string>
@@ -145,6 +162,8 @@
     <string name="meds_changed_banner">Your care team updated your prescription. See what is different.</string>
     <string name="meds_changed_open">See what changed</string>
     <string name="meds_changed_by">%1$s updated your prescription on %2$s.</string>
+    <string name="meds_changed_by_no_date">%1$s updated your prescription.</string>
+    <string name="meds_changed_by_team">Your care team updated your prescription.</string>
     <string name="meds_changed_footer">Your reminders already follow the new prescription. Call your care team if anything is unclear.</string>
     <string name="meds_changed_ok">Got it</string>
     <string name="meds_changed_call">Call the clinic</string>
@@ -175,6 +194,13 @@
     <string name="checkin_number_value">Your answer: %1$s</string>
     <string name="checkin_text_hint">Type your answer</string>
     <string name="checkin_none_option">None</string>
+    <!-- scale_0_3 questions: 0 to 3 -->
+    <string name="checkin_scale_0">None</string>
+    <string name="checkin_scale_1">A little</string>
+    <string name="checkin_scale_2">Some</string>
+    <string name="checkin_scale_3">A lot</string>
+    <string name="checkin_yes">Yes</string>
+    <string name="checkin_no">No</string>
     <string name="checkin_thanks">Thank you. Your answers will be sent to your care team.</string>
     <string name="checkin_no_questions">Your care plan has no questions right now.</string>
     <string name="today_checkin_title">Check-in</string>
@@ -268,6 +294,7 @@
     <string name="help_info_body">Your care plan has advice for this reading.</string>
     <string name="help_call_911">Call 911</string>
     <string name="help_call_team">Call %1$s</string>
+    <string name="help_call_team_unset">Call the clinic number on your discharge sheet.</string>
     <string name="help_ok">I understand</string>
     <string name="help_hours">Clinic hours: %1$s</string>
     <string name="help_note">CareLoop is not an emergency service and cannot call for you.</string>
@@ -360,7 +387,9 @@
     <string name="you_none">Not set</string>
     <string name="you_shared_title">What is shared</string>
     <string name="you_shared_until">With %1$s\'s team at %2$s, until %3$s.</string>
+    <string name="you_shared_until_unset">With your care team, until %1$s.</string>
     <string name="you_shared_item">• %1$s</string>
+    <string name="you_shared_watch">Wrist movement from your watch, during its recording hours</string>
     <string name="you_shared_more">Also shared: readings you type in, check-in answers, medicines taken or skipped, requests, and model results.</string>
     <string name="you_hc">Health Connect access</string>
     <string name="you_notifications">Notification settings</string>
@@ -368,6 +397,7 @@
     <string name="you_stop_body">Your care team stops getting your data, and everything this app saved is deleted now. Talk to them first if you are not sure.</string>
     <string name="you_stop_button">Stop sharing</string>
     <string name="you_stop_confirm_title">Stop sharing with %1$s?</string>
+    <string name="you_stop_confirm_title_unset">Stop sharing with your care team?</string>
     <string name="you_stop_confirm_body">This cannot be undone. You would need a new code from the clinic to start again.</string>
     <string name="you_stop_working">Stopping</string>
     <string name="you_version">CareLoop %1$s, API mode: %2$s</string>
@@ -383,6 +413,11 @@
     <string name="debug_replay_body">Eight days made by tools/make_replay.py: blood sugar from simglucose, with sleep, heart rate, steps, blood pressure, and weight. Day 8 is today. It includes a bad night, a high after a big dinner, and a low overnight.</string>
     <string name="debug_replay_run">Replay the synthetic week</string>
     <string name="debug_replay_hc">Write to Health Connect instead (for the emulator: other apps can see it)</string>
+    <string name="debug_watch">Watch (Parkinson\'s)</string>
+    <string name="debug_watch_body">Wrist movement as the watch sends it, for a plan that records the watch. Synthetic: the last 2 hours at the plan\'s rate, with sitting, walking, 12 minutes off the wrist, and a tremor that grows before each levodopa dose. Phone: the phone\'s own accelerometer for 2 minutes; keep the app open.</string>
+    <string name="debug_watch_synthetic">Make 2 hours of watch data</string>
+    <string name="debug_watch_phone">Record the phone\'s motion for 2 minutes</string>
+    <string name="debug_watch_recording">Recording the phone\'s motion for 2 minutes…</string>
     <string name="debug_server">What the care team does (demo server)</string>
     <string name="debug_sim_prescription">Change the prescription</string>
     <string name="debug_sim_appointment">Move an appointment</string>

@@ -20,10 +20,10 @@ import androidx.fragment.app.Fragment;
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Config;
 import com.careloop.patient.R;
-import com.careloop.patient.crypto.TokenStore;
 import com.careloop.patient.databinding.FragmentLabPdfBinding;
 import com.careloop.patient.net.ApiException;
 import com.careloop.patient.net.ApiProvider;
+import com.careloop.patient.net.PatientAuth;
 
 import java.io.File;
 import java.io.IOException;
@@ -77,7 +77,7 @@ public class LabPdfFragment extends Fragment {
         CareLoopApp.net(() -> {
             List<Bitmap> pages = new ArrayList<>();
             try {
-                String token = TokenStore.get(app);
+                String token = PatientAuth.token(app);
                 if (token == null) throw new ApiException(401, null, "no token", -1);
                 ApiProvider.get(app).downloadLabFile(token, id, target);
                 try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(target, ParcelFileDescriptor.MODE_READ_ONLY);

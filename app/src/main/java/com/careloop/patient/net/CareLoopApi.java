@@ -1,13 +1,15 @@
 package com.careloop.patient.net;
 
 import android.net.Uri;
-import android.os.Build;
 
 import com.careloop.patient.core.api.ApiError;
 import com.careloop.patient.core.api.Bodies;
 import com.careloop.patient.core.api.PatientRequest;
 import com.careloop.patient.core.api.UploadResult;
+import com.careloop.patient.core.api.Uploads;
+import com.careloop.patient.core.plan.BackendPlan;
 import com.careloop.patient.core.sync.Outbox;
+import com.careloop.patient.core.watch.WatchUpload;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -17,18 +19,26 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The 17 calls of the Mednova Android contract, version 1. Every call sends the contract headers. Errors come
- * back as ApiException with the status and the contract code; the caller decides what to do with
- * core.sync.CallOutcome. Nothing here logs a body.
+ * The 17 calls of the Mednova Android contract, version 1, in the Backend's shapes where the Backend has the call
+ * (enroll, care plan, push token, responses, doses) and in the contract's shapes for the others. Every call sends
+ * the contract headers. Errors come back as ApiException with the status and a contract code (mapped from the
+ * Backend's messages by ApiError); the caller decides what to do with core.sync.CallOutcome. Nothing here logs a
+ * body.
  */
 public final class CareLoopApi {
+    /** Makes a new ID token after a 401, for a token that ran out. */
+    public interface TokenRefresher { String refreshed(); }
+
     private final Transport transport;
     private final String appVersion;
+    private volatile TokenRefresher refresher;
 
     public CareLoopApi(Transport transport, String appVersion) {
         this.transport = transport;
@@ -36,6 +46,8 @@ public final class CareLoopApi {
     }
 
     public String appVersion() { return appVersion; }
+
+    public void setTokenRefresher(TokenRefresher r) { refresher = r; }
 
     /** A GET answered with ETag support. {@code body} is null on 304. */
     public static final class Fetched {
@@ -48,20 +60,28 @@ public final class CareLoopApi {
         public boolean unchanged() { return body == null; }
     }
 
-    // 1
-    public Bodies.EnrollResult enroll(String code) throws ApiException {
+    // 1. With the ID token of the Firebase sign-in (PatientAuth.signIn) that the code links to the patient.
+    public Bodies.EnrollResult enroll(String idToken, String code) throws ApiException {
         try {
-            JSONObject body = Bodies.enroll(code, Build.VERSION.RELEASE, appVersion);
-            return Bodies.EnrollResult.parse(json(call("POST", "/v1/enroll", null, body, null)));
+            return Bodies.EnrollResult.parse(json(call("POST", "/v1/enroll", idToken, Bodies.enroll(code), null)));
         } catch (JSONException e) {
             throw bad();
         }
     }
 
-    // 2
+    // 2. The Backend's answer comes back in the app's care plan shape (BackendPlan).
     public Fetched getCarePlan(String token, String etag) throws ApiException {
         Transport.Response r = call("GET", "/v1/me/care-plan", token, null, etag);
-        return r.status == 304 ? new Fetched(null, etag) : new Fetched(json(r), r.header("ETag"));
+        if (r.status == 304) return new Fetched(null, etag);
+        JSONObject body = json(r);
+        if (BackendPlan.isBackendShape(body)) {
+            try {
+                body = BackendPlan.toAppShape(body, ZoneId.systemDefault(), Instant.now());
+            } catch (JSONException e) {
+                throw bad();
+            }
+        }
+        return new Fetched(body, r.header("ETag"));
     }
 
     // 3
@@ -78,7 +98,8 @@ public final class CareLoopApi {
         }
     }
 
-    // 5, 6, 7, 17
+    // 5, 6, 7, 17. Items the Backend does not store (skipped and missed doses) are not sent; with nothing left,
+    // there is no call, and every item counts as accepted.
     public UploadResult upload(String token, String outboxType, JSONArray items) throws ApiException {
         String path;
         switch (outboxType) {
@@ -89,11 +110,17 @@ public final class CareLoopApi {
             default: throw new IllegalArgumentException("not an upload type");
         }
         try {
-            JSONObject body = new JSONObject().put(Outbox.bodyKey(outboxType), items);
+            JSONObject body = Uploads.body(outboxType, items);
+            if (body == null) return new UploadResult(items.length(), Collections.<UploadResult.Rejection>emptyList());
             return UploadResult.parse(json(call("POST", path, token, body, null)));
         } catch (JSONException e) {
             throw bad();
         }
+    }
+
+    // Not in the contract or the Backend yet: one wrist movement chunk (core/watch/WatchUpload has the shape).
+    public UploadResult uploadWatchChunk(String token, JSONObject body) throws ApiException {
+        return UploadResult.parse(json(call("POST", WatchUpload.PATH, token, body, null)));
     }
 
     // 8
@@ -157,6 +184,26 @@ public final class CareLoopApi {
 
     private Transport.Response call(String method, String path, String token, JSONObject body, String etag)
             throws ApiException {
+        Transport.Response r = send(method, path, token, body, etag);
+        TokenRefresher refresh = refresher;
+        if (r.status == 401 && token != null && refresh != null) {
+            // An ID token lasts an hour. One that ran out during a sync is not a sign-out: try once with a new one.
+            String fresh = refresh.refreshed();
+            if (fresh != null && !fresh.equals(token)) r = send(method, path, fresh, body, etag);
+        }
+        if (r.status >= 200 && r.status < 300 || r.status == 304) return r;
+        String code = null;
+        try {
+            ApiError err = ApiError.parse(new JSONObject(new String(r.body, StandardCharsets.UTF_8)));
+            code = err.code;
+        } catch (JSONException ignored) {
+            // Not an error body we know (a proxy page, a cold start). The status is enough.
+        }
+        throw new ApiException(r.status, code, "HTTP " + r.status, retryAfter(r));
+    }
+
+    private Transport.Response send(String method, String path, String token, JSONObject body, String etag)
+            throws ApiException {
         Map<String, String> h = new HashMap<>();
         h.put("Accept", "application/json");
         h.put("X-App-Version", appVersion);
@@ -168,21 +215,11 @@ public final class CareLoopApi {
             h.put("Content-Type", "application/json");
             bytes = body.toString().getBytes(StandardCharsets.UTF_8);
         }
-        Transport.Response r;
         try {
-            r = transport.send(new Transport.Request(method, path, h, bytes));
+            return transport.send(new Transport.Request(method, path, h, bytes));
         } catch (IOException e) {
             throw new ApiException(ApiException.NO_RESPONSE, null, "no response", -1);
         }
-        if (r.status >= 200 && r.status < 300 || r.status == 304) return r;
-        String code = null;
-        try {
-            ApiError err = ApiError.parse(new JSONObject(new String(r.body, StandardCharsets.UTF_8)));
-            code = err.code;
-        } catch (JSONException ignored) {
-            // Not the contract shape (a proxy page, a cold start). The status is enough.
-        }
-        throw new ApiException(r.status, code, "HTTP " + r.status, retryAfter(r));
     }
 
     private static long retryAfter(Transport.Response r) {

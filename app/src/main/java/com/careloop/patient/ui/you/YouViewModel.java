@@ -17,6 +17,7 @@ import com.careloop.patient.crypto.TokenStore;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.net.ApiException;
 import com.careloop.patient.net.ApiProvider;
+import com.careloop.patient.net.PatientAuth;
 import com.careloop.patient.privacy.Cleanup;
 import com.careloop.patient.sync.WorkScheduler;
 
@@ -46,7 +47,7 @@ public class YouViewModel extends AndroidViewModel {
         stopping.setValue(true);
         Application app = getApplication();
         CareLoopApp.net(() -> {
-            String token = TokenStore.get(app);
+            String token = PatientAuth.token(app);
             boolean done = token == null;
             if (token != null) {
                 try {

@@ -13,7 +13,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.careloop.patient.Config;
 import com.careloop.patient.Prefs;
-import com.careloop.patient.core.api.Bodies;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.reading.ClientIds;
 import com.careloop.patient.core.reading.Metric;
@@ -54,11 +53,7 @@ public class SyncFlowTest {
         fake = ApiProvider.fake(app);
         fake.setOffline(false);
         fake.setServerErrors(false);
-        Bodies.EnrollResult r = ApiProvider.get(app).enroll("DEMO-CARE");
-        TokenStore.save(app, r.patientToken);
-        LocalStore.get(app).saveCarePlan(r.carePlanJson, null);
-        CarePlan plan = r.carePlan;
-        Prefs.get(app).setEnrolled(plan.monitoring.startDate, plan.monitoring.endDate);
+        CarePlan plan = Enrollment.run(app, "DEMO-CARE");   // signs in, enrolls, saves the plan
         Prefs.get(app).setOnboardingDone(true);
     }
 
@@ -166,7 +161,8 @@ public class SyncFlowTest {
             }
             return server.send(r);
         }, "1.0.0");
-        String token = api.enroll("DEMO-CARE").patientToken;
+        String token = server.signInAnonymously();
+        api.enroll(token, "DEMO-CARE");
         LocalStore store = LocalStore.get(app);
         boolean shown = false;
         synchronized (SyncEngine.class) {
@@ -191,7 +187,7 @@ public class SyncFlowTest {
         assertTrue("the first message was saved without a notification", shown);
     }
 
-    /** A plan the parser rejects (here end_date: null) keeps the plan on the phone and does not stop the sync. */
+    /** A plan the parser rejects (here a dose time "8:00") keeps the plan on the phone and does not stop the sync. */
     @Test public void aPlanThatDoesNotParseKeepsTheOldOne() throws Exception {
         String file = "bad_plan_server.json";
         new java.io.File(app.getFilesDir(), file).delete();
@@ -199,12 +195,12 @@ public class SyncFlowTest {
         com.careloop.patient.net.CareLoopApi api = new com.careloop.patient.net.CareLoopApi(r -> {
             com.careloop.patient.net.Transport.Response resp = server.send(r);
             if (!r.path.startsWith("/v1/me/care-plan") || resp.status != 200) return resp;
-            String body = new String(resp.body, java.nio.charset.StandardCharsets.UTF_8)
-                    .replaceAll("\"end_date\"\\s*:\\s*\"[0-9-]+\"", "\"end_date\":null");
+            String body = new String(resp.body, java.nio.charset.StandardCharsets.UTF_8).replace("\"08:00\"", "\"8:00\"");
             return new com.careloop.patient.net.Transport.Response(200, resp.headers,
                     body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }, "1.0.0");
-        String token = api.enroll("DEMO-CARE").patientToken;
+        String token = server.signInAnonymously();
+        api.enroll(token, "DEMO-CARE");
         LocalStore store = LocalStore.get(app);
         CarePlan before = store.carePlan();
         assertTrue(before == SyncEngine.fetchCarePlan(app, api, token, store, before));
@@ -212,8 +208,12 @@ public class SyncFlowTest {
         new java.io.File(app.getFilesDir(), file).delete();
     }
 
-    /** Taken is on its way when the patient taps Skip: Skip stays queued, is sent next, and the server keeps it. */
-    @Test public void aChangeMadeWhileASendIsOnItsWayIsSentNext() throws Exception {
+    /**
+     * Taken is on its way when the patient taps Skip: Skip stays queued (the row changed while it was sent), then
+     * leaves the outbox without a call, because the Backend stores taken doses only. The server keeps taken and
+     * the phone keeps skipped, until the Backend can store a dose's status.
+     */
+    @Test public void aSkipMadeWhileTakenIsOnItsWayStaysOnThePhone() throws Exception {
         String file = "in_flight_server.json";
         new java.io.File(app.getFilesDir(), file).delete();
         FakeServer server = new FakeServer(app, file);
@@ -226,8 +226,11 @@ public class SyncFlowTest {
             }
             return server.send(r);
         }, "1.0.0");
-        String token = api.enroll("DEMO-CARE").patientToken;
+        String token = server.signInAnonymously();
+        api.enroll(token, "DEMO-CARE");
         LocalStore store = LocalStore.get(app);
+        // This server's patient has its own medicine ids, and the Backend takes doses of its own medicines only.
+        store.saveCarePlan(api.getCarePlan(token, null).body, null);
         com.careloop.patient.meds.Medicines.refresh(app, store.carePlan());
         LocalStore.DoseEntry dose = null;
         for (LocalStore.DoseEntry e : store.doses(Instant.now(), Instant.now().plus(java.time.Duration.ofDays(2)))) {
@@ -241,7 +244,7 @@ public class SyncFlowTest {
             SyncEngine.sendOutbox(app, api, token, store);
         }
         new java.io.File(app.getFilesDir(), file).delete();
-        assertEquals("skipped", server.doseStatus(id));
+        assertEquals("taken", server.doseStatus(id));
         assertTrue(store.pending(com.careloop.patient.core.sync.Outbox.DOSE, 500).isEmpty());
     }
 

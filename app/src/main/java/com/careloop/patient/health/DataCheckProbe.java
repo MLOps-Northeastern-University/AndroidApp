@@ -7,13 +7,14 @@ import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.reading.DataCheck;
 import com.careloop.patient.core.reading.Reading;
 import com.careloop.patient.data.LocalStore;
+import com.careloop.patient.watch.WatchChunks;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Gathers the inputs for core DataCheck on the phone. Blocking: run off the main thread. */
+/** Gathers the inputs for core DataCheck on the phone, and from the watch. Blocking: run off the main thread. */
 public final class DataCheckProbe {
     private DataCheckProbe() {}
 
@@ -36,6 +37,14 @@ public final class DataCheckProbe {
             if (newest == null || r.time.isAfter(newest)) newest = r.time;
         }
         in.lastWearableReading = newest;
+        in.watchWanted = plan.wantsWatch();
+        if (in.watchWanted) {
+            // Expect data only after the watch has recorded for a while today.
+            java.time.LocalTime t = java.time.LocalTime.now();
+            in.watchRecordingNow = plan.settings.watch.recordsAt(t)
+                    && plan.settings.watch.recordsAt(t.minus(DataCheck.WATCH_MOVEMENT_SILENT_AFTER));
+            in.lastWatchChunk = WatchChunks.lastChunkEnd(app);
+        }
         return DataCheck.find(in);
     }
 }

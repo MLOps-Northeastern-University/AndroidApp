@@ -13,15 +13,18 @@ import com.careloop.patient.crypto.VaultCipher;
 import com.careloop.patient.data.AppDatabase;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.health.HealthPerms;
+import com.careloop.patient.net.PatientAuth;
 import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.sync.SyncEngine;
+import com.careloop.patient.watch.WatchLink;
 
 import java.io.File;
 
 /**
- * Deletes everything the app holds about the patient. Used for Stop sharing, for the end of monitoring
- * (the window passed, an enrollment_ended push, or 401 ENROLLMENT_ENDED), for 401 UNAUTHORIZED, and when the
- * patient says the care team shown after enroll is not theirs.
+ * Deletes everything the app holds about the patient, and the Firebase sign-in. Used for Stop sharing, for the end
+ * of monitoring (the window passed, an enrollment_ended push, or ENROLLMENT_ENDED), for a sign-in the API no
+ * longer accepts (401, or 403 NOT_ENROLLED), and when the patient says the care team shown after enroll is not
+ * theirs.
  */
 public final class Cleanup {
     private Cleanup() {}
@@ -53,9 +56,12 @@ public final class Cleanup {
             Log.e(Config.TAG, "key delete failed");
         }
         TokenStore.clear(app);
+        PatientAuth.signOut(app);   // the Firebase user is deleted, so no new token for it can be made
         AppDatabase.closeAndDelete(app);
         LocalStore.get(app).reset();
         deleteTree(new File(app.getFilesDir(), "models"));
+        deleteTree(new File(app.getFilesDir(), "watch"));   // sealed wrist movement chunks not sent yet
+        WatchLink.stop(app);                                 // the watch stops and deletes its own copies
         deleteTree(app.getCacheDir());
         app.getCacheDir().mkdirs();
 

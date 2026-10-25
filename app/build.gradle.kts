@@ -23,6 +23,8 @@ android {
         buildConfigField("String", "FIREBASE_API_KEY", "\"${prop("careloopFirebaseApiKey")}\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${prop("careloopFirebaseProjectId")}\"")
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"${prop("careloopFirebaseSenderId")}\"")
+        // Dev sign-in for a local Backend with DEV_AUTH on: debug builds only (below), never release or staging.
+        buildConfigField("boolean", "DEV_AUTH", "false")
         // Real phones are arm64; x86_64 is for desktop emulators. LiteRT ships native code for each ABI.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         javaCompileOptions { annotationProcessorOptions { arguments += mapOf("room.schemaLocation" to "$projectDir/schemas") } }
@@ -43,11 +45,30 @@ android {
     }
 
     buildTypes {
+        debug {
+            // -PcareloopDevAuth=true: with the http API mode and no Firebase config, sign in as "dev-<uuid>"
+            val devAuth = (project.findProperty("careloopDevAuth") as String?) == "true"
+            buildConfigField("boolean", "DEV_AUTH", "$devAuth")
+        }
         release {
             isMinifyEnabled = false
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
         }
+        // A release build against the staging Backend (Cloud Run), for testers: the real API over HTTPS, no demo
+        // tools, signed with the debug key so it installs without the release key. Same package, so it pairs with
+        // the watch app and keeps Health Connect access; uninstall it before installing a release build.
+        create("staging") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            val stagingUrl = (project.findProperty("careloopStagingUrl") as String?)?.takeIf { it.isNotBlank() }
+                ?: "https://staging.careloop.invalid"
+            buildConfigField("String", "API_MODE", "\"http\"")
+            buildConfigField("String", "API_BASE_URL", "\"$stagingUrl\"")
+        }
     }
+
+    // Staging uses the release stubs of the demo tools and the main (HTTPS only) network config.
+    sourceSets.getByName("staging").java.srcDir("src/release/java")
 
     buildFeatures {
         viewBinding = true
@@ -84,6 +105,10 @@ dependencies {
     implementation("com.google.ai.edge.litert:litert:2.3.0")
     implementation(platform("com.google.firebase:firebase-bom:35.0.0"))
     implementation("com.google.firebase:firebase-messaging")
+    // The Backend checks a Firebase ID token on every call; the app signs in anonymously before enroll.
+    implementation("com.google.firebase:firebase-auth")
+    // Wrist movement chunks from the paired Wear OS watch (the :wear module), over the Wearable Data Layer.
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.work:work-testing:2.12.0")

@@ -92,6 +92,15 @@
             </intent-filter>
         </service>
 
+        <!-- Wrist movement chunks from the paired watch. Exported, because Google Play services binds it; the Data
+             Layer delivers only items from the same app (same package and signature) on the paired watch. -->
+        <service android:name=".watch.WatchListenerService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/careloop/chunk/" />
+            </intent-filter>
+        </service>
+
         <receiver android:name=".reminders.ReminderReceiver" android:exported="false" />
         <receiver android:name=".reminders.DoseActionReceiver" android:exported="false" />
         <receiver android:name=".reminders.BootReceiver" android:exported="true">

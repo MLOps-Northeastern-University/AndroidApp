@@ -15,6 +15,7 @@ import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.meds.Medicines;
 import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.reminders.Alarms;
+import com.careloop.patient.watch.WatchLink;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -40,6 +41,7 @@ public final class PlanApplier {
         if (before == null) store.markPrescriptionSeen();
         Medicines.refresh(ctx, after);
         Alarms.rescheduleAll(ctx);
+        WatchLink.publish(ctx, after);   // the watch learns whether and how to record
         if (before != null && before.prescription.version != after.prescription.version && store.medicinesChanged()) {
             Notifications.showMedicinesChanged(ctx);
         }

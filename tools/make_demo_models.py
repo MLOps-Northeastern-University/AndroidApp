@@ -1,11 +1,14 @@
-"""Writes the demo diabetes-spike models used by the offline FakeServer.
+"""Writes the demo models used by the offline FakeServer.
 
-Each model is a logistic regression over the contract's five inputs (feature spec 2):
-glucose_last, glucose_slope_30m, steps_60m, hr_avg_60m, minutes_since_meal, written straight into the
-TFLite flatbuffer format, so no TensorFlow is needed: MUL by the weights, SUM, ADD the bias, LOGISTIC.
+Each model is a logistic regression, written straight into the TFLite flatbuffer format, so no TensorFlow is needed: MUL by the weights, SUM, ADD the bias, LOGISTIC.
 Element-wise ops instead of FULLY_CONNECTED keep XNNPACK off its matrix kernels, which pick SME2 code on
 emulators running on Apple silicon and crash there (SIGILL). The weights are made up for the demo; they
 are not a medical model.
+
+diabetes-spike-v1/v2: feature spec 2, the five inputs glucose_last, glucose_slope_30m, steps_60m, hr_avg_60m,
+minutes_since_meal. parkinsons-risk-demo-v1/v2: feature spec 3, MLModel's seven single-wrist features over the
+last hour (move_mean, move_std, move_p95, still_fraction, tremor_mean, tremor_p95, tremor_ratio). MLModel has no
+single-wrist model to export yet; these stand in so the rollout, checks, and rollback run on a Parkinson's plan.
 
 Usage:  python tools/make_demo_models.py      (needs: pip install flatbuffers ai-edge-litert numpy)
 Prints each file's sha256 and the outputs for the test cases, checked with the LiteRT interpreter.
@@ -19,12 +22,17 @@ import flatbuffers
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "assets", "demo", "models")
 
-# model_id: (weights, bias)
+# model_id: (weights, bias, output name, feature spec)
 MODELS = {
-    "diabetes-spike-v1": ([0.015, 0.5, -0.000124, 0.01, -0.006], -3.270),
-    "diabetes-spike-v2": ([0.016, 0.55, -0.0004, 0.01, -0.006], -3.380),
+    "diabetes-spike-v1": ([0.015, 0.5, -0.000124, 0.01, -0.006], -3.270, "spike_risk_2h", 2),
+    "diabetes-spike-v2": ([0.016, 0.55, -0.0004, 0.01, -0.006], -3.380, "spike_risk_2h", 2),
+    "parkinsons-risk-demo-v1": ([-8.0, 0.0, 0.0, 1.5, 20.0, 10.0, 3.0], -2.5, "off_risk", 3),
+    "parkinsons-risk-demo-v2": ([-8.0, 0.0, 0.0, 1.2, 22.0, 10.0, 3.0], -2.6, "off_risk", 3),
 }
-TEST_INPUTS = [[182, 1.8, 120, 82, 45], [104, -0.2, 900, 74, 210]]
+TEST_INPUTS = {
+    2: [[182, 1.8, 120, 82, 45], [104, -0.2, 900, 74, 210]],
+    3: [[0.03, 0.03, 0.08, 0.6, 0.08, 0.12, 1.2], [0.07, 0.06, 0.17, 0.12, 0.011, 0.014, 0.157]],
+}
 
 ADD, LOGISTIC, MUL, SUM = 0, 14, 18, 74
 OPTIONS_ADD, OPTIONS_MUL, OPTIONS_REDUCER = 11, 21, 27
@@ -105,15 +113,16 @@ def tensor_map(b, name, index):
     return b.EndObject()
 
 
-def build(weights, bias):
+def build(weights, bias, output="spike_risk_2h", spec=2):
+    n = len(weights)
     b = flatbuffers.Builder(1024)
     floats = lambda xs: struct.pack("<%df" % len(xs), *xs)
     buffers = [buffer(b, None), buffer(b, None), buffer(b, floats(weights)), buffer(b, None),
                buffer(b, struct.pack("<i", 1)), buffer(b, None), buffer(b, floats([bias])), buffer(b, None),
                buffer(b, None)]
-    tensors = [tensor(b, [1, 5], 1, "inputs"), tensor(b, [1, 5], 2, "weights"), tensor(b, [1, 5], 3, "weighted"),
+    tensors = [tensor(b, [1, n], 1, "inputs"), tensor(b, [1, n], 2, "weights"), tensor(b, [1, n], 3, "weighted"),
                tensor(b, [1], 4, "axis", INT32), tensor(b, [1, 1], 5, "sum"), tensor(b, [1, 1], 6, "bias"),
-               tensor(b, [1, 1], 7, "logit"), tensor(b, [1, 1], 8, "spike_risk_2h")]
+               tensor(b, [1, 1], 7, "logit"), tensor(b, [1, 1], 8, output)]
     ops = [operator(b, 0, [0, 1], [2], OPTIONS_MUL, options(b, 1)),
            operator(b, 1, [2, 3], [4], OPTIONS_REDUCER, options(b, 1, bools=(0,))),   # keep_dims
            operator(b, 2, [4, 5], [6], OPTIONS_ADD, options(b, 2)),
@@ -129,7 +138,7 @@ def build(weights, bias):
     b.PrependUOffsetTRelativeSlot(4, sg_name, 0)
     sg = b.EndObject()
     sig_in = vector_of_offsets(b, [tensor_map(b, "inputs", 0)])
-    sig_out = vector_of_offsets(b, [tensor_map(b, "spike_risk_2h", 7)])
+    sig_out = vector_of_offsets(b, [tensor_map(b, output, 7)])
     key = b.CreateString("serving_default")
     b.StartObject(5)
     b.PrependUOffsetTRelativeSlot(0, sig_in, 0)
@@ -141,7 +150,7 @@ def build(weights, bias):
     subgraphs = vector_of_offsets(b, [sg])
     bufs = vector_of_offsets(b, buffers)
     sigs = vector_of_offsets(b, [sig])
-    desc = b.CreateString("CareLoop demo: logistic regression, feature spec 2. Not a medical model.")
+    desc = b.CreateString("CareLoop demo: logistic regression, feature spec %d. Not a medical model." % spec)
     b.StartObject(8)
     b.PrependUint32Slot(0, 3, 0)
     b.PrependUOffsetTRelativeSlot(1, codes, 0)
@@ -154,14 +163,14 @@ def build(weights, bias):
     return bytes(b.Output())
 
 
-def check(data):
+def check(data, inputs):
     import numpy as np
     from ai_edge_litert.interpreter import Interpreter
     it = Interpreter(model_content=data)
     it.allocate_tensors()
     i, o = it.get_input_details()[0]["index"], it.get_output_details()[0]["index"]
     out = []
-    for x in TEST_INPUTS:
+    for x in inputs:
         it.set_tensor(i, np.array([x], dtype=np.float32))
         it.invoke()
         out.append(round(float(it.get_tensor(o)[0][0]), 4))
@@ -171,10 +180,10 @@ def check(data):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     summary = {}
-    for model_id, (w, bias) in MODELS.items():
-        data = build(w, bias)
+    for model_id, (w, bias, output, spec) in MODELS.items():
+        data = build(w, bias, output, spec)
         with open(os.path.join(OUT, model_id + ".tflite"), "wb") as f:
             f.write(data)
         summary[model_id] = {"sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data),
-                             "expected": check(data)}
+                             "expected": check(data, TEST_INPUTS[spec])}
     print(json.dumps(summary, indent=2))

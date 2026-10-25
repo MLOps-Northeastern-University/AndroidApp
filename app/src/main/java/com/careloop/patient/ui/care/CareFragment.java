@@ -78,10 +78,12 @@ public class CareFragment extends Fragment {
     private void render(CareViewModel.State s) {
         if (binding == null || s == null) return;
         CarePlan plan = s.plan;
-        binding.teamDoctor.setText(plan.careTeam.doctor);
+        boolean team = plan.careTeam.isSet();
+        binding.teamDoctor.setText(team ? plan.careTeam.doctor : getString(R.string.care_team_not_set));
         binding.teamHospital.setText(plan.careTeam.hospital);
         binding.teamPhone.setText(plan.careTeam.clinicPhone);
         binding.teamHours.setText(plan.careTeam.hours == null ? null : getString(R.string.care_hours, plan.careTeam.hours));
+        binding.teamCall.setVisibility(plan.careTeam.dialNumber() == null ? View.GONE : View.VISIBLE);
         binding.teamCall.setOnClickListener(v -> Links.dial(this, plan.careTeam.dialNumber()));
 
         LayoutInflater inflater = getLayoutInflater();

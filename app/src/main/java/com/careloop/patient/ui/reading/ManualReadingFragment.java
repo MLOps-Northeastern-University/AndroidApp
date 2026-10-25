@@ -36,13 +36,12 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 /** Type a blood sugar, blood pressure, or weight value when no device sends it. Converted to contract units here. */
 public class ManualReadingFragment extends Fragment {
-    private static final List<String> TYPES = Arrays.asList(Metric.BLOOD_GLUCOSE, Metric.BLOOD_PRESSURE, Metric.WEIGHT);
+    private static final List<String> TYPES = ManualReadings.KINDS;
 
     private static final String STATE_METRIC = "metric";
     private static final String STATE_TIME = "time";

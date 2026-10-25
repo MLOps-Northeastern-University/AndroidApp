@@ -11,7 +11,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.careloop.patient.Prefs;
-import com.careloop.patient.core.api.Bodies;
 import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.core.json.Js;
 import com.careloop.patient.core.pack.Answers;
@@ -21,13 +20,12 @@ import com.careloop.patient.core.reading.ClientIds;
 import com.careloop.patient.core.reading.Metric;
 import com.careloop.patient.core.reading.Reading;
 import com.careloop.patient.core.sync.Outbox;
-import com.careloop.patient.crypto.TokenStore;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.meds.Medicines;
-import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.privacy.Cleanup;
 import com.careloop.patient.safety.Safety;
 import com.careloop.patient.sync.SyncEngine;
+import com.careloop.patient.sync.Enrollment;
 
 import org.json.JSONObject;
 import org.junit.After;
@@ -53,11 +51,8 @@ public class CareFlowsTest {
     @Before public void enroll() throws Exception {
         app = InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
         Cleanup.run(app, Prefs.FORGOT_CODE);
-        Bodies.EnrollResult r = ApiProvider.get(app).enroll("DEMO-CARE");
-        TokenStore.save(app, r.patientToken);
+        CarePlan plan = Enrollment.run(app, "DEMO-CARE");   // signs in, enrolls, saves the plan
         store = LocalStore.get(app);
-        store.saveCarePlan(r.carePlanJson, null);
-        Prefs.get(app).setEnrolled(r.carePlan.monitoring.startDate, r.carePlan.monitoring.endDate);
         Prefs.get(app).setOnboardingDone(true);
     }
 
@@ -75,7 +70,7 @@ public class CareFlowsTest {
         assertEquals(2, items.size());
         for (LocalStore.Item it : items) {
             JSONObject answers = Js.obj(it.body, "answers");
-            String pack = Js.str(it.body, "pack_id");
+            String pack = Js.str(it.body, "condition");
             assertEquals("patient", Js.str(it.body, "trigger"));
             assertTrue(answers.has("symptoms"));   // asked by both packs, sent to both
             if ("diabetes_t2".equals(pack)) {

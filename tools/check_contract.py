@@ -11,8 +11,11 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP = ROOT / "app" / "src"
-JAVA = sorted(p for p in (ROOT / "app" / "src").rglob("*.java")) + sorted((ROOT / "core" / "src" / "main").rglob("*.java"))
+WEAR = ROOT / "wear" / "src"
+JAVA = (sorted(p for p in (ROOT / "app" / "src").rglob("*.java")) + sorted((ROOT / "core" / "src" / "main").rglob("*.java"))
+        + sorted(WEAR.rglob("*.java")))
 MAIN_MANIFEST = (APP / "main" / "AndroidManifest.xml").read_text()
+WEAR_MANIFEST = (WEAR / "main" / "AndroidManifest.xml").read_text()
 failures = []
 
 
@@ -91,11 +94,33 @@ for p in JAVA:
             mutable.append(f"{p.name}:{src[:m.start()].count(chr(10)) + 1}")
 check("every PendingIntent is FLAG_IMMUTABLE", not mutable, ", ".join(mutable))
 
-# 10. Only the components that must be reachable from outside are exported.
+# 10. Only the components that must be reachable from outside are exported. The watch listener is bound by Google
+#     Play services, which delivers only items from the same package and signing key (the CareLoop watch app).
 EXPORTED_OK = {".MainActivity", ".PermissionsRationaleActivity", "ViewPermissionUsageActivity",
-               "HealthConnectOnboardingActivity", ".reminders.BootReceiver"}
-exported = set(re.findall(r'android:name="([^"]+)"(?:(?!/>|</)[^>])*?android:exported="true"', MAIN_MANIFEST, re.S))
+               "HealthConnectOnboardingActivity", ".reminders.BootReceiver", ".watch.WatchListenerService"}
+EXPORTED = r'android:name="([^"]+)"(?:(?!/>|</)[^>])*?android:exported="true"'
+exported = set(re.findall(EXPORTED, MAIN_MANIFEST, re.S))
 check("only the expected components are exported", exported <= EXPORTED_OK, str(sorted(exported - EXPORTED_OK)))
+
+# 10b. The watch app (:wear): no network of its own, no backups, only its three outside entry points, no exact
+#      alarms, and every notification private with a public version. Chunks reach a server only through the phone.
+check("watch app removes INTERNET", re.search(r'android\.permission\.INTERNET"\s+tools:node="remove"', WEAR_MANIFEST) is not None)
+for perm in ["ACCESS_NETWORK_STATE", "ACCESS_FINE_LOCATION", "RECORD_AUDIO", "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM",
+             "BODY_SENSORS"]:
+    check(f"watch manifest does not ask for {perm}", perm not in WEAR_MANIFEST)
+check("watch allowBackup is false", 'android:allowBackup="false"' in WEAR_MANIFEST)
+check("watch app is not standalone", re.search(r'wearable\.standalone"\s+android:value="false"', WEAR_MANIFEST) is not None)
+wear_exported = set(re.findall(EXPORTED, WEAR_MANIFEST, re.S))
+check("watch exports only its screen, listener, and boot receiver",
+      wear_exported <= {".MainActivity", ".PhoneListenerService", ".BootReceiver"}, str(sorted(wear_exported)))
+phone_chunks = text(APP / "main" / "java" / "com" / "careloop" / "patient" / "watch" / "WatchChunks.java")
+watch_queue = text(WEAR / "main" / "java" / "com" / "careloop" / "patient" / "wear" / "ChunkQueue.java")
+check("watch chunk files are sealed on the phone and the watch",
+      "VaultCipher.encrypt(" in phone_chunks and "Sealed.seal(" in watch_queue)
+wear_notes = text(WEAR / "main" / "java" / "com" / "careloop" / "patient" / "wear" / "Notes.java")
+check("watch notifications are private with a public version",
+      "VISIBILITY_PRIVATE" in wear_notes and "setPublicVersion(" in wear_notes
+      and wear_notes.count("new Notification.Builder(") == 2)
 
 # 11. No em or en dashes in source, resources, or docs (house style).
 dash = []

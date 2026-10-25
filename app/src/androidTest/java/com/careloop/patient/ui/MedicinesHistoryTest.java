@@ -23,15 +23,14 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.careloop.patient.MainActivity;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
-import com.careloop.patient.core.api.Bodies;
+import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.core.json.Js;
 import com.careloop.patient.core.plan.Medicine;
-import com.careloop.patient.crypto.TokenStore;
 import com.careloop.patient.data.DoseRow;
 import com.careloop.patient.data.LocalStore;
-import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.privacy.Cleanup;
+import com.careloop.patient.sync.Enrollment;
 
 import org.hamcrest.Matcher;
 import org.junit.After;
@@ -57,16 +56,13 @@ public class MedicinesHistoryTest {
     @Before public void enroll() throws Exception {
         app = InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
         Cleanup.run(app, Prefs.FORGOT_CODE);
-        Bodies.EnrollResult r = ApiProvider.get(app).enroll("DEMO-CARE");
-        TokenStore.save(app, r.patientToken);
+        CarePlan plan = Enrollment.run(app, "DEMO-CARE");   // signs in, enrolls, saves the plan
         LocalStore store = LocalStore.get(app);
-        store.saveCarePlan(r.carePlanJson, null);
         store.markPrescriptionSeen();
-        Prefs.get(app).setEnrolled(r.carePlan.monitoring.startDate, r.carePlan.monitoring.endDate);
         Prefs.get(app).setOnboardingDone(true);
 
-        med = r.carePlan.prescription.medicines.get(0);
-        int version = r.carePlan.prescription.version;
+        med = plan.prescription.medicines.get(0);
+        int version = plan.prescription.version;
         LocalDate yesterday = LocalDate.now().minusDays(1);
         DoseRow morning = row(version, med.medicineId, yesterday, LocalTime.of(8, 0));
         DoseRow evening = row(version, med.medicineId, yesterday, LocalTime.of(20, 0));

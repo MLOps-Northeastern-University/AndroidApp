@@ -10,10 +10,14 @@ import android.util.AtomicFile;
 import android.util.Base64;
 
 import com.careloop.patient.core.api.Bodies;
+import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.core.json.Js;
 import com.careloop.patient.core.reading.ManualRanges;
 import com.careloop.patient.core.reading.Metric;
 import com.careloop.patient.core.sync.Outbox;
+import com.careloop.patient.core.model.Features;
+import com.careloop.patient.core.watch.AccelChunk;
+import com.careloop.patient.core.watch.WatchUpload;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -40,11 +44,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * An offline stand-in for the Mednova API, so the app can be built and demoed before the server exists. It
- * answers the same paths, status codes, headers, and JSON shapes as the contract, so CareLoopApi runs the same
- * code in both modes. State lives in one file in app storage. It counts uploads but does not keep the values.
+ * An offline stand-in for the Mednova API, so the app can be built and demoed without a server. For the five calls
+ * the Backend has (enroll, care plan, push token, responses, doses) it answers as the Backend does (branch dhruv):
+ * its paths, statuses, JSON shapes, and FastAPI's {"detail": ...} errors, with sign-in the way Firebase and the
+ * Backend do it (a token from {@link #signInAnonymously}, 401 without one, 403 when not linked or ended). For the
+ * twelve calls the Backend does not have yet, it answers as the contract says. CareLoopApi runs the same code in
+ * both modes. State lives in one file in app storage. It counts uploads but does not keep the values.
  *
- * Demo code: DEMO-CARE (type 2 diabetes and hypertension). The code can be used again, for demos.
+ * Demo codes, each can be used again: DEMO-PARK (Parkinson's, the Backend's pack, levodopa four times a day) and
+ * DEMO-CARE (type 2 diabetes and hypertension, with the on-device model).
  */
 public final class FakeServer implements Transport {
     public interface PushSink { void push(String type); }
@@ -59,11 +67,20 @@ public final class FakeServer implements Transport {
     public static final String SIM_MODEL_ROLLBACK = "model_rollback";
     public static final String SIM_MODEL_BAD = "model_bad";
 
-    private static final String MODEL_V1 = "diabetes-spike-v1";
-    private static final String MODEL_V2 = "diabetes-spike-v2";
-    private static final String MODEL_BAD = "diabetes-spike-v3";
+    // Demo models (tools/make_demo_models.py), one family per demo patient. v3 of each is a bad file.
+    private static final String DIABETES_MODEL = "diabetes-spike-v";
+    private static final String PARKINSONS_MODEL = "parkinsons-risk-demo-v";
 
-    private static final String DEMO_CODE = "DEMO-CARE";
+    // Codes are 8 to 12 characters, as the Backend takes them.
+    public static final String DEMO_PARKINSONS = "DEMO-PARK";
+    public static final String DEMO_CARE = "DEMO-CARE";
+    private static final String PARKINSONS = "parkinsons";
+    private static final String LEVODOPA = "Levodopa/Carbidopa";
+
+    // The Backend's messages (branch dhruv, app/auth.py and app/firebase.py), so ApiError maps them as it would.
+    private static final String MSG_NOT_SIGNED_IN = "Missing or invalid sign-in.";
+    private static final String MSG_NOT_LINKED = "This account isn't linked to a patient yet. Enter the code from your discharge sheet.";
+    private static final String MSG_ENDED = "Monitoring for this account has ended.";
     private static final long FUTURE_SLACK_S = 10 * 60;
     private static final long REQUEST_ANSWER_AFTER_S = 120;
     private static final int MAX_SEEN_IDS = 5000;
@@ -106,19 +123,20 @@ public final class FakeServer implements Transport {
                 query = path.substring(q + 1);
                 path = path.substring(0, q);
             }
-            if (r.method.equals("POST") && path.equals("/v1/enroll")) return enroll(body(r));
-            if (!path.startsWith("/v1/me/")) return error(404, "NOT_FOUND", "No such path.");
+            if (r.method.equals("POST") && path.equals("/v1/enroll")) return enroll(r);
+            if (!path.startsWith("/v1/me/")) return detail(404, "Not Found");
             Response auth = checkAuth(r);
             if (auth != null) return auth;
             String key = r.method + " " + path;
             switch (key) {
-                case "GET /v1/me/care-plan": return carePlan(r);
+                case "GET /v1/me/care-plan": return carePlan();
                 case "PATCH /v1/me/profile": return profile(body(r));
                 case "POST /v1/me/push-token": return pushToken(body(r));
                 case "POST /v1/me/readings": return upload(Outbox.READING, body(r));
                 case "POST /v1/me/predictions": return upload(Outbox.PREDICTION, body(r));
-                case "POST /v1/me/responses": return upload(Outbox.RESPONSE, body(r));
-                case "POST /v1/me/doses": return upload(Outbox.DOSE, body(r));
+                case "POST /v1/me/responses": return response(body(r));
+                case "POST /v1/me/doses": return doses(body(r));
+                case "POST " + WatchUpload.PATH: return watchChunk(body(r));
                 case "GET /v1/me/messages": return messages(query);
                 case "POST /v1/me/requests": return createRequest(body(r));
                 case "GET /v1/me/requests": return requests();
@@ -134,10 +152,30 @@ public final class FakeServer implements Transport {
             if (r.method.equals("GET") && path.startsWith("/v1/me/models/") && path.endsWith("/file")) {
                 return modelFile(path.substring("/v1/me/models/".length(), path.length() - "/file".length()));
             }
-            return error(404, "NOT_FOUND", "No such path.");
+            return detail(404, "Not Found");
         } catch (JSONException e) {
-            return error(400, "BAD_JSON", "The body is not valid JSON.");
+            return validation("body", "JSON decode error");
         }
+    }
+
+    /**
+     * What Firebase Anonymous sign-in gives the phone: an ID token, here a random one the demo server remembers.
+     * The Backend accepts any signed-in Firebase user at enroll, and only the linked one after.
+     */
+    public synchronized String signInAnonymously() {
+        load();
+        byte[] raw = new byte[32];
+        random.nextBytes(raw);
+        String token = Base64.encodeToString(raw, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
+        try {
+            JSONArray signedIn = state.getJSONArray("signed_in");
+            signedIn.put(hash(token));
+            while (signedIn.length() > 50) signedIn.remove(0);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+        save();
+        return token;
     }
 
     private static JSONObject body(Request r) throws JSONException {
@@ -145,41 +183,89 @@ public final class FakeServer implements Transport {
         return new JSONObject(new String(r.body, StandardCharsets.UTF_8));
     }
 
+    /** The Backend's checks (app/auth.py): a known sign-in (401), linked to a patient (403), still monitored (403). */
     private Response checkAuth(Request r) throws JSONException {
+        String hash = signedInHash(r);
+        if (hash == null) return detail(401, MSG_NOT_SIGNED_IN);
+        if (contains(state.getJSONArray("ended_tokens"), hash)) return detail(403, MSG_ENDED);
+        if (!hash.equals(state.optString("token_hash")) || state.isNull("patient")) return detail(403, MSG_NOT_LINKED);
+        return null;
+    }
+
+    /** The hash of a token this server signed in, or null when there is no Bearer token or it is unknown. */
+    private String signedInHash(Request r) throws JSONException {
         String h = r.header("Authorization");
         String token = h != null && h.startsWith("Bearer ") ? h.substring(7) : null;
-        if (token == null) return error(401, "UNAUTHORIZED", "Sign in again.");
+        if (token == null) return null;
         String hash = hash(token);
-        if (state.getJSONArray("ended_tokens").toString().contains("\"" + hash + "\"")) {
-            return error(401, "ENROLLMENT_ENDED", "Monitoring has ended.");
-        }
-        if (!hash.equals(state.optString("token_hash")) || state.isNull("patient")) {
-            return error(401, "UNAUTHORIZED", "Sign in again.");
-        }
-        return null;
+        return contains(state.getJSONArray("signed_in"), hash) ? hash : null;
     }
 
     // ---------------------------------------------------------------- endpoints
 
-    private Response enroll(JSONObject body) throws JSONException {
-        String code = Bodies.normalizeCode(Js.str(body, "code"));
-        if (!DEMO_CODE.equals(code)) {
-            return error(404, "INVALID_CODE", "Check the code on your discharge paper, or call the clinic.");
+    private Response enroll(Request r) throws JSONException {
+        String hash = signedInHash(r);
+        if (hash == null) return detail(401, MSG_NOT_SIGNED_IN);
+        JSONObject body = body(r);
+        String code = Js.str(body, "code");
+        if (code == null || code.length() < 8 || code.length() > 12) return validation("code", "String should have 8 to 12 characters");
+        String demo = Bodies.normalizeCode(code);
+        if (!DEMO_PARKINSONS.equals(demo) && !DEMO_CARE.equals(demo)) {
+            return detail(400, "This code is invalid or has expired. Ask your care team for a new one.");
         }
-        byte[] raw = new byte[32];
-        random.nextBytes(raw);
-        String token = Base64.encodeToString(raw, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
+        if (hash.equals(state.optString("token_hash")) && !state.isNull("patient")) {
+            return detail(409, "This account is already linked to a patient.");
+        }
         endCurrentPatient();
-        state.put("token_hash", hash(token));
-        state.put("patient", newPatient());
+        state.put("token_hash", hash);
+        state.put("patient", newPatient(DEMO_PARKINSONS.equals(demo)));
         save();
-        return ok(new JSONObject().put("patient_token", token).put("care_plan", plan()));
+        JSONObject plan = plan();
+        return ok(new JSONObject().put("patient_name", patientName(plan)).put("conditions", conditionIds(plan))
+                .put("monitoring_days", monitoringDays(plan)));
     }
 
-    private Response carePlan(Request r) throws JSONException {
-        String etag = "\"" + plan().getInt("version") + "\"";
-        if (etag.equals(r.header("If-None-Match"))) return new Response(304, Collections.singletonMap("ETag", etag), null);
-        return new Response(200, Collections.singletonMap("ETag", etag), bytes(plan()));
+    /** GET /v1/me/care-plan as the Backend sends it (CarePlanResponse): no ETag, versions, dates, or settings. */
+    private Response carePlan() throws JSONException {
+        JSONObject p = plan();
+        JSONObject rx = p.getJSONObject("prescription");
+        JSONArray prescriptions = new JSONArray();
+        JSONArray meds = rx.getJSONArray("medicines");
+        for (int i = 0; i < meds.length(); i++) {
+            JSONObject m = meds.getJSONObject(i);
+            prescriptions.put(new JSONObject().put("name", m.get("name")).put("dose", m.get("dose"))
+                    .put("times", m.get("times")).put("id", m.get("medicine_id")));
+        }
+        LocalDate start = LocalDate.parse(p.getJSONObject("monitoring").getString("start_date"));
+        JSONObject out = new JSONObject();
+        out.put("patient_name", patientName(p));
+        out.put("conditions", conditionIds(p));
+        out.put("monitoring_days", monitoringDays(p));
+        out.put("enrolled_at", Js.iso(start.atTime(9, 5).atZone(ZoneId.systemDefault()).toInstant()));
+        out.put("packs", p.getJSONArray("packs"));
+        // The Backend's care_team and appointments are untyped lists; the demo fills them with the contract's items.
+        out.put("care_team", new JSONArray().put(p.getJSONObject("care_team")));
+        out.put("prescriptions", prescriptions);
+        out.put("appointments", p.getJSONArray("appointments"));
+        out.put("lab_results", new JSONArray());
+        return ok(out);
+    }
+
+    private static String patientName(JSONObject plan) throws JSONException {
+        return plan.getJSONObject("patient").getString("first_name");
+    }
+
+    private static JSONArray conditionIds(JSONObject plan) throws JSONException {
+        JSONArray out = new JSONArray();
+        JSONArray c = plan.getJSONArray("conditions");
+        for (int i = 0; i < c.length(); i++) out.put(c.getJSONObject(i).getString("pack_id"));
+        return out;
+    }
+
+    private static int monitoringDays(JSONObject plan) throws JSONException {
+        JSONObject m = plan.getJSONObject("monitoring");
+        return (int) java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(m.getString("start_date")),
+                LocalDate.parse(m.getString("end_date"))) + 1;
     }
 
     private Response profile(JSONObject body) throws JSONException {
@@ -201,10 +287,107 @@ public final class FakeServer implements Transport {
     }
 
     private Response pushToken(JSONObject body) throws JSONException {
-        if (Js.str(body, "fcm_token") == null) return error(422, "VALIDATION_FAILED", "fcm_token is required.");
+        String t = Js.str(body, "push_token");
+        if (t == null || t.length() < 10) return validation("push_token", "String should have at least 10 characters");
         patient().put("push_token_set", true);
         save();
         return new Response(204, Collections.emptyMap(), null);
+    }
+
+    /** POST /v1/me/responses as the Backend takes it: one condition's answers, checked against its pack. */
+    private Response response(JSONObject body) throws JSONException {
+        String condition = Js.str(body, "condition");
+        Instant answeredAt = Js.instant(body, "answered_at");
+        JSONObject answers = Js.obj(body, "answers");
+        if (condition == null || answeredAt == null || answers == null || answers.length() == 0) {
+            return validation("answers", "Field required");
+        }
+        JSONObject pack = packById(condition);
+        if (pack == null) return detail(422, "This patient isn't monitored for that condition.");
+        Map<String, String> types = new HashMap<>();
+        JSONArray qs = pack.getJSONObject("questionnaire").getJSONArray("questions");
+        for (int i = 0; i < qs.length(); i++) types.put(qs.getJSONObject(i).getString("id"), qs.getJSONObject(i).getString("type"));
+        for (Iterator<String> k = answers.keys(); k.hasNext(); ) {
+            String id = k.next();
+            Object v = answers.get(id);
+            String type = types.get(id);
+            if (type == null) return detail(422, "Unknown question: " + id);
+            // The Backend's own checks (app/packs.py). The demo packs' other types (choice, multi) pass as they are.
+            if ("yes_no".equals(type) && !(v instanceof Boolean)) return detail(422, id + " needs true or false");
+            if ("scale_0_3".equals(type) && !(v instanceof Number && ((Number) v).doubleValue() == Math.rint(((Number) v).doubleValue())
+                    && ((Number) v).intValue() >= 0 && ((Number) v).intValue() <= 3)) {
+                return detail(422, id + " needs a number from 0 to 3");
+            }
+        }
+        count(Outbox.RESPONSE, Js.str(body, "client_id"));
+        save();
+        return new Response(201, Collections.emptyMap(), bytes(new JSONObject().put("id", java.util.UUID.randomUUID().toString())
+                .put("condition", condition).put("pack_version", pack.getInt("version"))));
+    }
+
+    /** POST /v1/me/doses as the Backend takes it: medicines of this patient's prescription, and when taken. */
+    private Response doses(JSONObject body) throws JSONException {
+        JSONArray items = body.optJSONArray("doses");
+        if (items == null || items.length() == 0 || items.length() > Dose.MAX_PER_CALL) {
+            return validation("doses", "List should have 1 to 200 items");
+        }
+        JSONArray known = patient().getJSONArray("medicine_ids");
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.getJSONObject(i);
+            if (Js.instant(it, "taken_at") == null) return validation("taken_at", "Field required");
+            if (!contains(known, Js.str(it, "medicine_id"))) {
+                return detail(422, "One or more medicines aren't on this patient's prescription.");
+            }
+        }
+        JSONObject latest = patient().optJSONObject("dose_status");
+        if (latest == null) patient().put("dose_status", latest = new JSONObject());
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.getJSONObject(i);
+            String cid = Js.str(it, "client_id");
+            if (cid != null) latest.put(cid, Dose.TAKEN);   // the only status the Backend stores
+            count(Outbox.DOSE, cid);
+        }
+        save();
+        return new Response(201, Collections.emptyMap(), bytes(new JSONObject().put("saved", items.length())));
+    }
+
+    /**
+     * POST /v1/me/watch-chunks, the call the app asks the Backend for: one wrist movement chunk, base64, checked
+     * against its sha256 and its own header. The demo counts it and its worn minutes; it keeps no samples.
+     */
+    private Response watchChunk(JSONObject body) throws JSONException {
+        String data = Js.str(body, "data");
+        String cid = Js.str(body, "client_id");
+        if (data == null || cid == null) return validation("data", "Field required");
+        byte[] encoded;
+        AccelChunk c;
+        try {
+            encoded = Base64.decode(data, Base64.DEFAULT);
+            c = AccelChunk.decode(encoded);
+        } catch (IllegalArgumentException | IOException e) {
+            return detail(422, "The chunk is not a CLA1 chunk.");
+        }
+        if (!AccelChunk.sha256(encoded).equals(Js.str(body, "sha256")) || c.samples() != Js.integer(body, "samples", -1)
+                || !c.clientId().equals(cid)) {
+            return detail(422, "The chunk does not match its description.");
+        }
+        JSONObject p = patient();
+        if (!contains(p.getJSONArray("seen_ids"), cid)) p.put("watch_minutes", p.optInt("watch_minutes") + Js.integer(body, "worn_minutes", 0));
+        count(Outbox.WATCH, cid);
+        save();
+        return new Response(201, Collections.emptyMap(), bytes(new JSONObject().put("id", java.util.UUID.randomUUID().toString())
+                .put("client_id", cid)));
+    }
+
+    /** Counts an upload once per client_id, for the demo tools and the tests. */
+    private void count(String type, String clientId) throws JSONException {
+        JSONObject p = patient();
+        JSONArray seen = p.getJSONArray("seen_ids");
+        if (clientId != null && contains(seen, clientId)) return;
+        if (clientId != null) seen.put(clientId);
+        while (seen.length() > MAX_SEEN_IDS) seen.remove(0);
+        JSONObject counts = p.getJSONObject("received");
+        counts.put(type, counts.optInt(type) + 1);
     }
 
     private Response upload(String type, JSONObject body) throws JSONException {
@@ -228,11 +411,6 @@ public final class FakeServer implements Transport {
                 continue;
             }
             accepted++;
-            if (Outbox.DOSE.equals(type)) {   // the contract: the server keeps the latest status of a dose
-                JSONObject latest = p.optJSONObject("dose_status");
-                if (latest == null) p.put("dose_status", latest = new JSONObject());
-                latest.put(cid, Js.str(it, "status"));
-            }
             if (seenSet.add(cid)) {
                 seen.put(cid);
                 JSONObject counts = p.getJSONObject("received");
@@ -280,25 +458,6 @@ public final class FakeServer implements Transport {
                         return "OUT_OF_RANGE";
                     }
                 }
-                return null;
-            }
-            case Outbox.RESPONSE: {
-                JSONObject pack = packById(Js.str(it, "pack_id"));
-                if (pack == null) return "UNKNOWN_PACK";
-                Set<String> ids = new HashSet<>();
-                JSONArray qs = pack.getJSONObject("questionnaire").getJSONArray("questions");
-                for (int i = 0; i < qs.length(); i++) ids.add(qs.getJSONObject(i).getString("id"));
-                JSONObject answers = Js.obj(it, "answers");
-                if (answers == null) return "BAD_ANSWER";
-                for (Iterator<String> k = answers.keys(); k.hasNext(); ) if (!ids.contains(k.next())) return "UNKNOWN_QUESTION";
-                Instant t = Js.instant(it, "answered_at");
-                if (t == null) return "BAD_ANSWER";
-                if (t.isAfter(now.plusSeconds(FUTURE_SLACK_S))) return "FUTURE_TIME";
-                return null;
-            }
-            case Outbox.DOSE: {
-                String s = Js.str(it, "status");
-                if (!"taken".equals(s) && !"skipped".equals(s) && !"missed".equals(s)) return "BAD_STATUS";
                 return null;
             }
             case Outbox.PREDICTION: {
@@ -501,9 +660,18 @@ public final class FakeServer implements Transport {
                     break;
                 case SIM_LAB: addLab(); push = "lab_added"; break;
                 case SIM_END: endCurrentPatient(); push = "enrollment_ended"; break;
-                case SIM_MODEL_NEW: assignModel(MODEL_V2, MODEL_V1); push = "model_available"; break;
-                case SIM_MODEL_ROLLBACK: assignModel(MODEL_V1, MODEL_V2); push = "model_available"; break;
-                case SIM_MODEL_BAD: assignModel(MODEL_BAD, currentModelId()); push = "model_available"; break;
+                case SIM_MODEL_NEW:
+                    assignModel(model(2), model(1));
+                    push = "model_available";
+                    break;
+                case SIM_MODEL_ROLLBACK:
+                    assignModel(model(1), model(2));
+                    push = "model_available";
+                    break;
+                case SIM_MODEL_BAD:
+                    assignModel(model(3), currentModelId());
+                    push = "model_available";
+                    break;
                 default: return false;
             }
             save();
@@ -527,22 +695,33 @@ public final class FakeServer implements Transport {
         return out;
     }
 
+    /**
+     * What a clinician's PUT .../prescription does on the Backend: the whole list is replaced, so every medicine,
+     * changed or not, gets a new id. For Parkinson's the demo moves the levodopa doses an hour earlier (wearing off
+     * before the next dose) and adds amantadine at night. Otherwise it stops Atorvastatin, raises Metformin, and
+     * adds Empagliflozin.
+     */
     private void changePrescription() throws JSONException {
         JSONObject rx = plan().getJSONObject("prescription");
         JSONArray meds = rx.getJSONArray("medicines");
         JSONArray next = new JSONArray();
         String today = LocalDate.now().toString();
+        boolean parkinsons = isParkinsons();
         for (int i = 0; i < meds.length(); i++) {
             JSONObject m = meds.getJSONObject(i);
-            String id = m.getString("medicine_id");
-            if (id.equals("med_c")) continue;   // stopped
-            if (id.equals("med_a")) m.put("dose", "1000 mg").put("instructions", "with breakfast and dinner");
-            next.put(m);
+            String name = m.getString("name");
+            if (name.equals("Atorvastatin")) continue;   // stopped
+            if (name.equals("Metformin")) m.put("dose", "1000 mg").put("instructions", "with breakfast and dinner");
+            if (name.equals(LEVODOPA)) m.put("times", new JSONArray().put("07:00").put("11:00").put("15:00").put("19:00"));
+            next.put(m.put("medicine_id", newMedicineId()));
         }
-        if (!rx.toString().contains("\"med_d\"")) {
-            next.put(medicine("med_d", "Empagliflozin", "10 mg", new String[] {"08:00"}, today, null, "in the morning"));
+        if (parkinsons && !rx.toString().contains("\"Amantadine ER\"")) {
+            next.put(medicine(newMedicineId(), "Amantadine ER", "137 mg", new String[] {"20:00"}, today, null, "at bedtime"));
+        } else if (!parkinsons && !rx.toString().contains("\"Empagliflozin\"")) {
+            next.put(medicine(newMedicineId(), "Empagliflozin", "10 mg", new String[] {"08:00"}, today, null, "in the morning"));
         }
         rx.put("medicines", next);
+        rememberMedicines(patient());
         rx.put("version", rx.getInt("version") + 1);
         rx.put("updated_at", Js.iso(Instant.now()));
         bumpPlan();
@@ -560,13 +739,32 @@ public final class FakeServer implements Transport {
     private void addLab() throws JSONException {
         JSONArray labs = patient().getJSONArray("labs");
         String id = "lab_" + (20 + labs.length());
-        labs.put(lab(id, "Fasting glucose", 142, "mg/dL", "70 to 99", "high", LocalDate.now(),
-                "Taken this morning. Keep logging your readings.", false));
+        if (isParkinsons()) {
+            labs.put(lab(id, "Vitamin B12", 240, "pg/mL", "200 to 900", "normal", LocalDate.now(),
+                    "Near the low end. Levodopa can lower B12; we will check it again in three months.", false));
+        } else {
+            labs.put(lab(id, "Fasting glucose", 142, "mg/dL", "70 to 99", "high", LocalDate.now(),
+                    "Taken this morning. Keep logging your readings.", false));
+        }
     }
 
-    /** The demo model assignment, as endpoint 14 sends it. v3 is a bad file: its sha256 does not match. */
+    private boolean isParkinsons() throws JSONException {
+        return packById(PARKINSONS) != null;
+    }
+
+    /** This patient's demo model id at a version. */
+    private String model(int version) throws JSONException {
+        return (isParkinsons() ? PARKINSONS_MODEL : DIABETES_MODEL) + version;
+    }
+
+    /**
+     * The demo model assignment, as endpoint 14 sends it. v3 is a bad file: its sha256 does not match. The
+     * Parkinson's demo model reads feature spec 3 (the wrist) and has made-up weights, like the diabetes one.
+     */
     private JSONObject modelEntry(String modelId) throws JSONException {
         int version = Integer.parseInt(modelId.substring(modelId.lastIndexOf('v') + 1));
+        String family = modelId.substring(0, modelId.lastIndexOf('v') + 1);   // "...-v"
+        boolean parkinsons = family.equals(PARKINSONS_MODEL);
         byte[] file;
         try {
             file = modelBytes(modelId);
@@ -575,11 +773,12 @@ public final class FakeServer implements Transport {
         }
         String sha;
         try {
-            sha = MODEL_BAD.equals(modelId) ? sha256(modelBytes(MODEL_V1)) : sha256(file);
+            sha = version == 3 ? sha256(modelBytes(family + 1)) : sha256(file);
         } catch (IOException e) {
             throw new JSONException("missing model asset");
         }
-        boolean v2 = MODEL_V2.equals(modelId);
+        boolean v2 = version == 2;
+        if (parkinsons) return parkinsonsModelEntry(modelId, version, sha, file.length, v2);
         JSONArray inputs = new JSONArray();
         for (String n : new String[] {"glucose_last", "glucose_slope_30m", "steps_60m", "hr_avg_60m", "minutes_since_meal"}) {
             inputs.put(n);
@@ -596,8 +795,23 @@ public final class FakeServer implements Transport {
                 .put("test_cases", cases);
     }
 
+    private JSONObject parkinsonsModelEntry(String modelId, int version, String sha, int size, boolean v2)
+            throws JSONException {
+        JSONArray cases = new JSONArray()
+                .put(new JSONObject().put("inputs", new JSONArray("[0.03, 0.03, 0.08, 0.6, 0.08, 0.12, 1.2]"))
+                        .put("expected", new JSONArray().put(v2 ? 0.9883 : 0.9896)).put("tolerance", 0.01))
+                .put(new JSONObject().put("inputs", new JSONArray("[0.07, 0.06, 0.17, 0.12, 0.011, 0.014, 0.157]"))
+                        .put("expected", new JSONArray().put(v2 ? 0.1031 : 0.1142)).put("tolerance", 0.01));
+        return new JSONObject().put("pack_id", PARKINSONS).put("family", "parkinsons-risk").put("model_id", modelId)
+                .put("version", version).put("file", "/v1/me/models/" + modelId + "/file").put("sha256", sha)
+                .put("size_bytes", size).put("feature_spec_version", 3).put("min_app_version", "1.0.0")
+                .put("inputs", new JSONArray(Features.SPEC_3))
+                .put("output", new JSONObject().put("name", "off_risk").put("nudge_above", 0.8))
+                .put("test_cases", cases);
+    }
+
     private byte[] modelBytes(String modelId) throws IOException {
-        String asset = MODEL_BAD.equals(modelId) ? MODEL_V2 : modelId;
+        String asset = modelId.endsWith("v3") ? modelId.substring(0, modelId.length() - 1) + "2" : modelId;
         try (InputStream in = app.getAssets().open("demo/models/" + asset + ".tflite")) {
             return readAll(in);
         }
@@ -618,63 +832,105 @@ public final class FakeServer implements Transport {
 
     // ---------------------------------------------------------------- demo data
 
-    private JSONObject newPatient() throws JSONException {
+    /** A new demo patient: Parkinson's (DEMO-PARK), or type 2 diabetes and hypertension (DEMO-CARE). */
+    private JSONObject newPatient(boolean parkinsons) throws JSONException {
         JSONObject p = new JSONObject();
-        p.put("plan", newPlan(LocalDate.now(), ZoneId.systemDefault()));
+        p.put("plan", parkinsons ? newParkinsonsPlan(LocalDate.now(), ZoneId.systemDefault())
+                : newCarePlan(LocalDate.now(), ZoneId.systemDefault()));
         JSONArray messages = new JSONArray();
         p.put("messages", messages);
         p.put("next_message", 120);
         p.put("requests", new JSONArray());
         JSONArray labs = new JSONArray();
         LocalDate start = LocalDate.now().minusDays(3);
-        labs.put(lab("lab_14", "HbA1c", 7.9, "%", "4.0 to 5.6", "high", start.minusDays(1),
-                "Higher than last time. We will talk at your visit.", true));
-        labs.put(lab("lab_15", "LDL cholesterol", 128, "mg/dL", "below 100", "high", start.minusDays(1), null, false));
-        labs.put(lab("lab_16", "eGFR", 82, "mL/min", "above 60", "normal", start.minusDays(1), null, false));
+        if (parkinsons) {
+            labs.put(lab("lab_14", "Vitamin B12", 310, "pg/mL", "200 to 900", "normal", start.minusDays(1),
+                    "Checked because levodopa can lower it. This is fine.", true));
+            labs.put(lab("lab_15", "Vitamin D", 22, "ng/mL", "30 to 100", "low", start.minusDays(1),
+                    "A little low. We will talk about a supplement at your visit.", false));
+        } else {
+            labs.put(lab("lab_14", "HbA1c", 7.9, "%", "4.0 to 5.6", "high", start.minusDays(1),
+                    "Higher than last time. We will talk at your visit.", true));
+            labs.put(lab("lab_15", "LDL cholesterol", 128, "mg/dL", "below 100", "high", start.minusDays(1), null, false));
+            labs.put(lab("lab_16", "eGFR", 82, "mL/min", "above 60", "normal", start.minusDays(1), null, false));
+        }
         p.put("labs", labs);
-        p.put("models", new JSONArray().put(modelEntry(MODEL_V1)));
+        p.put("models", new JSONArray().put(modelEntry((parkinsons ? PARKINSONS_MODEL : DIABETES_MODEL) + 1)));
         p.put("models_version", 1);
         p.put("received", new JSONObject());
         p.put("seen_ids", new JSONArray());
+        p.put("medicine_ids", new JSONArray());
+        rememberMedicines(p);
         state.put("patient", p);   // addMessage needs it
-        addMessage("review", "Welcome to CareLoop", "Dr. Raman's team will look at your readings every weekday.", null);
+        addMessage("review", "Welcome to CareLoop", parkinsons
+                ? "Dr. Raman's team will look at your check-ins and your doses every weekday."
+                : "Dr. Raman's team will look at your readings every weekday.", null);
         return p;
     }
 
-    private JSONObject newPlan(LocalDate today, ZoneId zone) throws JSONException {
+    /** The Parkinson's demo: the Backend's pack, levodopa four times a day, and a 30-day window. */
+    private JSONObject newParkinsonsPlan(LocalDate today, ZoneId zone) throws JSONException {
         LocalDate start = today.minusDays(3);
+        JSONArray meds = new JSONArray();
+        meds.put(medicine(newMedicineId(), LEVODOPA, "100/25 mg", new String[] {"08:00", "12:00", "16:00", "20:00"},
+                start.toString(), null, "30 minutes before a meal"));
+        return newPlan(new String[] {PARKINSONS}, start, start.plusDays(29), meds,
+                "Charles River Medical Center, Movement Disorders Clinic", today, zone);
+    }
+
+    /** The diabetes and hypertension demo, with the on-device model. */
+    private JSONObject newCarePlan(LocalDate today, ZoneId zone) throws JSONException {
+        LocalDate start = today.minusDays(3);
+        JSONArray meds = new JSONArray();
+        meds.put(medicine(newMedicineId(), "Metformin", "500 mg", new String[] {"08:00", "20:00"}, start.toString(), null, "with food"));
+        meds.put(medicine(newMedicineId(), "Lisinopril", "10 mg", new String[] {"08:00"}, start.toString(), null, null));
+        meds.put(medicine(newMedicineId(), "Atorvastatin", "20 mg", new String[] {"21:00"}, start.toString(),
+                start.plusDays(29).toString(), "at bedtime"));
+        return newPlan(new String[] {"diabetes_t2", "hypertension"}, start, start.plusDays(59), meds,
+                "Charles River Medical Center, Clinic 4B", today, zone);
+    }
+
+    private JSONObject newPlan(String[] packIds, LocalDate start, LocalDate end, JSONArray meds, String clinic,
+                               LocalDate today, ZoneId zone) throws JSONException {
         JSONObject o = new JSONObject();
         o.put("version", 7);
         o.put("patient", new JSONObject().put("first_name", "Ayush").put("preferred_name", "Ayush")
                 .put("phone", "(617) 555-0101").put("email", JSONObject.NULL));
         o.put("monitoring", new JSONObject().put("start_date", start.toString())
-                .put("end_date", start.plusDays(59).toString()).put("status", "active"));
+                .put("end_date", end.toString()).put("status", "active"));
         o.put("care_team", new JSONObject().put("doctor", "Dr. Priya Raman").put("hospital", "Charles River Medical Center")
                 .put("clinic_phone", "(617) 555-0142").put("hours", "8 AM to 8 PM"));
         JSONArray packs = new JSONArray();
         JSONArray conditions = new JSONArray();
-        for (String id : new String[] {"diabetes_t2", "hypertension"}) {
+        for (String id : packIds) {
             JSONObject pack = new JSONObject(asset("demo/packs/" + id + ".json"));
             packs.put(pack);
             conditions.put(new JSONObject().put("pack_id", id).put("pack_version", pack.getInt("version")));
         }
         o.put("conditions", conditions);
         o.put("packs", packs);
-        JSONArray meds = new JSONArray();
-        meds.put(medicine("med_a", "Metformin", "500 mg", new String[] {"08:00", "20:00"}, start.toString(), null, "with food"));
-        meds.put(medicine("med_b", "Lisinopril", "10 mg", new String[] {"08:00"}, start.toString(), null, null));
-        meds.put(medicine("med_c", "Atorvastatin", "20 mg", new String[] {"21:00"}, start.toString(),
-                start.plusDays(29).toString(), "at bedtime"));
         o.put("prescription", new JSONObject().put("version", 4).put("updated_at", Js.iso(start.atTime(15, 20).atZone(zone).toInstant()))
                 .put("prescribed_by", "Dr. Priya Raman").put("medicines", meds));
         JSONArray appts = new JSONArray();
         appts.put(appointment("apt_31", today.plusDays(2).atTime(15, 30).atZone(zone), 30, "video", null,
                 "https://meet.example.com/abc"));
-        appts.put(appointment("apt_32", today.plusDays(9).atTime(10, 0).atZone(zone), 45, "in_person",
-                "Charles River Medical Center, Clinic 4B", null));
+        appts.put(appointment("apt_32", today.plusDays(9).atTime(10, 0).atZone(zone), 45, "in_person", clinic, null));
         o.put("appointments", appts);
         o.put("settings", new JSONObject().put("checkin_time", "20:00").put("sync_interval_minutes", 60));
         return o;
+    }
+
+    /** The Backend gives each prescribed medicine a UUID. */
+    private static String newMedicineId() { return java.util.UUID.randomUUID().toString(); }
+
+    /** Every medicine id this patient was prescribed: the Backend keeps old prescriptions, and doses may name them. */
+    private static void rememberMedicines(JSONObject patient) throws JSONException {
+        JSONArray known = patient.getJSONArray("medicine_ids");
+        JSONArray meds = patient.getJSONObject("plan").getJSONObject("prescription").getJSONArray("medicines");
+        for (int i = 0; i < meds.length(); i++) {
+            String id = meds.getJSONObject(i).getString("medicine_id");
+            if (!contains(known, id)) known.put(id);
+        }
     }
 
     private static JSONObject medicine(String id, String name, String dose, String[] times, String start, String end,
@@ -775,6 +1031,7 @@ public final class FakeServer implements Transport {
         }
         try {
             if (!state.has("ended_tokens")) state.put("ended_tokens", new JSONArray());
+            if (!state.has("signed_in")) state.put("signed_in", new JSONArray());
             if (!state.has("patient")) state.put("patient", JSONObject.NULL);
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -809,6 +1066,7 @@ public final class FakeServer implements Transport {
 
     private static Response ok(JSONObject o) { return new Response(200, Collections.emptyMap(), bytes(o)); }
 
+    /** The contract's error body, for the calls the Backend does not have yet. */
     private static Response error(int status, String code, String message) {
         try {
             JSONObject o = new JSONObject().put("error", new JSONObject().put("code", code).put("message", message));
@@ -818,6 +1076,32 @@ public final class FakeServer implements Transport {
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** FastAPI's error body, as the Backend sends it: {"detail": "..."}. */
+    private static Response detail(int status, String message) {
+        try {
+            return new Response(status, Collections.emptyMap(), bytes(new JSONObject().put("detail", message)));
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** FastAPI's 422 for a body that does not fit the schema: a list of field problems. */
+    private static Response validation(String field, String message) {
+        try {
+            JSONObject problem = new JSONObject().put("type", "value_error")
+                    .put("loc", new JSONArray().put("body").put(field)).put("msg", message);
+            return new Response(422, Collections.emptyMap(), bytes(new JSONObject().put("detail", new JSONArray().put(problem))));
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static boolean contains(JSONArray a, String s) {
+        if (s == null) return false;
+        for (int i = 0; i < a.length(); i++) if (s.equals(a.optString(i))) return true;
+        return false;
     }
 
     private static byte[] bytes(JSONObject o) { return o.toString().getBytes(StandardCharsets.UTF_8); }

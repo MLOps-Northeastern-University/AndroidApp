@@ -7,6 +7,7 @@ import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Config;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
+import com.careloop.patient.core.api.ApiError;
 import com.careloop.patient.core.api.Message;
 import com.careloop.patient.core.api.PatientRequest;
 import com.careloop.patient.core.api.UploadResult;
@@ -16,7 +17,7 @@ import com.careloop.patient.core.plan.Monitoring;
 import com.careloop.patient.core.reading.Reading;
 import com.careloop.patient.core.sync.CallOutcome;
 import com.careloop.patient.core.sync.Outbox;
-import com.careloop.patient.crypto.TokenStore;
+import com.careloop.patient.core.watch.WatchUpload;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.health.HealthConnectGateway;
 import com.careloop.patient.health.ReadingsCollector;
@@ -29,10 +30,12 @@ import com.careloop.patient.safety.Safety;
 import com.careloop.patient.net.ApiException;
 import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.net.CareLoopApi;
+import com.careloop.patient.net.PatientAuth;
 import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.privacy.Cleanup;
 import com.careloop.patient.privacy.WindowGuard;
 import com.careloop.patient.reminders.Alarms;
+import com.careloop.patient.watch.WatchChunks;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -110,17 +113,18 @@ public final class SyncEngine {
             CareLoopApp.notifyEnded(app);
             return report;
         }
-        String token = TokenStore.get(app);
-        if (token == null && !TokenStore.goneForGood(app)) {
-            // The Keystore did not answer this time. Signing out cannot be undone, so only try again later.
-            Log.w(Config.TAG, "token not readable just now; will retry");
+        String token = PatientAuth.token(app);
+        if (token == null && !PatientAuth.goneForGood(app)) {
+            // The Keystore did not answer, or Firebase could not renew the token offline. Signing out cannot be
+            // undone, so only try again later.
+            Log.w(Config.TAG, "token not available just now; will retry");
             report.outcome = RETRY;
             return report;
         }
         LocalStore store = LocalStore.get(app);
         CarePlan plan = token == null ? null : store.carePlan();
         if (token == null || plan == null) {
-            // The vault key is gone (for example a restored phone): the token cannot be read.
+            // The vault key is gone (for example a restored phone), or the Firebase sign-in is gone.
             Cleanup.run(app, Prefs.ENDED_SIGNED_OUT);
             report.outcome = SIGNED_OUT;
             CareLoopApp.notifyEnded(app);
@@ -142,6 +146,7 @@ public final class SyncEngine {
             long wait = prefs.apiNotBeforeMs() - System.currentTimeMillis();
             if (wait > 0) throw new Stop(WAIT, (wait + 999) / 1000);   // the API asked to wait: no call at all
             sendPushToken(app, api, token, store);
+            WatchChunks.prune(app, now);
             report.sent = sendOutbox(app, api, token, store);
             if (!sendOnly) {
                 plan = fetchCarePlan(app, api, token, store, plan);   // a new plan resets the schedule itself
@@ -176,7 +181,11 @@ public final class SyncEngine {
      */
     private static int localSteps(Context app, LocalStore store, CarePlan plan, Instant now, Duration lookback) {
         int queued = collectReadings(app, store, plan, now, lookback);
-        if (queued > 0) ModelScorer.score(app, plan, store, now);
+        // A wrist model also runs when watch movement came in since its last run.
+        long watchEnd = store.stateLong(WatchChunks.STATE_LAST_END_MS);
+        boolean newWatch = watchEnd > store.stateLong(WatchChunks.STATE_SCORED_END_MS);
+        if (queued > 0 || newWatch) ModelScorer.score(app, plan, store, now);
+        if (newWatch) store.setState(WatchChunks.STATE_SCORED_END_MS, Long.toString(watchEnd));
         Medicines.refresh(app, plan);   // first: after a time zone change, pending doses take the new zone's times
         Medicines.markMissed(app, store, now);
         // Every kind, not only doses: a force-stop clears all alarms and sends no broadcast, so the check-in and
@@ -257,11 +266,56 @@ public final class SyncEngine {
                 if (head.isEmpty()) break;
                 List<LocalStore.Item> batch = store.pending(type, Outbox.batchSize(type, head.get(0).tries));
                 if (batch.isEmpty()) break;
+                if (Outbox.WATCH.equals(type)) {
+                    int n = sendWatchChunk(app, api, token, store, batch.get(0));
+                    if (n < 0) break;   // the API has no watch call yet: keep them for later
+                    sent += n;
+                    continue;
+                }
                 sent += Outbox.REQUEST.equals(type) ? sendRequest(app, api, token, store, batch.get(0))
                         : sendBatch(app, api, token, store, type, batch);
             }
         }
         return sent;
+    }
+
+    /**
+     * One wrist movement chunk: the samples come from their sealed file, which is deleted once the API has them. A
+     * 404 "Not Found" means the API has no watch call yet (the Backend today): the chunks wait, up to
+     * WatchChunks.KEEP_UNSENT, and -1 stops this type for this sync.
+     */
+    private static int sendWatchChunk(Context app, CareLoopApi api, String token, LocalStore store, LocalStore.Item it)
+            throws Stop {
+        List<LocalStore.Item> one = java.util.Collections.singletonList(it);
+        byte[] chunk = WatchChunks.read(app, it.body);
+        if (chunk == null) {
+            store.removeFromOutbox(one);   // its file is gone or cannot be opened
+            return 0;
+        }
+        try {
+            api.uploadWatchChunk(token, WatchUpload.body(it.body, chunk));
+            store.removeFromOutbox(one);
+            WatchChunks.delete(app, it.body);
+            return 1;
+        } catch (JSONException | IllegalArgumentException e) {
+            store.removeFromOutbox(one);
+            WatchChunks.delete(app, it.body);
+            Log.w(Config.TAG, "watch chunk dropped: bad shape");
+            return 0;
+        } catch (ApiException e) {
+            if (e.status == 404 && ApiError.NOT_FOUND.equals(e.code)) {
+                Log.w(Config.TAG, "watch chunks kept: the API has no watch call");
+                return -1;
+            }
+            if (e.outcome() == CallOutcome.DROP || e.outcome() == CallOutcome.SPLIT) {
+                store.removeFromOutbox(one);
+                WatchChunks.delete(app, it.body);
+                Log.w(Config.TAG, "watch chunk dropped: " + e.brief());
+                return 0;
+            }
+            store.retryLater(one);
+            throw stop(app, e);
+        }
     }
 
     private static int sendBatch(Context app, CareLoopApi api, String token, LocalStore store, String type,
@@ -329,6 +383,8 @@ public final class SyncEngine {
         try {
             CareLoopApi.Fetched f = api.getCarePlan(token, store.carePlanEtag());
             if (f.unchanged()) return before;
+            // The Backend sends no ETag, so an unchanged plan comes back whole; its version (from the content) says so.
+            if (before != null && CarePlan.parse(f.body).version == before.version) return before;
             store.saveCarePlan(f.body, f.etag);
             CarePlan after = store.carePlan();
             if (after == null) return before;
@@ -439,15 +495,15 @@ public final class SyncEngine {
     /**
      * After an enrollment_ended push: asks the API before deleting anything. Pushes can come late, so one sent
      * for an earlier enrollment must not end the one on the phone now. The API answers this token's question:
-     * 401 ENROLLMENT_ENDED runs the clean-up (in {@link #stop}), and a plan means monitoring goes on. Returns
+     * ENROLLMENT_ENDED runs the clean-up (in {@link #stop}), and a plan means monitoring goes on. Returns
      * OK, ENDED, SIGNED_OUT, RETRY (no answer: the next sync asks again), or WAIT.
      */
     public static synchronized int confirmEnded(Context ctx) {
         Context app = ctx.getApplicationContext();
         Prefs prefs = Prefs.get(app);
         if (!prefs.isEnrolled() || prefs.isEnded()) return NOT_ENROLLED;
-        String token = TokenStore.get(app);
-        if (token == null) return NOT_ENROLLED;
+        String token = PatientAuth.token(app);
+        if (token == null) return PatientAuth.goneForGood(app) ? NOT_ENROLLED : RETRY;
         LocalStore store = LocalStore.get(app);
         try {
             ApiProvider.get(app).getCarePlan(token, store.carePlanEtag());
@@ -461,8 +517,9 @@ public final class SyncEngine {
     /** For the Lab results screen: fetches the list now. Returns OK, RETRY, ENDED, or SIGNED_OUT. */
     public static synchronized int refreshLabs(Context ctx) {
         Context app = ctx.getApplicationContext();
-        String token = TokenStore.get(app);
-        if (token == null || !Prefs.get(app).isEnrolled()) return NOT_ENROLLED;
+        if (!Prefs.get(app).isEnrolled()) return NOT_ENROLLED;
+        String token = PatientAuth.token(app);
+        if (token == null) return PatientAuth.goneForGood(app) ? NOT_ENROLLED : RETRY;
         if (Prefs.get(app).apiNotBeforeMs() > System.currentTimeMillis()) return WAIT;   // the API asked to wait
         try {
             fetchLabs(app, ApiProvider.get(app), token, LocalStore.get(app), false);

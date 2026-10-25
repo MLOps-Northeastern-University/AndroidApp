@@ -7,10 +7,10 @@ import com.careloop.patient.Config;
 import com.careloop.patient.core.json.Js;
 import com.careloop.patient.core.plan.Patient;
 import com.careloop.patient.core.sync.CallOutcome;
-import com.careloop.patient.crypto.TokenStore;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.net.ApiException;
 import com.careloop.patient.net.ApiProvider;
+import com.careloop.patient.net.PatientAuth;
 import com.careloop.patient.privacy.Cleanup;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.sync.WorkScheduler;
@@ -36,7 +36,7 @@ public final class Profile {
         Context app = ctx.getApplicationContext();
         LocalStore store = LocalStore.get(app);
         Patient now = store.carePlan() == null ? null : store.carePlan().patient;
-        String token = TokenStore.get(app);
+        String token = PatientAuth.token(app);
         if (now == null || token == null) return FAILED;
         try {
             JSONObject body = new JSONObject();

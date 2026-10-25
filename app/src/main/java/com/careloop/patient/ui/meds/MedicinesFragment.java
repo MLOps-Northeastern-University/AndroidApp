@@ -89,10 +89,11 @@ public class MedicinesFragment extends Fragment {
             DoseRows.bind(row, e, plan.prescription.medicine(e.dose.medicineId));
         }
 
-        String updated = plan.prescription.updatedAt == null ? ""
-                : Format.shortDate(plan.prescription.updatedAt.atZone(ZoneId.systemDefault()).toLocalDate());
-        binding.medsPrescribedBy.setText(getString(R.string.meds_prescribed_by,
-                plan.prescription.prescribedBy == null ? plan.careTeam.doctor : plan.prescription.prescribedBy, updated));
+        String by = Format.prescriber(plan);
+        if (by == null) binding.medsPrescribedBy.setText(R.string.meds_prescribed_by_team);
+        else if (plan.prescription.updatedAt == null) binding.medsPrescribedBy.setText(getString(R.string.meds_prescribed_by_no_date, by));
+        else binding.medsPrescribedBy.setText(getString(R.string.meds_prescribed_by, by,
+                Format.shortDate(plan.prescription.updatedAt.atZone(ZoneId.systemDefault()).toLocalDate())));
         binding.medsList.removeAllViews();
         Prefs prefs = Prefs.get(requireContext());
         LocalDate today = LocalDate.now();

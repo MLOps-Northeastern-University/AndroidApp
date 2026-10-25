@@ -4,7 +4,9 @@ import android.content.Context;
 import android.text.format.DateUtils;
 
 import com.careloop.patient.R;
+import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.reading.Metric;
+import com.careloop.patient.core.watch.WatchConfig;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -17,6 +19,12 @@ import java.util.Locale;
 /** Dates, times, and names as the patient reads them. */
 public final class Format {
     private Format() {}
+
+    /** Who prescribed: the prescription's doctor, else the care team's, else null (the Backend sends neither yet). */
+    public static String prescriber(CarePlan plan) {
+        if (plan.prescription.prescribedBy != null && !plan.prescription.prescribedBy.isEmpty()) return plan.prescription.prescribedBy;
+        return plan.careTeam.doctor.isEmpty() ? null : plan.careTeam.doctor;
+    }
 
     public static String metric(Context ctx, String metric) {
         switch (Metric.normalize(metric)) {
@@ -52,6 +60,14 @@ public final class Format {
     public static String dateTime(Instant t) {
         java.time.ZonedDateTime z = t.atZone(ZoneId.systemDefault());
         return dayDate(z.toLocalDate()) + ", " + time(z.toLocalTime());
+    }
+
+    /** Which wrist the watch goes on, in words: "your left wrist", or the side the symptoms affect most. */
+    public static String wrist(Context ctx, String wrist) {
+        if (WatchConfig.LEFT.equals(wrist)) return ctx.getString(R.string.wrist_left);
+        if (WatchConfig.RIGHT.equals(wrist)) return ctx.getString(R.string.wrist_right);
+        if (WatchConfig.LEAST_AFFECTED.equals(wrist)) return ctx.getString(R.string.wrist_least_affected);
+        return ctx.getString(R.string.wrist_most_affected);
     }
 
     /** "6 h 40 min", "45 min" */

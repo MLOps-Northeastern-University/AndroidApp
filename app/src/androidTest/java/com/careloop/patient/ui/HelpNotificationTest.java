@@ -27,13 +27,12 @@ import androidx.test.runner.lifecycle.Stage;
 import com.careloop.patient.Config;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
-import com.careloop.patient.core.api.Bodies;
+import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.pack.SafetyRule;
-import com.careloop.patient.crypto.TokenStore;
 import com.careloop.patient.data.LocalStore;
-import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.notify.Notifications;
 import com.careloop.patient.privacy.Cleanup;
+import com.careloop.patient.sync.Enrollment;
 
 import org.hamcrest.Matcher;
 import org.junit.After;
@@ -52,14 +51,11 @@ public class HelpNotificationTest {
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
                 .grantRuntimePermission(app.getPackageName(), Manifest.permission.POST_NOTIFICATIONS);
         Cleanup.run(app, Prefs.FORGOT_CODE);
-        Bodies.EnrollResult r = ApiProvider.get(app).enroll("DEMO-CARE");
-        TokenStore.save(app, r.patientToken);
+        CarePlan plan = Enrollment.run(app, "DEMO-CARE");   // signs in, enrolls, saves the plan
         LocalStore store = LocalStore.get(app);
-        store.saveCarePlan(r.carePlanJson, null);
         store.markPrescriptionSeen();
-        Prefs.get(app).setEnrolled(r.carePlan.monitoring.startDate, r.carePlan.monitoring.endDate);
         Prefs.get(app).setOnboardingDone(true);
-        for (SafetyRule s : r.carePlan.safetyRules()) if ("GLUCOSE_VERY_LOW".equals(s.id)) rule = s;
+        for (SafetyRule s : plan.safetyRules()) if ("GLUCOSE_VERY_LOW".equals(s.id)) rule = s;
         assertNotNull(rule);
     }
 

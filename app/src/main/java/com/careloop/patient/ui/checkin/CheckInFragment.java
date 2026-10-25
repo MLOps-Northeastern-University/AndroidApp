@@ -99,6 +99,14 @@ public class CheckInFragment extends Fragment {
                 case Question.MULTI: card.questionInput.addView(chips(q, true), fill()); break;
                 case Question.NUMBER: card.questionInput.addView(number(q), fill()); break;
                 case Question.TEXT: card.questionInput.addView(text(q), fill()); break;
+                case Question.SCALE_0_3:
+                    card.questionInput.addView(labelled(q, new int[] {R.string.checkin_scale_0, R.string.checkin_scale_1,
+                            R.string.checkin_scale_2, R.string.checkin_scale_3}, new Object[] {0.0, 1.0, 2.0, 3.0}), fill());
+                    break;
+                case Question.YES_NO:
+                    card.questionInput.addView(labelled(q, new int[] {R.string.checkin_yes, R.string.checkin_no},
+                            new Object[] {Boolean.TRUE, Boolean.FALSE}), fill());
+                    break;
                 default: break;
             }
         }
@@ -127,6 +135,31 @@ public class CheckInFragment extends Fragment {
             });
             g.addView(c);
             if (multi ? had instanceof List && ((List<?>) had).contains(option) : option.equals(had)) c.setChecked(true);
+        }
+        return g;
+    }
+
+    /**
+     * One chip per answer, for the Backend's scale_0_3 and yes_no questions: the patient sees words, and the answer
+     * is the value at the same place (0 to 3, or true and false).
+     */
+    private View labelled(Question q, int[] labels, Object[] values) {
+        ChipGroup g = new ChipGroup(requireContext());
+        g.setSingleSelection(true);
+        Object had = answers.get(q.id);   // after a rotation, the answer given before it
+        for (int i = 0; i < labels.length; i++) {
+            Object value = values[i];
+            Chip c = new Chip(requireContext(), null, com.google.android.material.R.attr.chipStyle);
+            c.setText(labels[i]);
+            c.setCheckable(true);
+            c.setMinHeight((int) (48 * getResources().getDisplayMetrics().density));
+            c.setOnCheckedChangeListener((btn, checked) -> {
+                if (checked) answers.set(q.id, value);
+                else if (value.equals(answers.get(q.id))) answers.set(q.id, null);
+                answered(q);
+            });
+            g.addView(c);
+            if (value.equals(had)) c.setChecked(true);
         }
         return g;
     }

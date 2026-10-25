@@ -21,6 +21,7 @@ import com.careloop.patient.data.ModelRow;
 import com.careloop.patient.health.HealthConnectGateway;
 import com.careloop.patient.health.ReadingsCollector;
 import com.careloop.patient.notify.Notifications;
+import com.careloop.patient.watch.WatchChunks;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -52,6 +53,8 @@ public final class ModelScorer {
         Context app = ctx.getApplicationContext();
         LoadGuard.recover(app, store);
         List<Reading> recent = null;
+        double[] wrist = null;
+        boolean wristRead = false;
         Set<String> noSource = new HashSet<>();
         int queued = 0;
         for (Pack pack : plan.packs) {
@@ -65,7 +68,11 @@ public final class ModelScorer {
                 continue;
             }
             if (recent == null) recent = withNewest(app, plan, store.readingsSince(now.minus(LOOKBACK)), now, noSource);
-            float[] inputs = Features.compute(a.inputs, recent, now, noSource);
+            if (Features.needsWrist(a.inputs) && !wristRead) {
+                wrist = WatchChunks.lastHourFeatures(app, now);
+                wristRead = true;
+            }
+            float[] inputs = Features.compute(a.inputs, recent, now, noSource, wrist);
             if (inputs == null) continue;   // a required input is missing: do not guess
             long t0 = System.nanoTime();
             float[] output = ModelRuntime.run(app, active, inputs);

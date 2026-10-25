@@ -22,7 +22,9 @@ import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.data.ModelRow;
 import com.careloop.patient.databinding.FragmentDebugToolsBinding;
 import com.careloop.patient.debugtools.DemoSeeder;
+import com.careloop.patient.debugtools.PhoneAccel;
 import com.careloop.patient.debugtools.Replay;
+import com.careloop.patient.debugtools.SyntheticWatch;
 import com.careloop.patient.model.ModelManager;
 import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.net.FakeServer;
@@ -80,6 +82,13 @@ public class DebugToolsFragment extends Fragment {
             if (binding.debugReplayHc.isChecked()) replayLauncher.launch(DemoSeeder.writePermissions());
             else replay(false);
         });
+        binding.debugWatchSynthetic.setEnabled(SyntheticWatch.isAvailable());
+        binding.debugWatchSynthetic.setOnClickListener(v -> watch(binding.debugWatchSynthetic, () -> SyntheticWatch.run(app)));
+        binding.debugWatchPhone.setEnabled(PhoneAccel.isAvailable(app));
+        binding.debugWatchPhone.setOnClickListener(v -> {
+            say(getString(R.string.debug_watch_recording));
+            watch(binding.debugWatchPhone, () -> PhoneAccel.run(app));
+        });
         binding.debugLocal.setOnClickListener(v -> CareLoopApp.io(() ->
                 say(getString(R.string.debug_local_done, SyncEngine.runLocal(app)))));
         binding.debugSync.setOnClickListener(v -> WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, true, true));
@@ -129,6 +138,20 @@ public class DebugToolsFragment extends Fragment {
             CareLoopApp.notifyChanged();
             CareLoopApp.main(() -> {
                 if (binding != null) binding.debugReplay.setEnabled(true);
+            });
+        });
+    }
+
+    /** Runs a watch tool off the main thread with its button off, then syncs so the chunks go out. */
+    private void watch(View button, java.util.function.Supplier<String> tool) {
+        Context app = requireContext().getApplicationContext();
+        button.setEnabled(false);
+        CareLoopApp.io(() -> {
+            say(tool.get());
+            CareLoopApp.notifyChanged();
+            WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, false, false);
+            CareLoopApp.main(() -> {
+                if (binding != null) button.setEnabled(true);
             });
         });
     }

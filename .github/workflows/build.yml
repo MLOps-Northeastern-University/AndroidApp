@@ -1,5 +1,6 @@
 # Builds and checks CareLoop on every push and pull request: core unit tests (including the contract
-# fixtures), Android lint, debug and release builds, and the static contract checks. The instrumented tests
+# fixtures), Android lint, debug and release builds of the phone app and the Wear OS app, and the static
+# contract checks. The instrumented tests
 # need a device, so they are run by hand on an emulator (see the README).
 name: Build
 
@@ -11,8 +12,23 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Release signing, only when the repository has these secrets (a base64 keystore and its passwords). Without
+    # them the release APKs are unsigned and nothing else changes. Gradle reads ORG_GRADLE_PROJECT_* as -P props.
+    env:
+      CARELOOP_KEYSTORE_B64: ${{ secrets.CARELOOP_KEYSTORE_B64 }}
+      ORG_GRADLE_PROJECT_careloopKeystorePassword: ${{ secrets.CARELOOP_KEYSTORE_PASSWORD }}
+      ORG_GRADLE_PROJECT_careloopKeyAlias: ${{ secrets.CARELOOP_KEY_ALIAS }}
+      ORG_GRADLE_PROJECT_careloopKeyPassword: ${{ secrets.CARELOOP_KEY_PASSWORD }}
+      # The staging build's API (the Cloud Run URL), from a repository variable.
+      ORG_GRADLE_PROJECT_careloopStagingUrl: ${{ vars.CARELOOP_STAGING_URL }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Release keystore from secrets
+        if: env.CARELOOP_KEYSTORE_B64 != ''
+        run: |
+          echo "$CARELOOP_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ORG_GRADLE_PROJECT_careloopKeystoreFile=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -27,7 +43,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Core tests, lint, and builds
-        run: ./gradlew --no-daemon :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+        run: ./gradlew --no-daemon :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleStaging
+
+      - name: Wear OS app lint and builds
+        run: ./gradlew --no-daemon :wear:lintDebug :wear:assembleDebug :wear:assembleRelease
 
       - name: Contract checks
         run: python3 tools/check_contract.py
@@ -41,3 +60,4 @@ jobs:
             core/build/reports/tests
             app/build/reports/tests
             app/build/reports/lint-results-debug.html
+            wear/build/reports/lint-results-debug.html

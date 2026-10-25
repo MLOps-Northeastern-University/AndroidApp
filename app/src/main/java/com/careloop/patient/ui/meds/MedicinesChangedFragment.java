@@ -71,10 +71,11 @@ public class MedicinesChangedFragment extends Fragment {
     private void render(CarePlan now, PrescriptionChange change) {
         if (binding == null || now == null) return;
         plan = now;
-        String on = now.prescription.updatedAt == null ? ""
-                : Format.shortDate(now.prescription.updatedAt.atZone(ZoneId.systemDefault()).toLocalDate());
-        String by = now.prescription.prescribedBy == null ? now.careTeam.doctor : now.prescription.prescribedBy;
-        binding.changedBy.setText(getString(R.string.meds_changed_by, by, on));
+        String by = Format.prescriber(now);
+        if (by == null) binding.changedBy.setText(R.string.meds_changed_by_team);
+        else if (now.prescription.updatedAt == null) binding.changedBy.setText(getString(R.string.meds_changed_by_no_date, by));
+        else binding.changedBy.setText(getString(R.string.meds_changed_by, by,
+                Format.shortDate(now.prescription.updatedAt.atZone(ZoneId.systemDefault()).toLocalDate())));
         binding.changedList.removeAllViews();
         if (change == null) return;
         for (Medicine m : change.added) {

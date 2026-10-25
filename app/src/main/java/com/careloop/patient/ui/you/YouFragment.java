@@ -64,13 +64,17 @@ public class YouFragment extends Fragment {
         String none = getString(R.string.you_none);
         binding.profilePhone.setText(getString(R.string.you_phone, p.patient.phone == null ? none : p.patient.phone));
         binding.profileEmail.setText(getString(R.string.you_email, p.patient.email == null ? none : p.patient.email));
-        binding.sharedUntil.setText(getString(R.string.you_shared_until, p.careTeam.doctor, p.careTeam.hospital,
-                Format.shortDate(p.monitoring.endDate)));
+        binding.sharedUntil.setText(p.careTeam.isSet()
+                ? getString(R.string.you_shared_until, p.careTeam.doctor, p.careTeam.hospital, Format.shortDate(p.monitoring.endDate))
+                : getString(R.string.you_shared_until_unset, Format.shortDate(p.monitoring.endDate)));
         binding.sharedList.removeAllViews();
-        for (String m : p.metrics()) {
+        java.util.List<String> items = new java.util.ArrayList<>();
+        for (String m : p.metrics()) items.add(Format.metric(requireContext(), m));
+        if (p.wantsWatch()) items.add(getString(R.string.you_shared_watch));
+        for (String item : items) {
             TextView t = new TextView(requireContext());
             t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
-            t.setText(getString(R.string.you_shared_item, Format.metric(requireContext(), m)));
+            t.setText(getString(R.string.you_shared_item, item));
             t.setPadding(0, 4, 0, 4);
             binding.sharedList.addView(t);
         }
@@ -78,9 +82,10 @@ public class YouFragment extends Fragment {
 
     private void confirmStop() {
         CarePlan p = vm.plan().getValue();
-        String doctor = p == null ? "" : p.careTeam.doctor;
+        boolean team = p != null && p.careTeam.isSet();
         new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(getString(R.string.you_stop_confirm_title, doctor))
+                .setTitle(team ? getString(R.string.you_stop_confirm_title, p.careTeam.doctor)
+                        : getString(R.string.you_stop_confirm_title_unset))
                 .setMessage(R.string.you_stop_confirm_body)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.you_stop_button, (d, w) -> vm.stopSharing())

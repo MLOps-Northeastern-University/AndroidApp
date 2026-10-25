@@ -7,6 +7,7 @@ import com.careloop.patient.Config;
 import com.careloop.patient.core.pack.SafetyRule;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.reading.ClientIds;
+import com.careloop.patient.core.reading.Metric;
 import com.careloop.patient.core.reading.Reading;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.model.ModelScorer;
@@ -21,6 +22,17 @@ import java.util.List;
 /** A reading the patient typed in: saved, queued with "entry": "manual", and checked by the safety rules. */
 public final class ManualReadings {
     private ManualReadings() {}
+
+    /** The kinds a patient can type in, in the order the screen offers them. */
+    public static final List<String> KINDS = Collections.unmodifiableList(
+            java.util.Arrays.asList(Metric.BLOOD_GLUCOSE, Metric.BLOOD_PRESSURE, Metric.WEIGHT));
+
+    /** True when the plan asks for something a patient can type in. The Parkinson's pack asks for none. */
+    public static boolean offered(CarePlan plan) {
+        if (plan == null) return false;
+        for (String k : KINDS) if (plan.metrics().contains(k)) return true;
+        return false;
+    }
 
     /**
      * Blocking. Saves and queues the reading, then returns the matching safety rules, most urgent first. Call

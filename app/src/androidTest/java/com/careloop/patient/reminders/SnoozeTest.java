@@ -13,12 +13,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.careloop.patient.Prefs;
-import com.careloop.patient.core.api.Bodies;
-import com.careloop.patient.crypto.TokenStore;
+import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.meds.Medicines;
-import com.careloop.patient.net.ApiProvider;
 import com.careloop.patient.privacy.Cleanup;
+import com.careloop.patient.sync.Enrollment;
 
 import org.junit.After;
 import org.junit.Before;
@@ -37,12 +36,9 @@ public class SnoozeTest {
     @Before public void enroll() throws Exception {
         app = InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
         Cleanup.run(app, Prefs.FORGOT_CODE);
-        Bodies.EnrollResult r = ApiProvider.get(app).enroll("DEMO-CARE");
-        TokenStore.save(app, r.patientToken);
-        LocalStore.get(app).saveCarePlan(r.carePlanJson, null);
-        Prefs.get(app).setEnrolled(r.carePlan.monitoring.startDate, r.carePlan.monitoring.endDate);
+        CarePlan plan = Enrollment.run(app, "DEMO-CARE");   // signs in, enrolls, saves the plan
         Prefs.get(app).setOnboardingDone(true);
-        Medicines.refresh(app, r.carePlan);
+        Medicines.refresh(app, plan);
     }
 
     @After public void tearDown() { Cleanup.run(app, Prefs.FORGOT_CODE); }

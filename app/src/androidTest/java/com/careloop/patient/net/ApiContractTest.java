@@ -16,9 +16,13 @@ import com.careloop.patient.core.api.ApiError;
 import com.careloop.patient.core.api.Bodies;
 import com.careloop.patient.core.api.PatientRequest;
 import com.careloop.patient.core.api.UploadResult;
+import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.core.json.Js;
 import com.careloop.patient.core.model.ModelAssignment;
 import com.careloop.patient.core.model.ModelChecks;
+import com.careloop.patient.core.pack.Answers;
+import com.careloop.patient.core.pack.CheckInResponse;
+import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.reading.ClientIds;
 import com.careloop.patient.core.reading.Metric;
 import com.careloop.patient.core.reading.Reading;
@@ -43,9 +47,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The app's API client against the demo server, end to end on a device: every call carries the contract
- * headers, and statuses, error codes, ETags, and reject codes come back as the contract says. Runs with its
- * own server state file, so the demo patient on the device is not touched.
+ * The app's API client against the demo server, end to end on a device: every call carries the contract headers
+ * and the sign-in token, the five calls the Backend has answer in its shapes and errors, and the others in the
+ * contract's (ETags, reject codes). Runs with its own server state file, so the demo patient on the device is not
+ * touched.
  */
 @RunWith(AndroidJUnit4.class)
 public class ApiContractTest {
@@ -53,12 +58,13 @@ public class ApiContractTest {
 
     private Context ctx;
     private final List<Transport.Request> sent = new ArrayList<>();
+    private FakeServer server;
     private CareLoopApi api;
 
     @Before public void setUp() {
         ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
         new File(ctx.getFilesDir(), STATE).delete();
-        FakeServer server = new FakeServer(ctx, STATE);
+        server = new FakeServer(ctx, STATE);
         api = new CareLoopApi(r -> {
             sent.add(r);
             return server.send(r);
@@ -69,45 +75,93 @@ public class ApiContractTest {
         new File(ctx.getFilesDir(), STATE).delete();
     }
 
+    /** Signs in the way Firebase would, then enrolls with that token. Returns the token. */
     private String enroll() throws Exception {
-        return api.enroll("  demo-care ").patientToken;   // trimmed and uppercased by the client
+        String token = server.signInAnonymously();
+        api.enroll(token, "  demo-care ");   // trimmed and uppercased by the client
+        return token;
     }
 
     private static int outcome(ApiException e) { return e.outcome(); }
 
-    @Test public void everyCallCarriesTheContractHeaders() throws Exception {
+    @Test public void everyCallCarriesTheHeadersAndTheSignIn() throws Exception {
         String token = enroll();
         api.getCarePlan(token, null);
-        api.upload(token, Outbox.DOSE, new JSONArray());
+        api.postPushToken(token, "fcm-token-for-the-test");
         for (Transport.Request r : sent) {
             assertEquals("1.0.0", r.header("X-App-Version"));
             assertNotNull(r.header("X-Time-Zone"));
             if (r.body != null) assertEquals("application/json", r.header("Content-Type"));
-            if (!r.path.equals("/v1/enroll")) assertEquals("Bearer " + token, r.header("Authorization"));
+            assertEquals("Bearer " + token, r.header("Authorization"));   // enroll too: the Backend links this sign-in
             assertTrue(r.path.equals("/v1/enroll") || r.path.startsWith("/v1/me/"));
         }
-        assertNull("enroll sends no token", sent.get(0).header("Authorization"));
     }
 
-    @Test public void wrongCodeIs404InvalidCode() {
+    @Test public void wrongCodeIs400InvalidCode() throws Exception {
         try {
-            api.enroll("NOPE-0000");
+            api.enroll(server.signInAnonymously(), "NOPE-0000");
             fail();
         } catch (ApiException e) {
-            assertEquals(404, e.status);
+            assertEquals(400, e.status);
             assertEquals(ApiError.INVALID_CODE, e.code);
             assertEquals(CallOutcome.DROP, outcome(e));
         }
     }
 
-    @Test public void carePlanAnswers304ForTheSameEtag() throws Exception {
+    @Test public void enrollWithoutASignInIs401() {
+        try {
+            api.enroll(null, "DEMO-CARE");
+            fail();
+        } catch (ApiException e) {
+            assertEquals(401, e.status);
+            assertEquals(ApiError.UNAUTHORIZED, e.code);
+        }
+    }
+
+    @Test public void theSameSignInCannotEnrollTwice() throws Exception {
+        String token = enroll();
+        try {
+            api.enroll(token, "DEMO-CARE");
+            fail();
+        } catch (ApiException e) {
+            assertEquals(409, e.status);
+            assertEquals(ApiError.ALREADY_ENROLLED, e.code);
+        }
+    }
+
+    /** The Backend sends no ETag: the plan comes back whole each time, with the same derived version. */
+    @Test public void carePlanHasNoEtagAndAStableVersion() throws Exception {
         String token = enroll();
         CareLoopApi.Fetched first = api.getCarePlan(token, null);
         assertFalse(first.unchanged());
-        assertNotNull(first.etag);
-        CareLoopApi.Fetched again = api.getCarePlan(token, first.etag);
-        assertTrue(again.unchanged());
-        assertEquals(first.etag, sent.get(sent.size() - 1).header("If-None-Match"));
+        assertNull(first.etag);
+        CareLoopApi.Fetched again = api.getCarePlan(token, null);
+        assertEquals(CarePlan.parse(first.body).version, CarePlan.parse(again.body).version);
+        assertTrue(CarePlan.parse(first.body).careTeam.isSet());   // the demo fills the Backend's care_team list
+    }
+
+    @Test public void responsesAndDosesAreSavedInTheBackendsShape() throws Exception {
+        String token = enroll();
+        CarePlan plan = CarePlan.parse(api.getCarePlan(token, null).body);
+        Answers a = new Answers();
+        a.set("meal_size", "Large");
+        a.set("symptoms", Collections.singletonList("None"));
+        JSONObject response = CheckInResponse.item(ClientIds.random(), plan.pack("diabetes_t2"), Instant.now(),
+                CheckInResponse.TRIGGER_DAILY, a);
+        assertEquals(1, api.upload(token, Outbox.RESPONSE, new JSONArray().put(response)).accepted);
+        com.careloop.patient.core.plan.Medicine m = plan.prescription.medicines.get(0);
+        Dose d = new Dose(plan.prescription.version, m.medicineId, java.time.LocalDate.now(), m.times.get(0), Instant.now());
+        assertEquals(1, api.upload(token, Outbox.DOSE, new JSONArray().put(d.toJson(Dose.TAKEN, Instant.now()))).accepted);
+        assertEquals(Dose.TAKEN, server.doseStatus(d.clientId()));
+        Dose unknown = new Dose(plan.prescription.version, "not-on-the-prescription", java.time.LocalDate.now(),
+                m.times.get(0), Instant.now());
+        try {
+            api.upload(token, Outbox.DOSE, new JSONArray().put(unknown.toJson(Dose.TAKEN, Instant.now())));
+            fail();
+        } catch (ApiException e) {
+            assertEquals(422, e.status);
+            assertEquals(CallOutcome.DROP, outcome(e));
+        }
     }
 
     @Test public void readingsArePartlyAcceptedWithRejectCodes() throws Exception {
@@ -170,12 +224,20 @@ public class ApiContractTest {
         }
     }
 
-    @Test public void noTokenIsUnauthorizedAndStopSharingEndsTheOldToken() throws Exception {
+    @Test public void signInChecksAndStopSharingEndsTheOldToken() throws Exception {
         try {
             api.getCarePlan("not-a-token", null);
             fail();
         } catch (ApiException e) {
             assertEquals(401, e.status);
+            assertEquals(CallOutcome.ENROLL_AGAIN, outcome(e));
+        }
+        try {
+            api.getCarePlan(server.signInAnonymously(), null);   // signed in, but not linked to a patient
+            fail();
+        } catch (ApiException e) {
+            assertEquals(403, e.status);
+            assertEquals(ApiError.NOT_ENROLLED, e.code);
             assertEquals(CallOutcome.ENROLL_AGAIN, outcome(e));
         }
         String token = enroll();
@@ -184,10 +246,19 @@ public class ApiContractTest {
             api.getCarePlan(token, null);
             fail();
         } catch (ApiException e) {
-            assertEquals(401, e.status);
+            assertEquals(403, e.status);
             assertEquals(ApiError.ENROLLMENT_ENDED, e.code);
             assertEquals(CallOutcome.ENDED, outcome(e));
         }
+    }
+
+    /** A token that ran out gets a 401; the client asks for a new one once and sends the call again. */
+    @Test public void a401IsTriedOnceWithAFreshToken() throws Exception {
+        String token = enroll();
+        api.setTokenRefresher(() -> token);
+        api.getCarePlan("expired-token", null);   // refreshed to the good one, so no exception
+        assertEquals("Bearer " + token, sent.get(sent.size() - 1).header("Authorization"));
+        assertEquals("Bearer expired-token", sent.get(sent.size() - 2).header("Authorization"));
     }
 
     @Test public void theAssignedModelFileMatchesItsSha256() throws Exception {
@@ -255,7 +326,7 @@ public class ApiContractTest {
     @Test public void networkFailureIsRetried() {
         CareLoopApi offline = new CareLoopApi(r -> { throw new IOException("no network"); }, "1.0.0");
         try {
-            offline.enroll("DEMO-CARE");
+            offline.enroll("a-token", "DEMO-CARE");
             fail();
         } catch (ApiException e) {
             assertEquals(ApiException.NO_RESPONSE, e.status);

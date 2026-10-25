@@ -23,6 +23,8 @@ public final class ApiProvider {
                 t = new HttpTransport(BuildConfig.API_BASE_URL);
             }
             instance = new CareLoopApi(t, BuildConfig.VERSION_NAME);
+            Context app = ctx.getApplicationContext();
+            if (!isFake()) instance.setTokenRefresher(() -> PatientAuth.refreshed(app));
         }
         return instance;
     }

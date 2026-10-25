@@ -86,7 +86,11 @@ public class HelpFragment extends Fragment {
         binding.helpBody.setText(rule != null && rule.message != null ? rule.message : getString(defBody));
         binding.helpCall911.setVisibility(emergency ? View.VISIBLE : View.GONE);
         binding.helpIcon.setVisibility(team ? View.VISIBLE : View.GONE);
-        if (team && plan != null) {
+        if (team && plan != null && plan.careTeam.dialNumber() == null) {
+            // No clinic number in the plan yet (the Backend sends no care team): say where to find it.
+            binding.helpHours.setVisibility(View.VISIBLE);
+            binding.helpHours.setText(R.string.help_call_team_unset);
+        } else if (team && plan != null) {
             binding.helpCallTeam.setVisibility(View.VISIBLE);
             binding.helpCallTeam.setText(getString(R.string.help_call_team, plan.careTeam.hospital));
             binding.helpCallTeam.setOnClickListener(v -> Links.dial(this, plan.careTeam.dialNumber()));

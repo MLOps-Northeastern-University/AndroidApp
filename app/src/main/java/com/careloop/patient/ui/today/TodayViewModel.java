@@ -22,6 +22,7 @@ import com.careloop.patient.core.reading.Reading;
 import com.careloop.patient.core.summary.DaySummary;
 import com.careloop.patient.core.summary.SleepSummary;
 import com.careloop.patient.core.pack.CheckInResponse;
+import com.careloop.patient.watch.WatchChunks;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -49,6 +50,9 @@ public class TodayViewModel extends AndroidViewModel {
         public Appointment nextAppointment;
         /** The newest blood sugar, blood pressure, and weight in the plan, in that order (8 days at most). */
         public List<Reading> latest = Collections.emptyList();
+        public boolean watch;            // the plan records the watch's wrist movement
+        public int watchWornMinutes;     // today
+        public Instant watchLastEnd;     // the newest chunk's end, or null
     }
 
     private final MutableLiveData<State> state = new MutableLiveData<>();
@@ -85,6 +89,11 @@ public class TodayViewModel extends AndroidViewModel {
             s.latest = newest(recent, s.plan.metrics());
             if (s.plan.metrics().contains(Metric.HEART_RATE) || s.plan.metrics().contains(Metric.STEPS)) {
                 s.day = DaySummary.of(recent, now, zone);
+            }
+            s.watch = s.plan.wantsWatch();
+            if (s.watch) {
+                s.watchWornMinutes = WatchChunks.wornMinutesOn(app, today);
+                s.watchLastEnd = WatchChunks.lastChunkEnd(app);
             }
             List<LocalStore.MessageEntry> all = store.messages();
             s.messages = all.subList(0, Math.min(2, all.size()));
