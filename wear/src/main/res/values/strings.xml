@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CareLoop</string>
+    <string name="status_not_set_up">Set up on your phone first. Enroll in CareLoop there; the phone turns this on when your care team asks for wrist movement.</string>
+    <string name="status_paused">Paused. Nothing is recorded until you tap Start.</string>
+    <string name="status_recording">Recording wrist movement until %1$s.</string>
+    <string name="status_waiting">Recording starts at %1$s.</string>
+    <string name="status_wrist">Wear the watch on %1$s.</string>
+    <plurals name="status_queued">
+        <item quantity="one">%1$d part waiting for the phone.</item>
+        <item quantity="other">%1$d parts waiting for the phone.</item>
+    </plurals>
+    <string name="start">Start</string>
+    <string name="pause">Pause</string>
+    <string name="wrist_left">your left wrist</string>
+    <string name="wrist_right">your right wrist</string>
+    <string name="wrist_most_affected">the wrist on the side your symptoms affect most</string>
+    <string name="wrist_least_affected">the wrist on the side your symptoms affect least</string>
+    <string name="channel_recording">Recording</string>
+    <string name="channel_setup">Setup</string>
+    <string name="note_public">CareLoop is running</string>
+    <string name="note_recording">Recording wrist movement for your care team</string>
+    <string name="note_waiting">Waiting for the recording hours</string>
+    <string name="note_ask_title">Start CareLoop on your watch</string>
+    <string name="note_ask_body">Your phone turned on wrist movement. Tap to start recording.</string>
+</resources>

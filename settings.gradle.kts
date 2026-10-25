@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "CareLoop"
-include(":app", ":core")
+include(":app", ":core", ":wear")
