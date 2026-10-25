@@ -444,7 +444,7 @@ docs/   Contract notes, the demo script, and screenshots.
 ## Progress
 
 Newest first. One row per milestone, not per small change. No work went through a PR yet, so each row gives
-its commits. The 2026-10-25 rows are on the local branch `parkinsons-pivot` and not pushed.
+its commits. `main-backup` keeps `main` as it was before the 2026-10-25 work.
 
 | Date | Who | What changed | PR |
 |---|---|---|---|
