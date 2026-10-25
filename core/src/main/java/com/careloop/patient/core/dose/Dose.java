@@ -76,15 +76,20 @@ public final class Dose {
         return at.atZone(zone).toInstant();
     }
 
-    /** One item of POST /v1/me/doses (endpoint 7). */
+    /**
+     * One item of POST /v1/me/doses (endpoint 7). The Backend reads medicine_id and taken_at, and only taken doses
+     * are sent ({@link com.careloop.patient.core.api.Uploads}). The other fields are extra for now: client_id makes
+     * a repeated send safe once the Backend keeps the first copy, and status says what happened to the dose.
+     */
     public JSONObject toJson(String status, Instant recordedAt) throws JSONException {
         if (!TAKEN.equals(status) && !SKIPPED.equals(status) && !MISSED.equals(status)) {
             throw new IllegalArgumentException("status must be taken, skipped, or missed");
         }
         JSONObject o = new JSONObject();
+        o.put("medicine_id", medicineId);
+        if (TAKEN.equals(status)) o.put("taken_at", Js.iso(recordedAt));
         o.put("client_id", clientId());
         o.put("prescription_version", prescriptionVersion);
-        o.put("medicine_id", medicineId);
         o.put("scheduled_for", Js.iso(scheduledFor));
         o.put("status", status);
         o.put("recorded_at", Js.iso(recordedAt));

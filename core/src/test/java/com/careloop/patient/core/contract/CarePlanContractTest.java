@@ -20,17 +20,21 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Arrays;
 
-/** Endpoint 1 and 2: the enroll response and the care plan, exactly as in the contract. */
+/**
+ * Endpoint 1 as the Backend has it, and the care plan as the app keeps it (the contract's shape). The Backend's
+ * care plan and its conversion are in BackendContractTest.
+ */
 public class CarePlanContractTest {
 
-    @Test public void enrollRequestMatchesContract() throws Exception {
-        Fixtures.assertSameJson(Fixtures.load("enroll_request.json"), Bodies.enroll("  tda2-4mnb ", "16", "1.0.0"));
+    @Test public void enrollRequestMatchesBackend() throws Exception {
+        Fixtures.assertSameJson(Fixtures.load("enroll_request.json"), Bodies.enroll("  k7qm-3xpa "));
     }
 
-    @Test public void enrollResponseGivesTokenAndPlan() throws Exception {
+    @Test public void enrollResponseNamesThePatient() throws Exception {
         Bodies.EnrollResult r = Bodies.EnrollResult.parse(Fixtures.load("enroll_response.json"));
-        assertEquals("kq7F-example-token-0123456789abcdefghijklmn", r.patientToken);
-        assertEquals(7, r.carePlan.version);
+        assertEquals("Bahadur Washington", r.patientName);
+        assertEquals(Arrays.asList("parkinsons"), r.conditions);
+        assertEquals(30, r.monitoringDays);
     }
 
     @Test public void carePlanFields() throws Exception {

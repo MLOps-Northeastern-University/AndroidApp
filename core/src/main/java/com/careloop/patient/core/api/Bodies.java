@@ -1,10 +1,11 @@
 package com.careloop.patient.core.api;
 
 import com.careloop.patient.core.json.Js;
-import com.careloop.patient.core.plan.CarePlan;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.util.List;
 
 /** Request bodies for the small calls: enroll, profile, push token, and stop sharing. */
 public final class Bodies {
@@ -15,34 +16,30 @@ public final class Bodies {
         return code == null ? "" : code.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
-    /** POST /v1/enroll. */
-    public static JSONObject enroll(String code, String osVersion, String appVersion) throws JSONException {
-        JSONObject device = new JSONObject();
-        device.put("platform", "android");
-        device.put("os_version", osVersion);
-        device.put("app_version", appVersion);
-        JSONObject o = new JSONObject();
-        o.put("code", normalizeCode(code));
-        o.put("device", device);
-        return o;
+    /** POST /v1/enroll. The app version goes in the X-App-Version header. */
+    public static JSONObject enroll(String code) throws JSONException {
+        return new JSONObject().put("code", normalizeCode(code));
     }
 
+    /**
+     * The Backend's answer to enroll. It holds no token (the Firebase sign-in is the token) and no care plan:
+     * the app fetches the plan next, with GET /v1/me/care-plan.
+     */
     public static final class EnrollResult {
-        public final String patientToken;
-        public final JSONObject carePlanJson;
-        public final CarePlan carePlan;
+        public final String patientName;
+        public final List<String> conditions;
+        public final int monitoringDays;
 
-        public EnrollResult(String patientToken, JSONObject carePlanJson, CarePlan carePlan) {
-            this.patientToken = patientToken;
-            this.carePlanJson = carePlanJson;
-            this.carePlan = carePlan;
+        public EnrollResult(String patientName, List<String> conditions, int monitoringDays) {
+            this.patientName = patientName;
+            this.conditions = conditions;
+            this.monitoringDays = monitoringDays;
         }
 
         public static EnrollResult parse(JSONObject o) throws JSONException {
-            String token = Js.str(o, "patient_token");
-            if (token == null || token.isEmpty()) throw new JSONException("patient_token missing");
-            JSONObject plan = Js.obj(o, "care_plan");
-            return new EnrollResult(token, plan, CarePlan.parse(plan));
+            String name = Js.str(o, "patient_name");
+            if (name == null) throw new JSONException("patient_name missing");
+            return new EnrollResult(name, Js.strings(o, "conditions"), Js.integer(o, "monitoring_days", 0));
         }
     }
 
@@ -56,10 +53,10 @@ public final class Bodies {
         return o;
     }
 
-    /** POST /v1/me/push-token. */
+    /** POST /v1/me/push-token. The Backend reads push_token; platform is extra. */
     public static JSONObject pushToken(String fcmToken) throws JSONException {
         JSONObject o = new JSONObject();
-        o.put("fcm_token", fcmToken);
+        o.put("push_token", fcmToken);
         o.put("platform", "android");
         return o;
     }

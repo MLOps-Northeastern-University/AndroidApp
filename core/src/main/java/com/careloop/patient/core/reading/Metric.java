@@ -35,10 +35,34 @@ public final class Metric {
         }
     }
 
-    /** Pack metric names may say "sleep"; the contract metric is "sleep_session". */
+    /**
+     * A pack metric name as the app's metric name. Packs may say "sleep", and the Backend's packs use their own
+     * names (glucose_mg_dl, sleep_minutes, systolic_bp, weight_kg). A name the phone cannot read, such as a model
+     * output (tremor_minutes), comes back unchanged and is not known.
+     */
     public static String normalize(String packMetric) {
-        return "sleep".equals(packMetric) ? SLEEP_SESSION : packMetric;
+        if (packMetric == null) return null;
+        switch (packMetric) {
+            case "sleep":
+            case "sleep_minutes": return SLEEP_SESSION;
+            case "glucose_mg_dl": return BLOOD_GLUCOSE;
+            case "systolic_bp":
+            case "diastolic_bp": return BLOOD_PRESSURE;
+            case "weight_kg": return WEIGHT;
+            default: return packMetric;
+        }
     }
 
     public static boolean isKnown(String metric) { return ALL.contains(normalize(metric)); }
+
+    /**
+     * Pack metrics that come from the watch's wrist movement, not from Health Connect: the raw movement itself, and
+     * what the server's model makes of it (the Backend's Parkinson's pack lists tremor and dyskinesia minutes). A
+     * plan with one of these records the watch.
+     */
+    public static final String WRIST_ACCELEROMETER = "wrist_accelerometer";
+    public static final List<String> FROM_WRIST_MOVEMENT = Collections.unmodifiableList(
+            Arrays.asList(WRIST_ACCELEROMETER, "tremor_minutes", "dyskinesia_minutes"));
+
+    public static boolean fromWristMovement(String packMetric) { return FROM_WRIST_MOVEMENT.contains(packMetric); }
 }

@@ -5,8 +5,11 @@ import com.careloop.patient.core.plan.Prescription;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /** What changed between two prescription versions, for the "Your medicines changed" screen. */
 public final class PrescriptionChange {
@@ -53,13 +56,27 @@ public final class PrescriptionChange {
         this.changed = Collections.unmodifiableList(changed);
     }
 
-    /** Medicines are matched by medicine_id. A new version with no visible difference is still a change. */
+    /**
+     * Medicines are matched by medicine_id, then by name. The Backend replaces the whole list on each change, so
+     * a medicine that stays comes back with a new id; matching it by name shows it as unchanged, or as changed,
+     * instead of stopped and added again. A new version with no visible difference is still a change.
+     */
     public static PrescriptionChange between(Prescription before, Prescription after) {
+        List<Medicine> unmatched = new ArrayList<>(before.medicines);
+        Map<Medicine, Medicine> previous = new IdentityHashMap<>();
+        for (Medicine m : after.medicines) {
+            Medicine old = take(unmatched, x -> x.medicineId.equals(m.medicineId));
+            if (old != null) previous.put(m, old);
+        }
+        for (Medicine m : after.medicines) {
+            if (previous.containsKey(m)) continue;
+            Medicine old = take(unmatched, x -> x.name.trim().equalsIgnoreCase(m.name.trim()));
+            if (old != null) previous.put(m, old);
+        }
         List<Medicine> added = new ArrayList<>();
-        List<Medicine> removed = new ArrayList<>();
         List<Changed> changed = new ArrayList<>();
         for (Medicine m : after.medicines) {
-            Medicine old = before.medicine(m.medicineId);
+            Medicine old = previous.get(m);
             if (old == null) {
                 added.add(m);
             } else {
@@ -67,8 +84,13 @@ public final class PrescriptionChange {
                 if (c.any()) changed.add(c);
             }
         }
-        for (Medicine m : before.medicines) if (after.medicine(m.medicineId) == null) removed.add(m);
-        return new PrescriptionChange(before.version, after.version, added, removed, changed);
+        return new PrescriptionChange(before.version, after.version, added, unmatched, changed);
+    }
+
+    /** Removes and returns the first medicine that matches, or null. */
+    private static Medicine take(List<Medicine> from, Predicate<Medicine> match) {
+        for (int i = 0; i < from.size(); i++) if (match.test(from.get(i))) return from.remove(i);
+        return null;
     }
 
     public boolean isEmpty() { return added.isEmpty() && removed.isEmpty() && changed.isEmpty(); }

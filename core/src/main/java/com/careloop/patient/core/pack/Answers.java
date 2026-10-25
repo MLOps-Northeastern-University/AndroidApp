@@ -60,6 +60,13 @@ public final class Answers {
             }
             case Question.TEXT:
                 return v instanceof String && !((String) v).trim().isEmpty() && ((String) v).length() <= MAX_TEXT;
+            case Question.SCALE_0_3: {
+                if (!(v instanceof Number)) return false;
+                double d = ((Number) v).doubleValue();
+                return d == Math.rint(d) && d >= 0 && d <= 3;
+            }
+            case Question.YES_NO:
+                return v instanceof Boolean;
             default:
                 return false;
         }

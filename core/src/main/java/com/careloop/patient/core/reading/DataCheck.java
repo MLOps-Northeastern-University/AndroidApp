@@ -19,6 +19,7 @@ public final class DataCheck {
     public static final String BACKGROUND_OFF = "BACKGROUND_OFF";
     public static final String BATTERY_RESTRICTED = "BATTERY_RESTRICTED";
     public static final String WATCH_SILENT = "WATCH_SILENT";
+    public static final String NO_WATCH_MOVEMENT = "NO_WATCH_MOVEMENT";   // the plan records the watch, and none came
 
     /** Metrics a watch or phone sends by itself. Glucose, blood pressure, and weight often come from manual entry. */
     public static final Set<String> WEARABLE = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -26,6 +27,8 @@ public final class DataCheck {
             Metric.OXYGEN_SATURATION, Metric.RESPIRATORY_RATE)));
 
     public static final Duration SILENT_AFTER = Duration.ofHours(24);
+    /** Watch chunks come every 10 minutes while it records; two hours with none means it is off or out of reach. */
+    public static final Duration WATCH_MOVEMENT_SILENT_AFTER = Duration.ofHours(2);
 
     public static final class Problem {
         public final String code;
@@ -44,6 +47,9 @@ public final class DataCheck {
         public boolean backgroundGranted = true;
         public boolean backgroundRestricted;
         public Instant lastWearableReading;   // newest reading of a WEARABLE metric, or null
+        public boolean watchWanted;           // the plan records the watch's wrist movement
+        public boolean watchRecordingNow;     // inside the plan's recording hours, for long enough to expect data
+        public Instant lastWatchChunk;        // end of the newest chunk from the watch, or null
         public Instant now;
     }
 
@@ -65,6 +71,10 @@ public final class DataCheck {
         if (wearableGranted && (in.lastWearableReading == null
                 || Duration.between(in.lastWearableReading, in.now).compareTo(SILENT_AFTER) >= 0)) {
             out.add(new Problem(WATCH_SILENT, null));
+        }
+        if (in.watchWanted && in.watchRecordingNow && (in.lastWatchChunk == null
+                || Duration.between(in.lastWatchChunk, in.now).compareTo(WATCH_MOVEMENT_SILENT_AFTER) >= 0)) {
+            out.add(new Problem(NO_WATCH_MOVEMENT, null));
         }
         if (!in.backgroundGranted) out.add(new Problem(BACKGROUND_OFF, null));
         if (in.backgroundRestricted) out.add(new Problem(BATTERY_RESTRICTED, null));

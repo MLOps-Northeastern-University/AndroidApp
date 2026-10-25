@@ -11,14 +11,18 @@ public final class CallOutcome {
     public static final int WAIT = 2;            // 429: wait for Retry-After
     public static final int SPLIT = 3;           // 413: split the batch and send again
     public static final int DROP = 4;            // 400, 404, 422 and other 4xx: do not retry this call
-    public static final int ENROLL_AGAIN = 5;    // 401 UNAUTHORIZED
-    public static final int ENDED = 6;           // 401 ENROLLMENT_ENDED: same clean-up as Stop sharing
+    public static final int ENROLL_AGAIN = 5;    // 401, or 403 NOT_ENROLLED
+    public static final int ENDED = 6;           // ENROLLMENT_ENDED (403 from the Backend): same clean-up as Stop sharing
 
     /** status is the HTTP status, or 0 for a network failure. */
     public static int of(int status, String errorCode) {
         if (status == 0) return RETRY;
         if (status >= 200 && status < 300 || status == 304) return OK;
         if (status == 401) return ApiError.ENROLLMENT_ENDED.equals(errorCode) ? ENDED : ENROLL_AGAIN;
+        // The Backend answers 403 for a sign-in that is not linked to a patient, or whose monitoring has ended.
+        // Any other 403 (for example a call this patient's condition does not allow) is a call to drop.
+        if (status == 403 && ApiError.ENROLLMENT_ENDED.equals(errorCode)) return ENDED;
+        if (status == 403 && ApiError.NOT_ENROLLED.equals(errorCode)) return ENROLL_AGAIN;
         if (status == 413) return SPLIT;
         if (status == 429) return WAIT;
         if (status >= 500) return RETRY;

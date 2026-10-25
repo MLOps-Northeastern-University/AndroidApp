@@ -1,0 +1,107 @@
+{
+  "patient_name": "Test Patient",
+  "conditions": [
+    "parkinsons"
+  ],
+  "monitoring_days": 30,
+  "enrolled_at": "2026-10-25T15:53:02.081329Z",
+  "packs": [
+    {
+      "id": "parkinsons",
+      "version": 1,
+      "name": "Parkinson's disease",
+      "metrics": [
+        "steps",
+        "sleep_minutes",
+        "resting_heart_rate",
+        "tremor_minutes",
+        "dyskinesia_minutes"
+      ],
+      "questionnaire": {
+        "ask": "daily 20:00",
+        "questions": [
+          {
+            "id": "off_episodes",
+            "type": "scale_0_3",
+            "text": "How often did your medicine wear off before the next dose today?"
+          },
+          {
+            "id": "tremor",
+            "type": "scale_0_3",
+            "text": "How bad was your shaking (tremor) today?"
+          },
+          {
+            "id": "freezing",
+            "type": "yes_no",
+            "text": "Did your feet feel stuck to the floor (freezing) today?"
+          },
+          {
+            "id": "fall",
+            "type": "yes_no",
+            "text": "Did you fall today?"
+          },
+          {
+            "id": "meds_on_time",
+            "type": "yes_no",
+            "text": "Did you take every Parkinson's medicine on time today?"
+          }
+        ]
+      },
+      "safety_rules": [
+        {
+          "id": "FALL_REPORTED",
+          "when": "fall == yes",
+          "show": "call_care_team"
+        }
+      ],
+      "model": "parkinsons-risk"
+    }
+  ],
+  "care_team": [
+    {
+      "doctor": "Dr. Priya Raman",
+      "hospital": "Charles River Medical Center",
+      "clinic_phone": "(617) 555-0142",
+      "hours": "8 AM to 8 PM"
+    }
+  ],
+  "prescriptions": [
+    {
+      "name": "Levodopa/Carbidopa",
+      "dose": "100/25 mg",
+      "times": [
+        "08:00",
+        "12:00",
+        "16:00",
+        "20:00"
+      ],
+      "id": "6a18ba46-ba58-4e29-9c78-ab013729ddfc",
+      "prescribed_by": "Dr. Priya Raman",
+      "updated_at": "2026-10-25T15:53:02.055548Z"
+    }
+  ],
+  "appointments": [
+    {
+      "id": "apt_3",
+      "start": "2026-11-20T15:30:00Z",
+      "end": "2026-11-20T16:00:00Z",
+      "type": "video",
+      "with": "Dr. Priya Raman",
+      "location": null,
+      "video_url": "https://meet.example.com/abc",
+      "status": "confirmed"
+    }
+  ],
+  "lab_results": [],
+  "settings": {
+    "checkin_time": null,
+    "sync_interval_minutes": 60,
+    "watch": {
+      "rate_hz": 100,
+      "chunk_minutes": 10,
+      "from": "07:00",
+      "to": "22:00",
+      "wrist": "left"
+    }
+  }
+}

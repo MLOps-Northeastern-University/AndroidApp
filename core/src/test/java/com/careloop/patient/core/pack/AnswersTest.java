@@ -6,7 +6,6 @@ import static org.junit.Assert.assertTrue;
 import com.careloop.patient.core.contract.Fixtures;
 import com.careloop.patient.core.plan.CarePlan;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 
@@ -19,13 +18,13 @@ public class AnswersTest {
         return CarePlan.parse(Fixtures.load("care_plan.json"));
     }
 
-    @Test public void responseMatchesContract() throws Exception {
+    @Test public void responseMatchesBackend() throws Exception {
         Pack pack = plan().pack("diabetes_t2");
         Answers a = new Answers();
         a.set("meal_size", "Large");
         a.set("symptoms", Collections.singletonList("Very thirsty"));
-        JSONObject body = new JSONObject().put("responses", new JSONArray().put(CheckInResponse.item("a9f3...uuid",
-                pack, Instant.parse("2026-11-14T01:02:00Z"), CheckInResponse.TRIGGER_DAILY, a)));
+        JSONObject body = CheckInResponse.item("a9f3...uuid", pack, Instant.parse("2026-11-14T01:02:00Z"),
+                CheckInResponse.TRIGGER_DAILY, a);
         Fixtures.assertSameJson(Fixtures.load("responses_request.json"), body);
     }
 

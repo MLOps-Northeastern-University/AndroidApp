@@ -156,6 +156,8 @@ public final class Reading {
             case Metric.BLOOD_PRESSURE:
                 f.put("systolic_mmhg", Js.num(body, "systolic"));
                 f.put("diastolic_mmhg", Js.num(body, "diastolic"));
+                f.put("systolic_bp", Js.num(body, "systolic"));     // the Backend's packs use these names
+                f.put("diastolic_bp", Js.num(body, "diastolic"));
                 break;
             case Metric.HEART_RATE:
                 f.put("heart_rate_bpm", Js.num(body, "avg"));

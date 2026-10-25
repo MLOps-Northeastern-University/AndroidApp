@@ -10,10 +10,11 @@ import java.util.List;
 
 public class OutboxTest {
     @Test public void contractLimitsAndOrder() {
-        assertEquals(Arrays.asList("reading", "prediction", "response", "dose", "request"), Outbox.SEND_ORDER);
+        assertEquals(Arrays.asList("reading", "prediction", "response", "dose", "request", "watch_chunk"), Outbox.SEND_ORDER);
+        assertEquals(1, Outbox.maxPerCall(Outbox.WATCH));
         assertEquals(500, Outbox.maxPerCall(Outbox.READING));
         assertEquals(500, Outbox.maxPerCall(Outbox.PREDICTION));
-        assertEquals(50, Outbox.maxPerCall(Outbox.RESPONSE));
+        assertEquals(1, Outbox.maxPerCall(Outbox.RESPONSE));   // the Backend takes one response per call
         assertEquals(200, Outbox.maxPerCall(Outbox.DOSE));
         assertEquals(1, Outbox.maxPerCall(Outbox.REQUEST));
         assertEquals("readings", Outbox.bodyKey(Outbox.READING));
@@ -62,6 +63,6 @@ public class OutboxTest {
         assertEquals(1, Outbox.batchSize(Outbox.READING, 9));
         assertEquals(1, Outbox.batchSize(Outbox.READING, 200));
         assertEquals(1, Outbox.batchSize(Outbox.REQUEST, 0));
-        assertEquals(50, Outbox.batchSize(Outbox.RESPONSE, -1));
+        assertEquals(200, Outbox.batchSize(Outbox.DOSE, -1));
     }
 }

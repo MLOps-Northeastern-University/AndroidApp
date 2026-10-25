@@ -1,7 +1,8 @@
 { "doses": [
-  { "client_id": "dose:4:med_a:2026-11-14:08:00",
+  { "medicine_id": "med_a",
+    "taken_at": "2026-11-14T13:07:00Z",
+    "client_id": "dose:4:med_a:2026-11-14:08:00",
     "prescription_version": 4,
-    "medicine_id": "med_a",
     "scheduled_for": "2026-11-14T13:00:00Z",
     "status": "taken",
     "recorded_at": "2026-11-14T13:07:00Z" }

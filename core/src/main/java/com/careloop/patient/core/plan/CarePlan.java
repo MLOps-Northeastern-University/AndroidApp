@@ -4,6 +4,7 @@ import com.careloop.patient.core.json.Js;
 import com.careloop.patient.core.pack.Pack;
 import com.careloop.patient.core.pack.Question;
 import com.careloop.patient.core.pack.SafetyRule;
+import com.careloop.patient.core.reading.Metric;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -17,7 +18,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** The care plan from GET /v1/me/care-plan (endpoint 2), also embedded in the enroll response. */
+/**
+ * The care plan as the app keeps it: the contract's shape. The Backend's answer to GET /v1/me/care-plan
+ * (endpoint 2) is turned into this shape by {@link BackendPlan} before it is saved.
+ */
 public final class CarePlan {
     public final int version;
     public final Patient patient;
@@ -63,11 +67,20 @@ public final class CarePlan {
         return null;
     }
 
-    /** The metrics from every pack, without duplicates, in pack order. "sleep" is reported as "sleep_session". */
+    /**
+     * The metrics the phone reads for every pack, without duplicates, in pack order, as app metric names
+     * ({@link Metric#normalize}). Pack metrics the phone cannot read, such as a model output, are left out.
+     */
     public Set<String> metrics() {
         Set<String> out = new LinkedHashSet<>();
-        for (Pack p : packs) for (String m : p.metrics) out.add("sleep".equals(m) ? "sleep_session" : m);
+        for (Pack p : packs) for (String m : p.metrics) if (Metric.isKnown(m)) out.add(Metric.normalize(m));
         return out;
+    }
+
+    /** True when a pack needs the watch's wrist movement ({@link Metric#fromWristMovement}). */
+    public boolean wantsWatch() {
+        for (Pack p : packs) for (String m : p.metrics) if (Metric.fromWristMovement(m)) return true;
+        return false;
     }
 
     /** The union of every pack's supported questions, without duplicate ids, first pack first. */

@@ -39,7 +39,7 @@ public class ModelTest {
         assertEquals(2, m.featureSpecVersion);
         assertEquals("spike_risk_2h", m.outputName);
         assertEquals(0.6, m.nudgeAbove, 1e-9);
-        assertEquals(Features.NAMES, m.inputs);
+        assertEquals(Features.SPEC_2, m.inputs);
         assertEquals(2, m.testCases.size());
         assertArrayEquals(new float[] {182f, 1.8f, 120f, 82f, 45f}, m.testCases.get(0).inputs, 0f);
         assertEquals(0.01, m.testCases.get(0).tolerance, 1e-9);
@@ -117,7 +117,7 @@ public class ModelTest {
         r.add(Reading.stepsBucket("s3", b.minusSeconds(7200), b.minusSeconds(6300), 999, null));   // too old
         r.add(Reading.heartRateBucket("h1", b.minusSeconds(900), b, 84, 70, 99, 100, null));
         r.add(Reading.heartRateBucket("h2", b.minusSeconds(1800), b.minusSeconds(900), 79, 70, 90, 100, null));
-        float[] f = Features.compute(Features.NAMES, r, now);
+        float[] f = Features.compute(Features.SPEC_2, r, now);
         assertEquals(182f, f[0], 0f);
         assertEquals(0.9f, f[1], 0.001f);      // 155 to 182 over 30 minutes, least squares
         assertEquals(120f, f[2], 0f);
@@ -127,10 +127,10 @@ public class ModelTest {
 
     @Test public void missingInputsMeanNoRun() {
         Instant now = Instant.parse("2026-11-20T18:15:00Z");
-        assertNull(Features.compute(Features.NAMES, Collections.<Reading>emptyList(), now));
+        assertNull(Features.compute(Features.SPEC_2, Collections.<Reading>emptyList(), now));
         List<Reading> onlyGlucose = Collections.singletonList(
                 Reading.point("g", Metric.BLOOD_GLUCOSE, now, 120, null, null, "manual"));
-        assertNull(Features.compute(Features.NAMES, onlyGlucose, now));   // no heart rate in the last hour
+        assertNull(Features.compute(Features.SPEC_2, onlyGlucose, now));   // no heart rate in the last hour
         assertArrayEquals(new float[] {120f, 0f, 720f}, Features.compute(
                 Arrays.asList("glucose_last", "glucose_slope_30m", "minutes_since_meal"), onlyGlucose, now), 0f);
     }
@@ -149,5 +149,23 @@ public class ModelTest {
         assertFalse(NudgePolicy.shouldNudge(new float[] {0.59f}, 0.6, null, now));
         assertFalse(NudgePolicy.shouldNudge(new float[] {0.9f}, 0.6, now.minusSeconds(3600), now));
         assertTrue(NudgePolicy.shouldNudge(new float[] {0.9f}, 0.6, now.minusSeconds(7200), now));
+    }
+
+    @Test public void aParkinsonsModelReadsTheLastHourOfTheWrist() throws Exception {
+        JSONObject o = Fixtures.load("models_response.json").getJSONArray("models").getJSONObject(0);
+        o.put("pack_id", "parkinsons").put("family", "parkinsons-risk").put("model_id", "parkinsons-risk-demo-v1")
+                .put("feature_spec_version", 3).put("inputs", new JSONArray(Features.SPEC_3));
+        ModelAssignment m = ModelAssignment.parse(o);
+        assertEquals(ModelDecision.DOWNLOAD, ModelDecision.decide(m, null, null, null, Features.SUPPORTED_SPECS, "1.0.0"));
+        assertTrue(Features.needsWrist(m.inputs));
+        assertFalse(Features.needsWrist(Features.SPEC_2));
+        Instant now = Instant.parse("2026-11-14T15:00:00Z");
+        List<Reading> none = Collections.emptyList();
+        double[] hour = {0.07, 0.06, 0.17, 0.12, 0.011, 0.014, 0.157};
+        assertArrayEquals(new float[] {0.07f, 0.06f, 0.17f, 0.12f, 0.011f, 0.014f, 0.157f},
+                Features.compute(m.inputs, none, now, Collections.<String>emptySet(), hour), 0f);
+        assertNull(Features.compute(m.inputs, none, now, Collections.<String>emptySet(), null));   // no watch data
+        hour[6] = Double.NaN;   // no movement at all: tremor_ratio is undefined
+        assertNull(Features.compute(m.inputs, none, now, Collections.<String>emptySet(), hour));
     }
 }

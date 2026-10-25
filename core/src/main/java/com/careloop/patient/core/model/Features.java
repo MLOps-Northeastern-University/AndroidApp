@@ -2,6 +2,7 @@ package com.careloop.patient.core.model;
 
 import com.careloop.patient.core.reading.Metric;
 import com.careloop.patient.core.reading.Reading;
+import com.careloop.patient.core.watch.HourFeatures;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -14,9 +15,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The model inputs this app can compute (feature spec version 2). Feature code is app code: a model
+ * The model inputs this app can compute (feature spec versions 2 and 3). Feature code is app code: a model
  * that needs a name not listed here waits for an app release, and the phone reports it as unsupported.
  *
+ * Spec 2:
  * <ul>
  *   <li>glucose_last: the newest glucose value of the last 3 hours, mg/dL.</li>
  *   <li>glucose_slope_30m: least-squares slope of the glucose values in the 30 minutes up to the newest
@@ -30,13 +32,25 @@ import java.util.Set;
  * A required value that is missing (no glucose in 3 hours, no heart rate in 60 minutes, no steps source at
  * all) means the model is not run, rather than run on made-up numbers. With a steps source, an hour with no
  * buckets is 0 steps.
+ *
+ * Spec 3 (Parkinson's, single wrist): MLModel's hourly wrist features over the last 60 minutes of watch movement,
+ * {@link HourFeatures#NAMES}, computed by {@link HourFeatures} from the 1-second epochs of each chunk. The phone
+ * filters each chunk on its own, so values differ from one hourly filter pass only around chunk edges. With under a
+ * minute of watch data in the hour (or no movement at all, which leaves tremor_ratio undefined) the model is not run.
  */
 public final class Features {
     private Features() {}
 
-    public static final Set<Integer> SUPPORTED_SPECS = Collections.unmodifiableSet(new HashSet<>(Collections.singletonList(2)));
-    public static final List<String> NAMES = Collections.unmodifiableList(Arrays.asList(
+    public static final Set<Integer> SUPPORTED_SPECS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(2, 3)));
+    public static final List<String> SPEC_2 = Collections.unmodifiableList(Arrays.asList(
             "glucose_last", "glucose_slope_30m", "steps_60m", "hr_avg_60m", "minutes_since_meal"));
+    public static final List<String> SPEC_3 = HourFeatures.NAMES;
+    public static final List<String> NAMES;
+    static {
+        List<String> all = new ArrayList<>(SPEC_2);
+        all.addAll(SPEC_3);
+        NAMES = Collections.unmodifiableList(all);
+    }
     static final int MEAL_CAP_MIN = 720;
 
     public static boolean supports(Collection<String> names) {
@@ -50,13 +64,27 @@ public final class Features {
 
     /** As above; {@code noSource} names the metrics with no source at all, whose inputs are missing, not 0. */
     public static float[] compute(List<String> names, List<Reading> recent, Instant now, Set<String> noSource) {
+        return compute(names, recent, now, noSource, null);
+    }
+
+    /** As above, with the spec 3 wrist features of the last hour in {@link #SPEC_3} order, or null without them. */
+    public static float[] compute(List<String> names, List<Reading> recent, Instant now, Set<String> noSource,
+                                  double[] wristHour) {
         float[] out = new float[names.size()];
         for (int i = 0; i < names.size(); i++) {
-            Double v = value(names.get(i), recent, now, noSource);
+            int w = SPEC_3.indexOf(names.get(i));
+            Double v = w < 0 ? value(names.get(i), recent, now, noSource)
+                    : wristHour == null || Double.isNaN(wristHour[w]) ? null : wristHour[w];
             if (v == null) return null;
             out[i] = (float) (double) v;
         }
         return out;
+    }
+
+    /** True when the model reads the wrist, so the phone has to summarise the last hour of watch data. */
+    public static boolean needsWrist(Collection<String> names) {
+        for (String n : names) if (SPEC_3.contains(n)) return true;
+        return false;
     }
 
     static Double value(String name, List<Reading> recent, Instant now) {

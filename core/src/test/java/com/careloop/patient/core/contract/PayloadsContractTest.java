@@ -38,8 +38,8 @@ public class PayloadsContractTest {
         Bodies.profile(null, null, null);
     }
 
-    @Test public void pushTokenMatchesContract() throws Exception {
-        Fixtures.assertSameJson(Fixtures.load("push_token_request.json"), Bodies.pushToken("dX3...long"));
+    @Test public void pushTokenMatchesBackend() throws Exception {
+        Fixtures.assertSameJson(Fixtures.load("push_token_request.json"), Bodies.pushToken("dX3...long-fcm-token"));
     }
 
     @Test public void stopSharingMatchesContract() throws Exception {

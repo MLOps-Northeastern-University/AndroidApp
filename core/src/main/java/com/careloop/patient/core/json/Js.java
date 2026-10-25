@@ -89,6 +89,42 @@ public final class Js {
         return String.format(java.util.Locale.ROOT, "%02d:%02d", t.getHour(), t.getMinute());
     }
 
+    /**
+     * The value as JSON text with object keys sorted, so the same content always gives the same text (org.json
+     * keeps no key order). Used to derive versions the Backend does not send.
+     */
+    public static String canonical(Object v) {
+        if (v instanceof JSONObject) {
+            JSONObject o = (JSONObject) v;
+            List<String> keys = new ArrayList<>();
+            for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) keys.add(it.next());   // keySet() is not on Android
+            Collections.sort(keys);
+            StringBuilder sb = new StringBuilder("{");
+            for (String k : keys) {
+                if (sb.length() > 1) sb.append(',');
+                sb.append(JSONObject.quote(k)).append(':').append(canonical(o.opt(k)));
+            }
+            return sb.append('}').toString();
+        }
+        if (v instanceof JSONArray) {
+            JSONArray a = (JSONArray) v;
+            StringBuilder sb = new StringBuilder("[");
+            for (int i = 0; i < a.length(); i++) {
+                if (i > 0) sb.append(',');
+                sb.append(canonical(a.opt(i)));
+            }
+            return sb.append(']').toString();
+        }
+        if (v == null || v == JSONObject.NULL) return "null";
+        if (v instanceof String) return JSONObject.quote((String) v);
+        return String.valueOf(v);
+    }
+
+    /** A version number for content that has none: the same content always gives the same positive number. */
+    public static int contentVersion(Object v) {
+        return canonical(v).hashCode() & 0x7fffffff;
+    }
+
     /** Puts the value, or JSON null when it is null. */
     public static void putNullable(JSONObject o, String key, Object value) throws JSONException {
         o.put(key, value == null ? JSONObject.NULL : value);

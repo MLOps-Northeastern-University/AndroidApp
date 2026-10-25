@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * What the outbox may hold, the order the sync sends it in, and how many items go in one call.
- * Requests go one per call, because endpoint 9 takes a single request body.
+ * Requests and check-in responses go one per call, because endpoints 9 and 6 take a single body.
  */
 public final class Outbox {
     private Outbox() {}
@@ -17,18 +17,23 @@ public final class Outbox {
     public static final String RESPONSE = "response";
     public static final String DOSE = "dose";
     public static final String REQUEST = "request";
+    public static final String WATCH = "watch_chunk";   // wrist movement from the watch; the samples are in a file
 
-    /** The contract's send order: readings, predictions, answers, doses, requests. */
+    /**
+     * The contract's send order: readings, predictions, answers, doses, requests. Watch chunks go last: they are
+     * the biggest, and a request (perhaps an urgent one) must not wait behind them.
+     */
     public static final List<String> SEND_ORDER = Collections.unmodifiableList(
-            Arrays.asList(READING, PREDICTION, RESPONSE, DOSE, REQUEST));
+            Arrays.asList(READING, PREDICTION, RESPONSE, DOSE, REQUEST, WATCH));
 
     public static int maxPerCall(String type) {
         switch (type) {
             case READING: return 500;
             case PREDICTION: return 500;
-            case RESPONSE: return 50;
+            case RESPONSE: return 1;   // the Backend takes one condition's answers per call
             case DOSE: return 200;
             case REQUEST: return 1;
+            case WATCH: return 1;
             default: throw new IllegalArgumentException("unknown outbox type " + type);
         }
     }
@@ -47,7 +52,6 @@ public final class Outbox {
         switch (type) {
             case READING: return "readings";
             case PREDICTION: return "predictions";
-            case RESPONSE: return "responses";
             case DOSE: return "doses";
             default: throw new IllegalArgumentException("not a batched type " + type);
         }

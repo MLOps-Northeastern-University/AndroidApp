@@ -13,6 +13,8 @@ public final class Question {
     public static final String MULTI = "multi";     // any options, answer is a list of strings
     public static final String NUMBER = "number";   // answer is a number between min and max
     public static final String TEXT = "text";       // free text, at most 500 characters
+    public static final String SCALE_0_3 = "scale_0_3";   // the Backend's: a whole number from 0 (none) to 3 (a lot)
+    public static final String YES_NO = "yes_no";         // the Backend's: true or false
 
     public final String id;
     public final String type;
@@ -40,6 +42,6 @@ public final class Question {
     /** True for a type this app can render. Unknown types are left out of the check-in. */
     public boolean isSupported() {
         if (CHOICE.equals(type) || MULTI.equals(type)) return !options.isEmpty();
-        return NUMBER.equals(type) || TEXT.equals(type);
+        return NUMBER.equals(type) || TEXT.equals(type) || SCALE_0_3.equals(type) || YES_NO.equals(type);
     }
 }

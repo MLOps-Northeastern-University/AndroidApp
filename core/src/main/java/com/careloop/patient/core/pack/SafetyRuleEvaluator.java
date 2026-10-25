@@ -17,10 +17,12 @@ import java.util.Map;
  *   and        := unary ( ("and" | "&&") unary )*
  *   unary      := ("not" | "!") unary | "(" expr ")" | comparison
  *   comparison := operand ( (">" | ">=" | "<" | "<=" | "==" | "!=" | "contains") operand )?
- *   operand    := number | 'text' | "text" | name     (name: letters, digits, "_" and ".")
+ *   operand    := number | 'text' | "text" | true | false | yes | no | name   (name: letters, digits, "_" and ".")
  * </pre>
+ * yes and no are true and false, as the Backend's packs write them ("fall == yes").
  * Names are looked up in the facts map: readings such as glucose_mg_dl or systolic_mmhg (numbers),
- * and answers as answers.&lt;question id&gt; (a string, a number, or a list of strings for multi questions).
+ * and answers as answers.&lt;question id&gt; (a string, a number, true or false for yes_no questions, or a list
+ * of strings for multi questions). A bare question id also finds its answer.
  * A comparison with a missing fact is unknown, and unknown stays unknown through "not", "and", and "or"
  * (three-valued logic), so a rule never fires because of data the phone does not have.
  * An expression that does not parse never fires.
@@ -98,6 +100,8 @@ public final class SafetyRuleEvaluator {
                     out.add(new Token('o', lw));
                 } else if (lw.equals("true") || lw.equals("false")) {
                     out.add(new Token('b', lw));
+                } else if (lw.equals("yes") || lw.equals("no")) {
+                    out.add(new Token('b', lw.equals("yes") ? "true" : "false"));   // the Backend's packs: "fall == yes"
                 } else {
                     out.add(new Token('i', w));
                 }

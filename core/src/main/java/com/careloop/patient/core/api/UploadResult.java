@@ -31,7 +31,13 @@ public final class UploadResult {
         this.rejected = Collections.unmodifiableList(new ArrayList<>(rejected));
     }
 
+    /**
+     * Readings and predictions answer {accepted, rejected}. The Backend answers a batch of doses with {saved} and
+     * one check-in response with the row it saved ({id, ...}); it rejects a whole call, never one item.
+     */
     public static UploadResult parse(JSONObject o) {
+        if (o.has("saved")) return new UploadResult(Js.integer(o, "saved", 0), Collections.<Rejection>emptyList());
+        if (o.has("id")) return new UploadResult(1, Collections.<Rejection>emptyList());
         List<Rejection> rej = new ArrayList<>();
         JSONArray a = Js.arr(o, "rejected");
         for (int i = 0; i < a.length(); i++) {

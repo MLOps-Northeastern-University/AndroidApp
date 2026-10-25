@@ -1,0 +1,4 @@
+{ "condition": "parkinsons",
+  "answered_at": "2026-11-14T01:02:00Z",
+  "answers": { "off_episodes": 1, "tremor": 2, "freezing": false, "fall": false, "meds_on_time": true },
+  "client_id": "b7d2...uuid", "pack_version": 1, "trigger": "daily" }
