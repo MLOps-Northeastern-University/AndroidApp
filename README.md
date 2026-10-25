@@ -8,7 +8,27 @@ times. It shows the decisions of the care team. It sends all data to the Mednova
 The app follows the Mednova Android contract, version 1, and option C of the Mednova GCP architecture. In
 option C, the same model runs on the phone and on the server.
 
+The app targets Parkinson's first. The condition comes from a condition pack, so other conditions can come back
+with their own packs. The type 2 diabetes and hypertension packs stay in the app as a second demo.
+
+For Parkinson's, a Wear OS app (`wear/`) records wrist movement at 100 Hz and sends it to the phone. The phone
+seals it, sends it to the API, and computes MLModel's wrist features for the on-device model.
+
+The app talks to the team's Backend in the Backend's shapes. The patient signs in with Firebase Anonymous
+sign-in, so the patient makes no account, and the code from the clinic stays the only proof.
+[docs/CONTRACT_NOTES.md](docs/CONTRACT_NOTES.md) lists each difference from the contract.
+
 > Course project. Synthetic data only. Not a medical device. In an emergency, call 911.
+
+The Parkinson's demo (DEMO-PARK):
+
+| Today | Check-in, appointment, and sleep | Parkinson's check-in | A fall shows help, offline |
+|---|---|---|---|
+| ![Today](docs/screenshots/pd_today.png) | ![Today, more](docs/screenshots/pd_today_more.png) | ![Check-in](docs/screenshots/pd_checkin.png) | ![Help](docs/screenshots/pd_help.png) |
+| **Levodopa four times a day** | **Your medicines changed** | **The watch and the wrist** | **Wear time on Today** |
+| ![Medicines](docs/screenshots/pd_medicines.png) | ![Medicines changed](docs/screenshots/pd_medicines_changed.png) | ![Confirm](docs/screenshots/pd_confirm.png) | ![Watch](docs/screenshots/pd_watch.png) |
+
+The diabetes and blood pressure demo (DEMO-CARE):
 
 | Today | Check-in and next appointment | Sleep and your day | Your readings |
 |---|---|---|---|
@@ -25,6 +45,7 @@ option C, the same model runs on the phone and on the server.
 - The patient reads the welcome screen and the consent screen.
 - The consent screen tells what the app shares, who sees it, and until when.
 - The patient types the code from the clinic, then confirms the care team.
+- When the plan uses the watch, the confirm screen says which wrist and which hours.
 - The app asks for Health Connect access only for the metrics in the care plan.
 - The app asks for permission to show notifications.
 
@@ -40,6 +61,7 @@ option C, the same model runs on the phone and on the server.
 - "Your day" shows the heart rate and the steps.
 - The app shows each value next to the usual value of the patient.
 - The usual value is the median of up to 7 earlier days. The app needs at least 3 days.
+- "Your watch" shows the wear time today and the time of the newest movement data (plans with the watch only).
 - Today shows no score and no "good" or "bad" label.
 
 ### 3. Health data sync
@@ -47,28 +69,36 @@ option C, the same model runs on the phone and on the server.
 - A background sync runs every hour.
 - Between syncs, a local run starts every 15 minutes.
 - The local run reads Health Connect, runs the model, and checks the safety rules. It does not use the network.
-- A data check tells the patient which data is missing.
+- A data check tells the patient which data is missing. With the watch, it also says when no movement came in
+  for 2 hours during the recording hours.
 
 ### 4. Check-in
 
 - The questions come from the condition packs of the patient.
 - The check-in starts at the time in the pack, or when the care team asks for it.
-- The question types are choice, multiple choice, number, and text.
-- The safety rules check the answers at once. They do not need the network.
+- The question types are choice, multiple choice, number, and text, and the Backend's two types: a scale from
+  0 to 3 (None, A little, Some, A lot) and yes or no.
+- The Parkinson's check-in asks about OFF episodes, tremor, freezing, falls, and doses on time.
+- The safety rules check the answers at once. They do not need the network. A fall shows "Call your care team".
 - When a rule matches, the app shows help: call 911, call the care team, or information.
 
 ### 5. Manual readings
 
 - The patient can type a blood sugar value (with the meal), a blood pressure value, and a weight.
 - Use this when no device sends the value. A watch cannot measure blood sugar.
+- The app offers only the values the plan asks for. The Parkinson's pack asks for none, so Today shows no
+  "Add a reading".
 
 ### 6. Medicines
 
 - The app shows the current prescription.
 - A reminder shows at each dose time. The patient selects Taken, Skip, or Snooze (10 minutes).
-- The app sends a dose as missed when it is not marked 3 hours after its time.
+- The app marks a dose as missed when it is not marked 3 hours after its time.
+- The app sends taken doses to the API. The Backend stores a dose only as taken, so skipped and missed doses
+  stay in the history on the phone.
 - The app shows the last 7 days. Tap a day to see each dose.
-- "Your medicines changed" shows the medicines that the care team added, changed, or stopped.
+- "Your medicines changed" shows the medicines that the care team added, changed, or stopped. The Backend gives
+  every medicine a new id at each change, so the app matches medicines by name too.
 - The app sets reminders 48 hours ahead. The reminders continue when the phone has no network.
 - Doses follow the time zone of the phone.
 
@@ -93,6 +123,7 @@ option C, the same model runs on the phone and on the server.
 
 - The app shows the doctor, the hospital, the phone number, and the hours.
 - "Call" opens the phone dialer.
+- The Backend sends no care team yet. Until it does, the app says to call the number on the discharge sheet.
 
 ### 11. Messages
 
@@ -115,6 +146,28 @@ option C, the same model runs on the phone and on the server.
 - When a check fails, the app keeps the previous version and reports the failure.
 - The app keeps the previous version for a rollback.
 - When a model crashes the app, the app marks it as failed at the next start. Then it uses the previous version.
+- Feature spec 2 reads the readings (diabetes). Feature spec 3 reads the last hour of the wrist: MLModel's seven
+  single-wrist features, ported to Java (`core/.../watch/HourFeatures.java`). The core tests check the port
+  against values from MLModel's own `features.py`.
+- A wrist model runs when new watch movement comes in.
+- MLModel has no single-wrist model yet. DEMO-PARK gets a demo model with made-up weights, so the rollout, the
+  checks, and the rollback run on a Parkinson's plan. The pack has no nudge text yet, so it sends predictions
+  only.
+
+### 14. Wrist movement from the watch (Parkinson's)
+
+- The Wear OS app records the accelerometer at the plan's rate (100 Hz), in g, during the recording hours
+  (06:00 to 23:00 by default), and cuts it into 10-minute chunks.
+- The care plan can change the rate, the chunk length, the hours, and the wrist (`settings.watch`). The phone
+  sends the settings to the watch.
+- The watch seals each chunk with its own Keystore key and sends a few at a time to the phone over the Wearable
+  Data Layer. The watch has no network permission.
+- The phone checks each chunk, seals it in a file, and queues it. The sync sends it to `/v1/me/watch-chunks`
+  and then deletes the file. The phone deletes chunks that it cannot send within 3 days.
+- A chunk counts as not worn when more than 95% of its seconds are still.
+- The watch shows its state, the wrist, and a Pause button. At the end of monitoring the phone tells the watch
+  to stop and delete everything.
+- Health Connect stays the source for steps, sleep, and heart rate. The watch path adds only raw movement.
 
 ### Demo tools (debug builds only)
 
@@ -125,13 +178,16 @@ Open **You > Demo tools**. You can:
 - Act as the care team: change the prescription, move an appointment, send a message, ask for a check-in, or
   add a lab result.
 - Roll the model out or back, or send a bad model file.
+- Make 2 hours of synthetic watch data (sitting, walking, 12 minutes off the wrist, and a tremor before each
+  levodopa dose), or record the phone's own accelerometer for 2 minutes. This is the test path without a watch.
 - End monitoring, or turn off the connection.
 
 ## How the app connects
 
 ```
- Health Connect ──read──▶ ┌──────────────┐ ──HTTPS + patient token──▶ Mednova API (/v1/me/...)
- patient taps   ──save──▶ │ local outbox │ ◀──────── care plan, messages, labs, models ────────
+ Health Connect ──read──▶ ┌──────────────┐ ──HTTPS + Firebase ID token──▶ Mednova API (/v1/me/...)
+ Wear OS watch  ─chunks─▶ │ local outbox │ ◀──────── care plan, messages, labs, models ────────
+ patient taps   ──save──▶ │              │
  alarms, nudges ◀──────── │  + Room DB   │
                           └──────────────┘ ◀── FCM data message: {"type": "..."} (no health data)
 ```
@@ -142,23 +198,33 @@ Open **You > Demo tools**. You can:
 - The app talks only to the Mednova API and to Firebase.
 - The app does not open a port. The server can reach the phone only with a push message.
 - A push message contains only a type. It contains no health data.
-- The app uses the 17 calls of the contract. Each path is `/v1/enroll` or starts with `/v1/me`.
-- [docs/CONTRACT_NOTES.md](docs/CONTRACT_NOTES.md) gives each decision that the contract left to the app.
+- The app uses the 17 calls of the contract, and `/v1/me/watch-chunks` for the watch. Each path is
+  `/v1/enroll` or starts with `/v1/me`.
+- The Backend has 5 of the 17 calls: enroll, the care plan, the push token, check-ins, and doses. The app uses
+  the Backend's shapes for these 5, and the contract's shapes for the other 12.
+- Before enroll, the app signs in to Firebase anonymously. Every call sends a fresh Firebase ID token.
+- [docs/CONTRACT_NOTES.md](docs/CONTRACT_NOTES.md) gives each decision that the contract or the Backend left to
+  the app.
 
 ## Privacy and safety
 
 - The app reads Health Connect only for the metrics in the packs, and only during the monitoring window.
-- The app encrypts the health values, the names, the texts, and the patient token with an Android Keystore key.
+- The app encrypts the health values, the names, the texts, and the enrolled sign-in with an Android Keystore
+  key.
 - Notifications are private. The lock screen version shows no reading.
 - Logs contain no health values. URLs and push messages contain no health data.
 - Backups are off.
+- Watch chunks are sealed on the watch and on the phone. The watch app cannot use the network. Logs show only
+  sample counts and minutes.
 - The app does not show a risk score or a diagnosis. It does not change medicines.
 
 At Stop sharing, or at the end of monitoring, the app does these steps:
 
 1. It destroys the key.
-2. It deletes its database, files, alarms, work, and push token.
-3. It asks Android to remove its Health Connect access.
+2. It deletes its database, files (with the watch chunks), alarms, work, and push token.
+3. It deletes the anonymous Firebase user and signs out.
+4. It asks Android to remove its Health Connect access.
+5. It tells the watch to stop and to delete its chunks and its key.
 
 ## Requirements
 
@@ -201,11 +267,14 @@ example is `10.0.2.2` from an emulator. The demo server in the app and Cloud Run
 
 ## Use the demo server
 
-The default build uses the demo server in the app (`net/FakeServer`). It answers the calls of the contract
-without a network.
+The default build uses the demo server in the app (`net/FakeServer`). It answers without a network. For the 5
+calls the Backend has, it answers as the Backend does. For the other 12, it answers as the contract says.
 
 1. Open CareLoop.
-2. Enter the code **DEMO-CARE**. The demo patient has the type 2 diabetes pack and the hypertension pack.
+2. Enter a demo code:
+   - **DEMO-PARK**: the Parkinson's patient. The pack is the Backend's pack. Levodopa/Carbidopa is due four times
+     a day.
+   - **DEMO-CARE**: the patient with the type 2 diabetes pack and the hypertension pack, and the on-device model.
 3. To load data, open **You > Demo tools > Replay the synthetic week**.
 
 The synthetic week:
@@ -231,9 +300,18 @@ Build and install with the API mode and the base URL:
 |---|---|
 | `careloopApiMode` | `fake` (the default, the demo server) or `http`. |
 | `careloopApiBaseUrl` | The API base URL. Emulator: `http://10.0.2.2:8000`. Phone on USB: `http://127.0.0.1:8000`, with `adb reverse tcp:8000 tcp:8000`. Cloud: the Cloud Run `https://` URL. |
-| `careloopFirebaseAppId`, `careloopFirebaseApiKey`, `careloopFirebaseProjectId`, `careloopFirebaseSenderId` | These turn on push messages. Without them, the hourly sync does the same work, but slower. You do not need `google-services.json`. |
+| `careloopDevAuth` | `true` in a debug build with `http` and no Firebase values: the app signs in as `dev-<random id>`, which a local Backend with `DEV_AUTH` on accepts. Release and staging builds ignore it. |
+| `careloopFirebaseAppId`, `careloopFirebaseApiKey`, `careloopFirebaseProjectId`, `careloopFirebaseSenderId` | The Firebase project of the Backend. They turn on the sign-in and push messages. In `http` mode the sign-in needs them, so enroll fails without them. You do not need `google-services.json`. |
 
 Only debug builds can use plain HTTP, and only to local hosts.
+
+For testers, the staging build is a release build against the staging Backend, signed with the debug key:
+
+```
+./gradlew :app:assembleStaging -PcareloopStagingUrl=https://<the Cloud Run URL>
+```
+
+In the Firebase console of that project, turn on **Anonymous** sign-in (Authentication > Sign-in method).
 
 ## Make a signed release
 
@@ -242,17 +320,22 @@ Only debug builds can use plain HTTP, and only to local hosts.
     -PcareloopKeyAlias=careloop -PcareloopKeyPassword=...
 ```
 
-- On CI, set the same values as `ORG_GRADLE_PROJECT_careloopKeystorePassword` and the other names.
+- On CI, add the repository secrets `CARELOOP_KEYSTORE_B64` (the keystore, base64), `CARELOOP_KEYSTORE_PASSWORD`,
+  `CARELOOP_KEY_ALIAS`, and `CARELOOP_KEY_PASSWORD`, and the variable `CARELOOP_STAGING_URL`. The workflow
+  signs the release builds only when they are there.
+- The watch app is signed with the same key, so the Data Layer pairs it with the phone app:
+  `./gradlew :wear:assembleRelease` with the same properties.
 - Without these values, the release APK is not signed.
 - Keep the keystore out of the repository. `.gitignore` blocks `*.jks` and `*.keystore`.
 
 ## Run the checks
 
 GitHub Actions (`.github/workflows/build.yml`) runs the checks on each push and pull request. The checks are
-the core tests, the app unit tests, lint, the debug and release builds, and the contract checks.
+the core tests, the app unit tests, lint, the debug, release, and staging builds, the watch app's lint and
+builds, and the contract checks.
 
 ```
-./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
+./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :wear:lintDebug :wear:assembleDebug
 python3 tools/check_contract.py
 ```
 
@@ -268,6 +351,8 @@ python3 tools/check_contract.py
 - The push service reads only the `type`.
 - Each PendingIntent is immutable.
 - Only the components that Android must reach are exported.
+- The watch app has no network permission, no backups, no exact alarms, and private notifications, and it
+  exports only its screen, its Data Layer listener, and its boot receiver.
 - The text contains no em dash or en dash.
 
 ## Run the instrumented tests
@@ -295,9 +380,9 @@ ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest
 
 | Test set | Count |
 |---|---|
-| Core JVM tests | 86 |
+| Core JVM tests | 122 |
 | App unit tests | 3 |
-| Instrumented tests | 47 |
+| Instrumented tests | 51 |
 
 ## Make the demo files
 
@@ -306,6 +391,13 @@ The demo models are logistic regressions in the TFLite format:
 ```
 pip install flatbuffers ai-edge-litert numpy
 python3 tools/make_demo_models.py
+```
+
+The golden values for the wrist features come from MLModel's own `features.py`, run in Docker on a copy:
+
+```
+docker run --rm -v /path/to/MLModel/Data_Pipeline:/mlmodel:ro -v "$PWD":/app python:3.11-slim sh -c \
+    "pip install -q numpy scipy pandas pyarrow pyyaml && python /app/tools/make_golden_features.py /mlmodel"
 ```
 
 The synthetic week comes from simglucose:
@@ -320,13 +412,15 @@ python3 tools/make_replay.py --seed 7
 ```
 core/   Pure Java with unit tests: care plan, condition packs, safety rule evaluator, check-in answers,
         dose schedule and changes, readings and 15-minute buckets, outbox rules, error outcomes,
-        and model checks, inputs, and decisions. The example bodies of the contract are test fixtures.
+        model checks, inputs, and decisions, and the watch (chunk format, resampling, wear time, wrist
+        features). The example bodies of the contract are test fixtures.
 app/    Android: data (Room, sealed with a Keystore key), net (the 17 calls, HTTP and demo transports),
         sync (one engine, WorkManager, push handling), health (Health Connect), meds and reminders
         (alarms with setWindow), checkin, safety, requests, model (LiteRT), push (FCM), privacy
         (clean-up at the end), and ui.
-tools/  check_contract.py (static checks), make_demo_models.py (demo .tflite models), and
-        make_replay.py (the synthetic week).
+wear/   The Wear OS app: the recorder service, the sealed queue, the Data Layer sender and listener.
+tools/  check_contract.py (static checks), make_demo_models.py (demo .tflite models),
+        make_golden_features.py (golden wrist features from MLModel), and make_replay.py (the synthetic week).
 docs/   Contract notes, the demo script, and screenshots.
 ```
 
@@ -334,9 +428,35 @@ docs/   Contract notes, the demo script, and screenshots.
 
 - In Doze, Android can hold a reminder until the next maintenance window. The contract asks for
   `setWindow` without the exact alarm permission.
-- The app supports feature spec 2 only.
+- The Parkinson's model is a demo with made-up weights. MLModel's model uses both wrists; the phone has one.
+- The wrist features need 100 Hz. The phone filters each 10-minute chunk alone, so the hourly values differ a
+  little from one filter pass over the hour near the chunk edges.
+- The Backend has no watch call yet. Until it has one, chunks wait 3 days on the phone, then go.
+- The watch app is built and checked, but not yet run on a real watch. Battery use over a day is not measured.
 - The `nudges` field in the pack is an assumption of the app. The server team must confirm it.
 - The synthetic blood sugar uses type 1 physiology. Use it for demos only.
+- The Backend has 5 of the 17 calls. The other 12 fail with 404 against it, and the app drops their items.
+- The Backend keeps no `client_id` yet, so a send that is repeated after a lost answer can store a dose or a
+  check-in twice.
+- The Backend stores taken doses only. A skip after a Taken that was already sent stays on the phone.
+- A reinstall loses the anonymous Firebase sign-in. The patient then needs a new code from the clinic.
+
+## Progress
+
+Newest first. One row per milestone, not per small change. No work went through a PR yet, so each row gives
+its commits. The 2026-10-25 rows are on the local branch `parkinsons-pivot` and not pushed.
+
+| Date | Who | What changed | PR |
+|---|---|---|---|
+| 2026-10-25 | Ayush Varma | Staging build against the Cloud Run Backend, CI builds of the watch app and staging, and release signing in CI from repository secrets | None (`651ea31`) |
+| 2026-10-25 | Ayush Varma | Phone model for Parkinson's: feature spec 3 from the last hour of wrist movement (MLModel's features ported to Java and matched to its own code to 1e-9), and demo models with rollout and rollback on DEMO-PARK | None (`974e33e`, `651ea31`) |
+| 2026-10-25 | Ayush Varma | Watch path: the Wear OS app (`wear`), chunks sealed on the watch and the phone and sent over the Data Layer, upload to `/v1/me/watch-chunks`, wear time on Today, the wrist and hours from the care plan, and synthetic and phone-sensor test paths in Demo tools | None (`974e33e`, `791b78c`, `651ea31`) |
+| 2026-10-25 | Ayush Varma | Parkinson's pack and the DEMO-PARK demo patient (levodopa four times a day), `scale_0_3` and `yes_no` questions, and fall help; diabetes and hypertension stay as DEMO-CARE | None (`974e33e`, `651ea31`) |
+| 2026-10-25 | Ayush Varma | Connected to the team's Backend (`dhruv`): Firebase Anonymous sign-in, the Backend's shapes for its 5 calls, its error messages, a dev sign-in for a local Backend, and the demo server answering like the Backend | None (`974e33e`, `651ea31`) |
+| 2026-10-12 | Ayush Varma | Gradle 9.8, AGP 9.4, and Android 17 (API 37); the README rewritten one fact per line | None (`e43a780`, `935b70f`) |
+| 2026-10-11 to 12 | Ayush Varma | Review fixes: no lost doses during a send, Retry-After on every call, safe clean-up, safety alerts that do not repeat, rotation and double-tap fixes, with tests for each | None (`9cf5824` to `9fb50bf`) |
+| 2026-10-11 | Ayush Varma | The app to the Mednova Android contract v1: storage, API client and sync, medicines and reminders, check-ins, safety help, the Care and Messages tabs, push, the on-device model, demo tools, contract checks, CI, and instrumented tests | None (`5ff19fd` to `6572305`) |
+| 2026-10-10 | Ayush Varma | Started from Mednova Home, renamed to CareLoop, and the core models for the care plan, packs, doses, readings, and the outbox | None (`120924f` to `b187af1`) |
 
 ## Credits
 
