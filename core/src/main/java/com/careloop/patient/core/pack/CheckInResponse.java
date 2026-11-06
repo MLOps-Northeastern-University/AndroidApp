@@ -20,7 +20,9 @@ public final class CheckInResponse {
     /**
      * The body of POST /v1/me/responses (endpoint 6): one pack's answers. The Backend reads condition (the pack
      * id), answered_at, and answers, and checks the answers against the pack. client_id, pack_version, and trigger
-     * are extra for now; client_id makes a repeated send safe once the Backend keeps the first copy.
+     * are extra for now; client_id makes a repeated send safe once the Backend keeps the first copy. A pack that
+     * asks about one hour also sends period_start, the UTC hour the answers describe (the last full hour), so the
+     * Backend can match them with that hour's prediction.
      */
     public static JSONObject item(String clientId, Pack pack, Instant answeredAt, String trigger, Answers answers)
             throws JSONException {
@@ -30,6 +32,7 @@ public final class CheckInResponse {
         JSONObject o = new JSONObject();
         o.put("condition", pack.id);
         o.put("answered_at", Js.iso(answeredAt));
+        if (pack.asksAboutOneHour()) o.put("period_start", Js.iso(Pack.lastFullHour(answeredAt)));
         o.put("answers", answers.toJson(pack));
         o.put("client_id", clientId);
         o.put("pack_version", pack.version);

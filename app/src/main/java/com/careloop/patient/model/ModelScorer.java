@@ -29,6 +29,7 @@ import org.json.JSONObject;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,8 +54,7 @@ public final class ModelScorer {
         Context app = ctx.getApplicationContext();
         LoadGuard.recover(app, store);
         List<Reading> recent = null;
-        double[] wrist = null;
-        boolean wristRead = false;
+        Map<Instant, double[]> wristByEnd = new HashMap<>();   // the wrist features, read once per window end
         Set<String> noSource = new HashSet<>();
         int queued = 0;
         for (Pack pack : plan.packs) {
@@ -68,11 +68,16 @@ public final class ModelScorer {
                 continue;
             }
             if (recent == null) recent = withNewest(app, plan, store.readingsSince(now.minus(LOOKBACK)), now, noSource);
-            if (Features.needsWrist(a.inputs) && !wristRead) {
-                wrist = WatchChunks.lastHourFeatures(app, now);
-                wristRead = true;
+            // A pack that asks about one hour is scored on the last full hour (13:00 to 14:00 at 14:20), the
+            // hour its check-in asks about, so the Backend can match the two. Other packs score the last 60 minutes.
+            Instant hourStart = pack.asksAboutOneHour() ? Pack.lastFullHour(now) : null;
+            Instant until = hourStart != null ? hourStart.plus(Duration.ofHours(1)) : now;
+            double[] wrist = null;
+            if (Features.needsWrist(a.inputs)) {
+                if (!wristByEnd.containsKey(until)) wristByEnd.put(until, WatchChunks.lastHourFeatures(app, until));
+                wrist = wristByEnd.get(until);
             }
-            float[] inputs = Features.compute(a.inputs, recent, now, noSource, wrist);
+            float[] inputs = Features.compute(a.inputs, recent, until, noSource, wrist);
             if (inputs == null) continue;   // a required input is missing: do not guess
             long t0 = System.nanoTime();
             float[] output = ModelRuntime.run(app, active, inputs);
@@ -91,7 +96,7 @@ public final class ModelScorer {
             try {
                 String id = ClientIds.random();
                 store.enqueue(Outbox.PREDICTION, id,
-                        ModelBodies.prediction(id, a.modelId, pack.id, now, inputs, output, nudge, latencyMs));
+                        ModelBodies.prediction(id, a.modelId, pack.id, now, hourStart, inputs, output, nudge, latencyMs));
                 queued++;
             } catch (JSONException ignored) {
                 // Not sendable; the next run makes a new one.

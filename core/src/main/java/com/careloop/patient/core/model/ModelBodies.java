@@ -34,11 +34,22 @@ public final class ModelBodies {
 
     public static JSONObject prediction(String clientId, String modelId, String packId, Instant madeAt, float[] inputs,
                                         float[] output, boolean nudged, long latencyMs) throws JSONException {
+        return prediction(clientId, modelId, packId, madeAt, null, inputs, output, nudged, latencyMs);
+    }
+
+    /**
+     * As above, with hour_start: the UTC hour the model scored (on the hour), or null when it scored a rolling
+     * window. The Backend matches it with that hour's check-in.
+     */
+    public static JSONObject prediction(String clientId, String modelId, String packId, Instant madeAt,
+                                        Instant hourStart, float[] inputs, float[] output, boolean nudged,
+                                        long latencyMs) throws JSONException {
         JSONObject o = new JSONObject();
         o.put("client_id", clientId);
         o.put("model_id", modelId);
         o.put("pack_id", packId);
         o.put("made_at", Js.iso(madeAt));
+        if (hourStart != null) o.put("hour_start", Js.iso(hourStart));
         o.put("inputs", numbers(inputs));
         o.put("output", numbers(output));
         o.put("nudged", nudged);

@@ -5,7 +5,10 @@ import com.careloop.patient.core.json.Js;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -28,9 +31,18 @@ public final class Pack {
     public final List<SafetyRule> safetyRules;
     public final String modelFamily;          // may be null
     public final Map<String, Nudge> nudges;   // key: a model output name or a rule id
+    public final String period;               // the questionnaire's "period": "hour" when it asks about one hour
+
+    /** A questionnaire that asks about the last full hour ("how was your movement in the last full hour?"). */
+    public static final String PERIOD_HOUR = "hour";
 
     public Pack(String id, int version, List<String> metrics, String ask, List<Question> questions,
                 List<SafetyRule> safetyRules, String modelFamily, Map<String, Nudge> nudges) {
+        this(id, version, metrics, ask, questions, safetyRules, modelFamily, nudges, null);
+    }
+
+    public Pack(String id, int version, List<String> metrics, String ask, List<Question> questions,
+                List<SafetyRule> safetyRules, String modelFamily, Map<String, Nudge> nudges, String period) {
         this.id = id;
         this.version = version;
         this.metrics = Collections.unmodifiableList(new ArrayList<>(metrics));
@@ -40,6 +52,19 @@ public final class Pack {
         this.safetyRules = Collections.unmodifiableList(new ArrayList<>(safetyRules));
         this.modelFamily = modelFamily;
         this.nudges = Collections.unmodifiableMap(new LinkedHashMap<>(nudges));
+        this.period = period;
+    }
+
+    public boolean asksAboutOneHour() {
+        return PERIOD_HOUR.equals(period);
+    }
+
+    /**
+     * The UTC hour an hourly pack's answers and predictions are about: the last full hour before {@code at}
+     * (13:00 for anything from 14:00 to 14:59). The Backend matches a check-in to a prediction on this hour.
+     */
+    public static Instant lastFullHour(Instant at) {
+        return at.truncatedTo(ChronoUnit.HOURS).minus(Duration.ofHours(1));
     }
 
     public static Pack parse(JSONObject o) {
@@ -61,7 +86,7 @@ public final class Pack {
             }
         }
         return new Pack(Js.str(o, "id"), Js.integer(o, "version", 1), Js.strings(o, "metrics"), Js.str(q, "ask"),
-                questions, rules, Js.str(o, "model"), nudges);
+                questions, rules, Js.str(o, "model"), nudges, Js.str(q, "period"));
     }
 
     /** "daily 20:00" gives 20:00. Anything else gives null. */
