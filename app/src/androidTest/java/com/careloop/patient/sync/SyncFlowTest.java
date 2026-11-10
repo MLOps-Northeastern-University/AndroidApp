@@ -265,6 +265,23 @@ public class SyncFlowTest {
         assertFalse(waiting(store, r.clientId));
     }
 
+    /** The Messages screen's refresh: a new message says NEW once, then OK; it calls nothing while told to wait. */
+    @Test public void refreshMessagesBringsANewMessageAndRespectsRetryAfter() {
+        LocalStore store = LocalStore.get(app);
+        assertEquals(SyncEngine.OK, SyncEngine.run(app, new SyncEngine.Options()).outcome);   // the history
+        int before = store.messages().size();
+        assertTrue(fake.simulate(FakeServer.SIM_MESSAGE));
+        assertEquals(SyncEngine.NEW, SyncEngine.refreshMessages(app));
+        assertEquals(before + 1, store.messages().size());
+        assertEquals(SyncEngine.OK, SyncEngine.refreshMessages(app));
+
+        Prefs.get(app).setApiNotBefore(System.currentTimeMillis() + 600_000);
+        assertTrue(fake.simulate(FakeServer.SIM_MESSAGE));
+        assertEquals(SyncEngine.WAIT, SyncEngine.refreshMessages(app));
+        assertEquals(before + 1, store.messages().size());
+        Prefs.get(app).setApiNotBefore(0);
+    }
+
     private static boolean waiting(LocalStore store, String clientId) {
         for (LocalStore.Item it : store.pending(com.careloop.patient.core.sync.Outbox.READING, 5000)) {
             if (it.clientId.equals(clientId)) return true;

@@ -61,6 +61,7 @@ public final class SyncEngine {
     public static final int ENDED = 3;        // monitoring ended; local data is gone
     public static final int SIGNED_OUT = 4;   // 401 UNAUTHORIZED; local data is gone, enroll again
     public static final int NOT_ENROLLED = 5;
+    public static final int NEW = 6;          // refreshMessages only: OK, and a new message came in
 
     /**
      * The 15-minute local run reads only this far back: enough for the model's inputs. Late data and sleep
@@ -527,6 +528,33 @@ public final class SyncEngine {
         } catch (Stop s) {
             return s.outcome;
         }
+    }
+
+    /**
+     * For the Messages screen while it is open: only step 5, so a care team message shows within seconds with no
+     * Health Connect read, model run, or upload. The Backend sends no push, so without this a message waits for
+     * the next full sync. Returns OK, NEW (OK, and a message came in), RETRY, WAIT, ENDED, or SIGNED_OUT.
+     */
+    public static synchronized int refreshMessages(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        Prefs prefs = Prefs.get(app);
+        if (!prefs.isEnrolled() || prefs.isEnded()) return NOT_ENROLLED;
+        String token = PatientAuth.token(app);
+        if (token == null) return PatientAuth.goneForGood(app) ? NOT_ENROLLED : RETRY;
+        if (prefs.apiNotBeforeMs() > System.currentTimeMillis()) return WAIT;   // the API asked to wait
+        LocalStore store = LocalStore.get(app);
+        String before = store.state(LocalStore.STATE_NEWEST_MESSAGE_ID);
+        try {
+            fetchMessagesAndRequests(app, ApiProvider.get(app), token, store);
+        } catch (Stop s) {
+            if (s.outcome == WAIT && s.retryAfter > 0) {
+                prefs.setApiNotBefore(Math.max(prefs.apiNotBeforeMs(), System.currentTimeMillis() + s.retryAfter * 1000));
+            }
+            return s.outcome;
+        }
+        if (java.util.Objects.equals(before, store.state(LocalStore.STATE_NEWEST_MESSAGE_ID))) return OK;
+        CareLoopApp.UNREAD.postValue(store.unreadCount());
+        return NEW;
     }
 
     // ---- outcomes

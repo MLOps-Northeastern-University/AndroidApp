@@ -26,6 +26,8 @@ public final class Config {
     public static final int LOCAL_READING_DAYS = 8;
     // A sync started when the app opens is skipped if the last one was this recent.
     public static final long OPEN_SYNC_MIN_INTERVAL_MS = 2L * 60L * 1000L;
+    // While the Messages screen is open it asks for new messages this often (the Backend sends no push).
+    public static final long MESSAGES_REFRESH_MS = 10L * 1000L;
 
     // Intents
     public static final String EXTRA_OPEN = "open";
