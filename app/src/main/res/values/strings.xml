@@ -13,7 +13,7 @@
 
     <!-- Onboarding: welcome -->
     <string name="welcome_title">Your care team, closer to home</string>
-    <string name="welcome_body">CareLoop shares the health readings your care plan asks for with your care team, reminds you about medicines and check-ins, and keeps your care plan, messages, and lab results in one place.</string>
+    <string name="welcome_body">CareLoop is MedNova\'s app for Parkinson\'s monitoring. It shares what your care plan asks for, such as your watch\'s wrist movement, your check-ins and the doses you take, with your care team. It reminds you about medicines and check-ins, and keeps your messages in one place.</string>
     <string name="welcome_disclaimer">Course project on synthetic data. Not a medical device. In an emergency, call 911.</string>
     <string name="welcome_start">Get started</string>
     <string name="welcome_signed_out">You were signed out on this phone. Enter your code again to continue.</string>
@@ -31,13 +31,13 @@
     <string name="consent_agree">I agree</string>
 
     <!-- Onboarding: enroll -->
-    <string name="enroll_title">Enter your code</string>
-    <string name="enroll_body">Your clinic printed a code on your discharge paper.</string>
-    <string name="enroll_hint">Code</string>
+    <string name="enroll_title">Enter your enrollment code</string>
+    <string name="enroll_body">It is on the sheet your care team gave you when you left the hospital.</string>
+    <string name="enroll_hint">Enrollment code</string>
     <string name="enroll_helper_demo">Demo codes: DEMO-PARK (Parkinson\'s) or DEMO-CARE (diabetes and blood pressure)</string>
     <string name="enroll_submit">Continue</string>
-    <string name="enroll_error_empty">Enter the code from your discharge paper.</string>
-    <string name="enroll_error_code">Check the code on your discharge paper, or call the clinic.</string>
+    <string name="enroll_error_empty">Enter the enrollment code from your sheet.</string>
+    <string name="enroll_error_code">Check the enrollment code on your sheet, or call your care team.</string>
     <string name="enroll_error_network">No internet connection. Try again when you are online.</string>
     <string name="enroll_error_other">Something went wrong. Try again in a minute.</string>
     <string name="enroll_error_ended">This monitoring period has already ended. Call the clinic if that is not right.</string>
