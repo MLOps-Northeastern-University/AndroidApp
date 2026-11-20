@@ -62,11 +62,15 @@ public class GetHelpSheet extends BottomSheetDialogFragment {
             binding.helpSheetClinicNote.setText(R.string.help_call_team_unset);
             return;
         }
-        String where = plan.careTeam.hospital != null ? plan.careTeam.hospital : getString(R.string.get_help_your_clinic);
-        binding.helpSheetClinic.setText(getString(R.string.help_call_team, where));
+        // The button stays short; the name, the number and the hours go under it, where they have room.
+        binding.helpSheetClinic.setText(R.string.get_help_call_clinic);
         binding.helpSheetClinic.setOnClickListener(v -> Links.dial(this, number));
-        binding.helpSheetClinicNote.setText(plan.careTeam.hours != null
+        StringBuilder note = new StringBuilder();
+        if (plan.careTeam.hospital != null && !plan.careTeam.hospital.isEmpty()) note.append(plan.careTeam.hospital).append('\n');
+        note.append(plan.careTeam.clinicPhone);
+        note.append('\n').append(plan.careTeam.hours != null && !plan.careTeam.hours.isEmpty()
                 ? getString(R.string.help_hours, plan.careTeam.hours) : getString(R.string.get_help_clinic_note));
+        binding.helpSheetClinicNote.setText(note);
     }
 
     @Override

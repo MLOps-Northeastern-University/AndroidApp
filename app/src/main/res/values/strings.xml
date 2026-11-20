@@ -483,7 +483,7 @@
     <string name="get_help_body">Messages are read during clinic hours, so they are not the way to get help fast. Call instead.</string>
     <string name="get_help_911">Call 911</string>
     <string name="get_help_911_when">For chest pain, trouble breathing, a fall where you are hurt, fainting, or signs of a stroke.</string>
-    <string name="get_help_your_clinic">your clinic</string>
+    <string name="get_help_call_clinic">Call the clinic</string>
     <string name="get_help_clinic_note">For anything that cannot wait for a reply, like a bad reaction to a medicine.</string>
     <string name="get_help_call_back">Ask my care team to call me</string>
     <string name="get_help_call_back_note">They see it with your messages and call you during clinic hours.</string>
