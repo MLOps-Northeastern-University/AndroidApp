@@ -113,8 +113,10 @@ public class TodayFragment extends Fragment {
         if (binding == null || s == null || s.plan == null) return;
         CarePlan plan = s.plan;
         int hour = LocalTime.now().getHour();
+        // Late at night and before dawn, just "Hello": "Good evening" at 2 AM reads wrong, "Good night" like goodbye.
         int hello = hour >= 5 && hour < 12 ? R.string.today_morning
-                : hour >= 12 && hour < 18 ? R.string.today_afternoon : R.string.today_evening;
+                : hour >= 12 && hour < 18 ? R.string.today_afternoon
+                : hour >= 18 && hour < 22 ? R.string.today_evening : R.string.today_hello;
         binding.todayHello.setText(getString(hello, plan.patient.displayName()));
 
         StringBuilder synced = new StringBuilder();

@@ -94,6 +94,7 @@
     <string name="today_morning">Good morning, %1$s</string>
     <string name="today_afternoon">Good afternoon, %1$s</string>
     <string name="today_evening">Good evening, %1$s</string>
+    <string name="today_hello">Hello, %1$s</string>
     <string name="today_synced_never">Not synced yet</string>
     <string name="today_synced">Synced %1$s</string>
     <string name="today_synced_failed">Last try did not reach your care team. It will try again.</string>
