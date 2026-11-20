@@ -3,6 +3,8 @@ package com.careloop.patient.debugtools;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
 
 import com.careloop.patient.Prefs;
 import com.careloop.patient.core.plan.CarePlan;
@@ -20,7 +22,11 @@ public final class PhoneWatch {
 
     private PhoneWatch() {}
 
-    public static boolean isAvailable(Context ctx) { return PhoneAccel.isAvailable(ctx); }
+    /** The phone has an accelerometer to record with. */
+    public static boolean isAvailable(Context ctx) {
+        SensorManager sm = ctx.getSystemService(SensorManager.class);
+        return sm != null && sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null;
+    }
 
     public static boolean isOn(Context ctx) { return prefs(ctx).getBoolean(K_ON, false); }
 

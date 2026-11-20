@@ -109,7 +109,7 @@ public final class ModelScorer {
     /**
      * The saved readings plus the heart rate and steps buckets that have not settled yet, read now, so the
      * 60-minute inputs cover the full hour. Fills {@code noSource} with steps when Health Connect cannot read
-     * them and none were saved either (a demo replay saves them without Health Connect).
+     * them and none were saved either.
      */
     private static List<Reading> withNewest(Context app, CarePlan plan, List<Reading> saved, Instant now,
                                             Set<String> noSource) {

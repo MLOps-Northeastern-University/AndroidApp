@@ -1,7 +1,7 @@
 # Demo script
 
 A walk through the app with the debug build and the built-in demo server. About 15 minutes. Use an emulator,
-or your own phone with the replay left in its default mode (it then never writes to Health Connect).
+or your own phone: Write demo readings puts records in its Health Connect, so remove them afterwards.
 
 The demo server answers like the Backend (branch `dhruv`) for enroll, the care plan, the push token,
 check-ins, and doses, and like the Mednova Android contract for the calls the Backend does not have yet. It
@@ -38,8 +38,9 @@ Turn off the phone's notification "do not disturb", so reminders and nudges show
 
 ### 2. Data for the demo (feature 3)
 
-**You > Demo tools > Replay the synthetic week.** Only the plan's metrics go in: steps and sleep. They are
-sent in the same sync. The Backend has no readings call yet; the demo server takes them as the contract says.
+**You > Demo tools > Write demo readings**: the last 2 days of steps, sleep, and heart rate in Health Connect,
+read and sent in the next sync. **Make 2 hours of watch data** adds wrist movement, with a tremor before each
+levodopa dose. Without a watch, **Use this phone as the watch** records the phone all day instead.
 
 ### 3. Today (feature 2)
 
@@ -109,8 +110,8 @@ key. (Demo tools > **End monitoring** shows the care-team side.)
 
 Enroll again with **demo-care**. The confirm screen shows six metrics.
 
-1. **Replay the synthetic week**: about 1,500 readings, with simglucose blood sugar, heart rate, steps, sleep,
-   blood pressure, and weight. The demo server answers the after-dinner high with a message.
+1. **Write demo readings**: the last 2 days of blood sugar, blood pressure, weight, heart rate, steps, and
+   sleep in Health Connect. (The enroll screen offers only DEMO-PARK; type demo-care.)
 2. **Add a reading** > blood sugar **350**: "Call your care team" opens at once. Try blood pressure **186/104**
    and a check-in with a headache of **8**: the call-911 screen wins.
 3. The on-device model (feature 13). The demo server assigns model v1 at enroll. Type a blood sugar after a
@@ -124,5 +125,5 @@ There is no Parkinson's model yet, so these three switches do nothing for DEMO-P
 
 ## Afterwards
 
-If you used **Write demo readings** or the replay's Health Connect switch, remove those records: Demo tools >
+If you used **Write demo readings**, remove those records: Demo tools >
 **Remove demo readings**, or the Health Connect app > App permissions > CareLoop > Delete data.

@@ -22,9 +22,7 @@ import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.data.ModelRow;
 import com.careloop.patient.databinding.FragmentDebugToolsBinding;
 import com.careloop.patient.debugtools.DemoSeeder;
-import com.careloop.patient.debugtools.PhoneAccel;
 import com.careloop.patient.debugtools.PhoneWatch;
-import com.careloop.patient.debugtools.Replay;
 import com.careloop.patient.debugtools.SyntheticWatch;
 import com.careloop.patient.model.ModelManager;
 import com.careloop.patient.net.ApiProvider;
@@ -39,7 +37,6 @@ import java.util.Map;
 public class DebugToolsFragment extends Fragment {
     private FragmentDebugToolsBinding binding;
     private ActivityResultLauncher<String[]> writeLauncher;
-    private ActivityResultLauncher<String[]> replayLauncher;
     private ActivityResultLauncher<String[]> removeLauncher;
 
     private static final Object[][] SIMS = {
@@ -58,7 +55,6 @@ public class DebugToolsFragment extends Fragment {
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         writeLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> seed());
-        replayLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> replay(true));
         // Health Connect deletes an app's own records only while it still has write access to that type.
         removeLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> {
             Context app = requireContext().getApplicationContext();
@@ -78,18 +74,8 @@ public class DebugToolsFragment extends Fragment {
         Context app = requireContext().getApplicationContext();
         binding.debugSeed.setOnClickListener(v -> writeLauncher.launch(DemoSeeder.writePermissions()));
         binding.debugUnseed.setOnClickListener(v -> removeLauncher.launch(DemoSeeder.writePermissions()));
-        binding.debugReplay.setEnabled(Replay.isAvailable());
-        binding.debugReplay.setOnClickListener(v -> {
-            if (binding.debugReplayHc.isChecked()) replayLauncher.launch(DemoSeeder.writePermissions());
-            else replay(false);
-        });
         binding.debugWatchSynthetic.setEnabled(SyntheticWatch.isAvailable());
         binding.debugWatchSynthetic.setOnClickListener(v -> watch(binding.debugWatchSynthetic, () -> SyntheticWatch.run(app)));
-        binding.debugWatchPhone.setEnabled(PhoneAccel.isAvailable(app));
-        binding.debugWatchPhone.setOnClickListener(v -> {
-            say(getString(R.string.debug_watch_recording));
-            watch(binding.debugWatchPhone, () -> PhoneAccel.run(app));
-        });
         binding.debugPhoneWatch.setEnabled(PhoneWatch.isAvailable(app));
         binding.debugPhoneWatch.setChecked(PhoneWatch.isOn(app));
         binding.debugPhoneWatch.setOnCheckedChangeListener((b, on) -> CareLoopApp.io(() -> {
@@ -134,18 +120,6 @@ public class DebugToolsFragment extends Fragment {
         CareLoopApp.io(() -> {
             say(DemoSeeder.seed(app));
             WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, false, false);
-        });
-    }
-
-    private void replay(boolean toHealthConnect) {
-        Context app = requireContext().getApplicationContext();
-        binding.debugReplay.setEnabled(false);
-        CareLoopApp.io(() -> {
-            say(Replay.run(app, toHealthConnect));
-            CareLoopApp.notifyChanged();
-            CareLoopApp.main(() -> {
-                if (binding != null) binding.debugReplay.setEnabled(true);
-            });
         });
     }
 

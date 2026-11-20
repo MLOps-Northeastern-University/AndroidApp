@@ -173,13 +173,14 @@ The diabetes and blood pressure demo (DEMO-CARE):
 
 Open **You > Demo tools**. You can:
 
-- Write demo readings into Health Connect, or remove them.
-- Replay the synthetic week: 8 days of synthetic data. The blood sugar comes from simglucose.
+- Write demo readings into Health Connect (the last 2 days), or remove them.
 - Act as the care team: change the prescription, move an appointment, send a message, ask for a check-in, or
   add a lab result.
 - Roll the model out or back, or send a bad model file.
 - Make 2 hours of synthetic watch data (sitting, walking, 12 minutes off the wrist, and a tremor before each
-  levodopa dose), or record the phone's own accelerometer for 2 minutes. This is the test path without a watch.
+  levodopa dose).
+- Use this phone as the watch: the phone records its own accelerometer all day, in the plan's hours and at its
+  rate, and sends it as the watch would. For a demo without a Wear OS watch: strap the phone to the wrist.
 - End monitoring, or turn off the connection.
 
 ## How the app connects
@@ -275,16 +276,14 @@ calls the Backend has, it answers as the Backend does. For the other 12, it answ
    - **DEMO-PARK**: the Parkinson's patient. The pack is the Backend's pack. Levodopa/Carbidopa is due four times
      a day.
    - **DEMO-CARE**: the patient with the type 2 diabetes pack and the hypertension pack, and the on-device model.
-3. To load data, open **You > Demo tools > Replay the synthetic week**.
+     The enroll screen offers only DEMO-PARK, as MedNova monitors Parkinson's; DEMO-CARE still works when typed,
+     and the instrumented tests use it.
+3. To load data, open **You > Demo tools**: **Make 2 hours of watch data** for the wrist, and **Write demo
+   readings** for steps, sleep, and heart rate.
 
-The synthetic week:
-
-- By default, the replay writes into the app only. It does not change Health Connect.
-- A switch above the button writes the replay into Health Connect. Then other apps can read the data.
-- Use the switch on an emulator only.
-- To remove the data, select **Remove demo readings**. You can also use the Health Connect app: App
-  permissions > CareLoop > Delete data.
-- When you uninstall the app, its Health Connect records can stay.
+Demo readings go into Health Connect, so other apps with read access can see them. Use an emulator, or remove
+them afterwards: **Remove demo readings**, or the Health Connect app > App permissions > CareLoop > Delete data.
+When you uninstall the app, its Health Connect records can stay.
 
 [docs/DEMO.md](docs/DEMO.md) is a 15-minute walk through all features with the demo server.
 
@@ -400,13 +399,6 @@ docker run --rm -v /path/to/MLModel/Data_Pipeline:/mlmodel:ro -v "$PWD":/app pyt
     "pip install -q numpy scipy pandas pyarrow pyyaml && python /app/tools/make_golden_features.py /mlmodel"
 ```
 
-The synthetic week comes from simglucose:
-
-```
-pip install simglucose "setuptools<81" numpy
-python3 tools/make_replay.py --seed 7
-```
-
 ## Project layout
 
 ```
@@ -420,7 +412,7 @@ app/    Android: data (Room, sealed with a Keystore key), net (the 17 calls, HTT
         (clean-up at the end), and ui.
 wear/   The Wear OS app: the recorder service, the sealed queue, the Data Layer sender and listener.
 tools/  check_contract.py (static checks), make_demo_models.py (demo .tflite models),
-        make_golden_features.py (golden wrist features from MLModel), and make_replay.py (the synthetic week).
+        and make_golden_features.py (golden wrist features from MLModel).
 docs/   Contract notes, the demo script, and screenshots.
 ```
 

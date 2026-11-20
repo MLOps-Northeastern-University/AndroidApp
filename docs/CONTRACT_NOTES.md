@@ -181,11 +181,10 @@ for, and "Your readings" lists the last 8 days (the newest 300 of a kind). Value
 **Snooze.** A dose reminder can be pushed back 10 minutes. It has its own alarm kind, so the 15-minute refresh
 of the dose alarms keeps it.
 
-**Synthetic week replay** (debug builds). `tools/make_replay.py` writes eight days of synthetic data
-(simglucose blood sugar; modelled sleep, heart rate, steps, blood pressure, and weight). By default Demo tools
-replays it straight into the app's store and outbox, so the phone's Health Connect is untouched; the model and
-the safety rules run on it as usual. Writing it to Health Connect instead is a switch, meant for the emulator,
-because Health Connect is shared: other apps with read access can see those records until they are removed.
+**Phone as the watch** (debug builds). For a demo without a Wear OS watch, Demo tools can record the phone's
+own accelerometer the way the watch app does: the plan's rate and hours, the same ChunkBuilder, a foreground
+service of the health type, and chunks saved as the watch's are. The chunks carry nothing that says they came from
+the phone, so the Backend scores them as wrist data: strap the phone to the wrist.
 
 ## Pack fields the app reads
 

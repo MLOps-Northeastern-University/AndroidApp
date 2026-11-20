@@ -60,36 +60,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="@string/debug_replay"
-            android:textAppearance="?attr/textAppearanceTitleMedium" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/debug_replay_body"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorOnSurfaceVariant" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/debug_replay_hc"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/debug_replay_hc" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/debug_replay"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/debug_replay_run" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
             android:text="@string/debug_watch"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
@@ -108,14 +78,6 @@
             android:layout_height="wrap_content"
             android:minHeight="48dp"
             android:text="@string/debug_watch_synthetic" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/debug_watch_phone"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/debug_watch_phone" />
 
         <!-- For a demo without a watch: the phone records all day as the watch would. Strap it to the wrist. -->
         <com.google.android.material.materialswitch.MaterialSwitch

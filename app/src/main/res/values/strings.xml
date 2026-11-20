@@ -415,15 +415,9 @@
     <string name="debug_hc">Health Connect</string>
     <string name="debug_seed">Write demo readings (last 2 days)</string>
     <string name="debug_unseed">Remove demo readings</string>
-    <string name="debug_replay">Synthetic week</string>
-    <string name="debug_replay_body">Eight days made by tools/make_replay.py: blood sugar from simglucose, with sleep, heart rate, steps, blood pressure, and weight. Day 8 is today. It includes a bad night, a high after a big dinner, and a low overnight.</string>
-    <string name="debug_replay_run">Replay the synthetic week</string>
-    <string name="debug_replay_hc">Write to Health Connect instead (for the emulator: other apps can see it)</string>
     <string name="debug_watch">Watch (Parkinson\'s)</string>
-    <string name="debug_watch_body">Wrist movement as the watch sends it, for a plan that records the watch. Synthetic: the last 2 hours at the plan\'s rate, with sitting, walking, 12 minutes off the wrist, and a tremor that grows before each levodopa dose. Phone: the phone\'s own accelerometer for 2 minutes; keep the app open.</string>
+    <string name="debug_watch_body">Wrist movement as the watch sends it, for a plan that records the watch. Synthetic: the last 2 hours at the plan\'s rate, with sitting, walking, 12 minutes off the wrist, and a tremor that grows before each levodopa dose.</string>
     <string name="debug_watch_synthetic">Make 2 hours of watch data</string>
-    <string name="debug_watch_phone">Record the phone\'s motion for 2 minutes</string>
-    <string name="debug_watch_recording">Recording the phone\'s motion for 2 minutes…</string>
     <string name="debug_phone_watch">Use this phone as the watch</string>
     <string name="debug_phone_watch_body">For a demo without a watch. The phone records its motion all day, in the plan\'s hours and at its rate, and sends it as the watch would, so the care team\'s timeline fills in. Strap the phone to the wrist: the model learned from wrist movement. Uses more battery.</string>
     <string name="debug_phone_watch_channel">Phone recording (demo)</string>
