@@ -20,6 +20,8 @@ public class CareViewModel extends AndroidViewModel {
     public static final class State {
         public CarePlan plan;
         public List<Appointment> upcoming = new ArrayList<>();
+        /** Cancelled ones still ahead, so the patient sees what changed. */
+        public List<Appointment> cancelled = new ArrayList<>();
         public List<LocalStore.RequestEntry> requests = new ArrayList<>();
     }
 
@@ -36,7 +38,11 @@ public class CareViewModel extends AndroidViewModel {
             State s = new State();
             s.plan = store.carePlan();
             if (s.plan == null) return;
-            s.upcoming = s.plan.upcoming(Instant.now());
+            Instant now = Instant.now();
+            s.upcoming = s.plan.upcoming(now);
+            for (Appointment a : s.plan.appointments) {
+                if (a.isCancelled() && a.start != null && a.start.isAfter(now)) s.cancelled.add(a);
+            }
             s.requests = store.requests();
             state.postValue(s);
         });
