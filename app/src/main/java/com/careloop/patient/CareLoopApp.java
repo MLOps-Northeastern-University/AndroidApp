@@ -49,6 +49,7 @@ public class CareLoopApp extends Application {
         FakeServer fake = ApiProvider.isFake() ? ApiProvider.fake(this) : null;
         if (fake != null) fake.setPushSink(type -> PushHandler.handle(this, type));
         Prefs p = Prefs.get(this);
+        io(() -> com.careloop.patient.debugtools.PhoneWatch.poke(this));   // debug builds' "phone as the watch"; release: nothing
         if (p.isEnrolled() && p.isOnboardingDone() && !p.isEnded()) {
             WorkScheduler.ensurePeriodic(this);   // UPDATE keeps the schedule when nothing changed
         }

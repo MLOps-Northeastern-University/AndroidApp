@@ -8,4 +8,19 @@
     <uses-permission android:name="android.permission.health.WRITE_BLOOD_GLUCOSE" />
     <uses-permission android:name="android.permission.health.WRITE_BLOOD_PRESSURE" />
     <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+
+    <!-- Debug only: "Use this phone as the watch" (debugtools/PhoneWatch), the watch app's recorder on the phone.
+         The health foreground service type needs one of these; HIGH_SAMPLING_RATE_SENSORS is a normal permission,
+         so recording never waits on a prompt. The rate stays at the plan's 100 Hz. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application>
+        <service
+            android:name="com.careloop.patient.debugtools.PhoneWatchService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+    </application>
 </manifest>

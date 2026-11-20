@@ -23,6 +23,7 @@ import com.careloop.patient.data.ModelRow;
 import com.careloop.patient.databinding.FragmentDebugToolsBinding;
 import com.careloop.patient.debugtools.DemoSeeder;
 import com.careloop.patient.debugtools.PhoneAccel;
+import com.careloop.patient.debugtools.PhoneWatch;
 import com.careloop.patient.debugtools.Replay;
 import com.careloop.patient.debugtools.SyntheticWatch;
 import com.careloop.patient.model.ModelManager;
@@ -89,6 +90,12 @@ public class DebugToolsFragment extends Fragment {
             say(getString(R.string.debug_watch_recording));
             watch(binding.debugWatchPhone, () -> PhoneAccel.run(app));
         });
+        binding.debugPhoneWatch.setEnabled(PhoneWatch.isAvailable(app));
+        binding.debugPhoneWatch.setChecked(PhoneWatch.isOn(app));
+        binding.debugPhoneWatch.setOnCheckedChangeListener((b, on) -> CareLoopApp.io(() -> {
+            String problem = PhoneWatch.set(app, on);
+            if (problem != null) say(problem);
+        }));
         binding.debugLocal.setOnClickListener(v -> CareLoopApp.io(() ->
                 say(getString(R.string.debug_local_done, SyncEngine.runLocal(app)))));
         binding.debugSync.setOnClickListener(v -> WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, true, true));

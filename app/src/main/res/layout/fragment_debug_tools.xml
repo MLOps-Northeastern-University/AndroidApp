@@ -117,6 +117,22 @@
             android:minHeight="48dp"
             android:text="@string/debug_watch_phone" />
 
+        <!-- For a demo without a watch: the phone records all day as the watch would. Strap it to the wrist. -->
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/debug_phone_watch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="@string/debug_phone_watch" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/debug_phone_watch_body"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
