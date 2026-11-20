@@ -31,6 +31,8 @@ public final class Prefs {
     private static final String K_PENDING_LABS = "pending_labs";
     private static final String K_API_NOT_BEFORE = "api_not_before_ms";
     private static final String K_THEME = "theme";
+    private static final String K_QUICK_HOUR = "quick_checkin_hour_ms";
+    private static final String K_PROMPT_SEED = "prompt_seed";
 
     /** Appearance: follow the phone (the default), or always light or dark, as on Careportal. */
     public static final String THEME_SYSTEM = "system";
@@ -153,6 +155,19 @@ public final class Prefs {
 
     public LocalDate checkInDoneDate() { return date(K_CHECKIN_DONE_DATE); }
     public void setCheckInDoneDate(LocalDate d) { sp.edit().putString(K_CHECKIN_DONE_DATE, d.toString()).apply(); }
+
+    /** The hour the newest movement check-in was about (its start), or null. */
+    public java.time.Instant quickHour() {
+        long ms = sp.getLong(K_QUICK_HOUR, 0L);
+        return ms == 0L ? null : java.time.Instant.ofEpochMilli(ms);
+    }
+    public void setQuickHour(java.time.Instant hour) { sp.edit().putLong(K_QUICK_HOUR, hour.toEpochMilli()).apply(); }
+
+    /** Picks this phone's random prompt times (made once), so two patients are not asked at the same minutes. */
+    public synchronized long promptSeed() {
+        if (!sp.contains(K_PROMPT_SEED)) sp.edit().putLong(K_PROMPT_SEED, new java.security.SecureRandom().nextLong()).apply();
+        return sp.getLong(K_PROMPT_SEED, 0L);
+    }
 
     public long lastNudgeMs() { return sp.getLong(K_LAST_NUDGE_MS, 0L); }
     public void setLastNudgeMs(long v) { sp.edit().putLong(K_LAST_NUDGE_MS, v).apply(); }

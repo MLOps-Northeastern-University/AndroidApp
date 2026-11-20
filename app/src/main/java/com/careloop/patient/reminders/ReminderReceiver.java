@@ -8,6 +8,7 @@ import android.net.Uri;
 import com.careloop.patient.CareLoopApp;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.checkin.CheckIns;
+import com.careloop.patient.checkin.QuickCheckIns;
 import com.careloop.patient.core.pack.CheckInResponse;
 import com.careloop.patient.core.plan.Appointment;
 import com.careloop.patient.core.plan.CarePlan;
@@ -53,6 +54,9 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 Notifications.showCheckIn(app, CheckInResponse.TRIGGER_CARE_TEAM.equals(p.pendingCheckInTrigger()));
             }
             Alarms.rescheduleCheckIn(app);
+        } else if (Alarms.KIND_PROMPT.equals(kind)) {
+            QuickCheckIns.prompt(app);
+            Alarms.reschedulePrompts(app);
         } else if (Alarms.KIND_APPOINTMENT.equals(kind)) {
             int cut = key.lastIndexOf('_');
             if (cut <= 0) return;

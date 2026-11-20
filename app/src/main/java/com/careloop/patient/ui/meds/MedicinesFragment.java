@@ -395,6 +395,7 @@ public class MedicinesFragment extends Fragment {
         String when = Format.time(at.atZone(ZoneId.systemDefault()).toLocalTime());
         CareLoopApp.io(() -> Medicines.logExtra(app, m.medicineId, at));
         if (binding != null) Snackbar.make(binding.getRoot(), getString(R.string.meds_extra_logged, when), Snackbar.LENGTH_LONG).show();
+        DoseRows.askAboutMovement(requireActivity());   // an extra dose is often taken in an OFF: worth knowing
     }
 
     // ---- Marks: the same language as the ring ----

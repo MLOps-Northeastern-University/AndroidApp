@@ -25,8 +25,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Parkinson's pack the app bundles for the demo, which is the Backend's packs/parkinsons.json unchanged: its
- * question types, its fall rule as the Backend writes it, and the answers the Backend takes.
+ * The Parkinson's pack the app bundles for the demo, which is the Backend's packs/parkinsons.json (version 2)
+ * unchanged: hourly choice questions with kinesia scored -3 to 3, its fall rule as the Backend writes it, and the
+ * answers the Backend takes.
  */
 public class ParkinsonsPackTest {
     private static Pack pack() throws Exception {
@@ -34,13 +35,12 @@ public class ParkinsonsPackTest {
         return Pack.parse(new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)));
     }
 
-    private static Answers answers(Object offEpisodes, Object tremor, Object freezing, Object fall, Object onTime) {
+    private static Answers answers(Object kinesia, Object tremor, Object freezing, Object fall) {
         Answers a = new Answers();
-        a.set("off_episodes", offEpisodes);
+        a.set("kinesia", kinesia);
         a.set("tremor", tremor);
         a.set("freezing", freezing);
         a.set("fall", fall);
-        a.set("meds_on_time", onTime);
         return a;
     }
 
@@ -49,8 +49,12 @@ public class ParkinsonsPackTest {
         assertEquals("parkinsons", p.id);
         assertEquals(LocalTime.of(20, 0), p.askTime);
         assertEquals("parkinsons-risk", p.modelFamily);
-        assertEquals(Arrays.asList(Question.SCALE_0_3, Question.SCALE_0_3, Question.YES_NO, Question.YES_NO, Question.YES_NO),
-                Arrays.asList(p.questions.stream().map(q -> q.type).toArray()));
+        assertEquals(2, p.version);
+        assertTrue(p.asksAboutOneHour());
+        assertEquals(Arrays.asList("kinesia", "tremor", "freezing", "fall"),
+                Arrays.asList(p.questions.stream().map(q -> q.id).toArray()));
+        for (Question q : p.questions) assertEquals(Question.CHOICE, q.type);
+        assertEquals(Arrays.asList(-3, -2, -1, 0, 1, 2, 3, null), p.questions.get(0).scores);
         for (Question q : p.questions) assertTrue(q.id, q.isSupported());
     }
 
@@ -60,29 +64,26 @@ public class ParkinsonsPackTest {
         assertEquals(Arrays.asList("steps", "sleep_session", "resting_heart_rate"), Arrays.asList(plan.metrics().toArray()));
     }
 
-    @Test public void scaleAndYesNoAnswersAreChecked() throws Exception {
+    @Test public void choiceAnswersAreChecked() throws Exception {
         List<Question> qs = pack().questions;
-        assertTrue(answers(1.0, 2.0, false, false, true).problems(qs).isEmpty());
-        assertEquals(Collections.singletonList("tremor"), answers(1.0, 4.0, false, false, true).problems(qs));
-        assertEquals(Collections.singletonList("off_episodes"), answers(1.5, 2.0, false, false, true).problems(qs));
-        assertEquals(Collections.singletonList("freezing"), answers(1.0, 2.0, "yes", false, true).problems(qs));
-        assertEquals(Collections.singletonList("meds_on_time"), answers(1.0, 2.0, false, false, null).problems(qs));
+        assertTrue(answers("Good", "None", "No", "No").problems(qs).isEmpty());
+        assertEquals(Collections.singletonList("kinesia"), answers("Fine", "None", "No", "No").problems(qs));
+        assertEquals(Collections.singletonList("fall"), answers("Asleep", "Slight", "Yes", true).problems(qs));
     }
 
     @Test public void theResponseIsTheBackendsShape() throws Exception {
         JSONObject body = CheckInResponse.item("b7d2...uuid", pack(), Instant.parse("2026-11-14T01:02:00Z"),
-                CheckInResponse.TRIGGER_DAILY, answers(1.0, 2.0, false, false, true));
+                CheckInResponse.TRIGGER_PROMPT, answers("Slight akinesia (a little stiff or slow)", "Severe", "No", "No"));
         Fixtures.assertSameJson(Fixtures.load("responses_request_parkinsons.json"), body);
-        assertEquals(Long.class, body.getJSONObject("answers").get("tremor").getClass());   // 2, not 2.0
     }
 
     @Test public void aFallShowsHelpWithTheBackendsRule() throws Exception {
         SafetyRule fall = pack().safetyRules.get(0);
         assertEquals("FALL_REPORTED", fall.id);
-        assertEquals("fall == yes", fall.when);
+        assertEquals("answers.fall == \"Yes\"", fall.when);
         assertTrue(SafetyRuleEvaluator.isValid(fall.when));
-        assertTrue(SafetyRuleEvaluator.matches(fall.when, answers(0.0, 0.0, false, true, true).facts()));
-        assertFalse(SafetyRuleEvaluator.matches(fall.when, answers(0.0, 0.0, false, false, true).facts()));
+        assertTrue(SafetyRuleEvaluator.matches(fall.when, answers("Good", "None", "No", "Yes").facts()));
+        assertFalse(SafetyRuleEvaluator.matches(fall.when, answers("Good", "None", "No", "No").facts()));
         assertFalse(SafetyRuleEvaluator.matches(fall.when, new Answers().facts()));   // no answer: never fires
     }
 

@@ -41,6 +41,11 @@ public final class Config {
     public static final String OPEN_REQUESTS = "requests";
     public static final String OPEN_HELP = "help";
     public static final String EXTRA_RULE_ID = "rule_id";
+    /** The movement check-in, over the screen that is open. Its extras: the hour asked about, the first answer, why. */
+    public static final String OPEN_QUICK = "quick_checkin";
+    public static final String EXTRA_QUICK_HOUR = "quick_hour_ms";
+    public static final String EXTRA_QUICK_MOVE = "quick_move";
+    public static final String EXTRA_QUICK_TRIGGER = "quick_trigger";
 
     // Notification channels and ids
     public static final String CH_DOSES = "doses";
@@ -54,6 +59,7 @@ public final class Config {
     public static final int NOTIF_LAB = 1003;
     public static final int NOTIF_SAFETY = 1004;
     public static final int NOTIF_NUDGE = 1005;
+    public static final int NOTIF_QUICK = 1006;
     public static final int NOTIF_DOSE_BASE = 2000;          // + a slot handed out in turn
     public static final int NOTIF_MESSAGE_BASE = 4000;       // + hash bucket
     public static final int NOTIF_REQUEST_BASE = 5000;       // + hash bucket

@@ -125,6 +125,18 @@ public class MainActivity extends AppCompatActivity {
         String open = intent.getStringExtra(Config.EXTRA_OPEN);
         Prefs p = Prefs.get(this);
         if (open == null || !p.isOnboardingDone() || p.isEnded()) return;
+        if (Config.OPEN_QUICK.equals(open)) {
+            // Over whatever is open: the patient tapped an answer, and the next question comes straight up.
+            long hour = intent.getLongExtra(Config.EXTRA_QUICK_HOUR, 0L);
+            Integer move = intent.hasExtra(Config.EXTRA_QUICK_MOVE) ? intent.getIntExtra(Config.EXTRA_QUICK_MOVE, 0) : null;
+            com.careloop.patient.notify.Notifications.cancel(this, Config.NOTIF_QUICK);
+            if (hour != 0L) {
+                com.careloop.patient.ui.checkin.QuickCheckInSheet.offer(this, java.time.Instant.ofEpochMilli(hour),
+                        intent.getStringExtra(Config.EXTRA_QUICK_TRIGGER), move);
+            }
+            intent.removeExtra(Config.EXTRA_OPEN);   // a rotation must not ask again
+            return;
+        }
         OpenTargets.open(nav, open, intent);
     }
 

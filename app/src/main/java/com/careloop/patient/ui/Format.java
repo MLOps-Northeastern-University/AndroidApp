@@ -65,6 +65,14 @@ public final class Format {
         return t.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()));
     }
 
+    /** "2 PM and 3 PM" (or "14:00 and 15:00"): the hour that starts at {@code hour}, in the phone's zone and style. */
+    public static String hourSpan(Context ctx, Instant hour) {
+        DateTimeFormatter f = DateTimeFormatter.ofPattern(android.text.format.DateFormat.is24HourFormat(ctx) ? "HH:mm" : "h a",
+                Locale.getDefault());
+        java.time.ZonedDateTime start = hour.atZone(ZoneId.systemDefault());
+        return ctx.getString(R.string.quick_hour_span, start.format(f), start.plusHours(1).format(f));
+    }
+
     /** "Sat, Nov 14, 3:30 PM" for an instant in the phone's zone. */
     public static String dateTime(Instant t) {
         java.time.ZonedDateTime z = t.atZone(ZoneId.systemDefault());

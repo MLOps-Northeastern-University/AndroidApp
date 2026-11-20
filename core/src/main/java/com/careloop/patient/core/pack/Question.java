@@ -4,6 +4,7 @@ import com.careloop.patient.core.json.Js;
 
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -23,8 +24,15 @@ public final class Question {
     public final Double min;   // number questions only, may be null
     public final Double max;
     public final String unit;  // number questions only, may be null
+    /** A choice question's score for each option, in order (kinesia -3 to 3); null where an option has none. Empty when unscored. */
+    public final List<Integer> scores;
 
     public Question(String id, String type, String text, List<String> options, Double min, Double max, String unit) {
+        this(id, type, text, options, min, max, unit, null);
+    }
+
+    public Question(String id, String type, String text, List<String> options, Double min, Double max, String unit,
+                    List<Integer> scores) {
         this.id = id;
         this.type = type == null ? CHOICE : type;
         this.text = text == null ? "" : text;
@@ -32,11 +40,28 @@ public final class Question {
         this.min = min;
         this.max = max;
         this.unit = unit;
+        this.scores = scores == null || scores.size() != this.options.size() ? Collections.<Integer>emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(scores));
     }
 
     public static Question parse(JSONObject o) {
         return new Question(Js.str(o, "id"), Js.str(o, "type"), Js.str(o, "text"), Js.strings(o, "options"),
-                Js.num(o, "min"), Js.num(o, "max"), Js.str(o, "unit"));
+                Js.num(o, "min"), Js.num(o, "max"), Js.str(o, "unit"), scores(o));
+    }
+
+    private static List<Integer> scores(JSONObject o) {
+        org.json.JSONArray a = Js.arr(o, "scores");
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) out.add(a.isNull(i) ? null : a.optInt(i));
+        return out;
+    }
+
+    /** The option with this score, or null. */
+    public String optionScored(Integer score) {
+        for (int i = 0; i < scores.size(); i++) {
+            if (score == null ? scores.get(i) == null : score.equals(scores.get(i))) return options.get(i);
+        }
+        return null;
     }
 
     /** True for a type this app can render. Unknown types are left out of the check-in. */

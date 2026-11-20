@@ -86,6 +86,28 @@ public class DebugToolsFragment extends Fragment {
                 say(getString(R.string.debug_local_done, SyncEngine.runLocal(app)))));
         binding.debugSync.setOnClickListener(v -> WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, true, true));
         FakeServer fake = ApiProvider.fake(app);
+        // The movement prompt now, whatever the hour, and today's random times (works with the real Backend too).
+        MaterialButton prompt = new MaterialButton(requireContext(), null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        prompt.setText(R.string.debug_prompt_now);
+        prompt.setOnClickListener(v -> CareLoopApp.io(() -> {
+            com.careloop.patient.core.plan.CarePlan plan = com.careloop.patient.data.LocalStore.get(app).carePlan();
+            if (com.careloop.patient.checkin.QuickCheckIns.of(plan) == null) {
+                say(getString(R.string.debug_prompt_none));
+                return;
+            }
+            com.careloop.patient.notify.Notifications.showQuickCheckIn(app,
+                    com.careloop.patient.checkin.QuickCheckIns.hourNow(),
+                    com.careloop.patient.core.pack.CheckInResponse.TRIGGER_PROMPT);
+            StringBuilder times = new StringBuilder();
+            for (java.time.LocalTime t : com.careloop.patient.checkin.QuickCheckIns.promptTimes(app, plan, java.time.LocalDate.now())) {
+                if (times.length() > 0) times.append(", ");
+                times.append(Format.time(t));
+            }
+            say(getString(R.string.debug_prompt_times, times));
+        }));
+        binding.debugSimList.addView(prompt, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         for (Object[] sim : SIMS) {
             MaterialButton b = new MaterialButton(requireContext(), null,
                     com.google.android.material.R.attr.materialButtonOutlinedStyle);

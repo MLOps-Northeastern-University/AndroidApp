@@ -39,6 +39,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -305,14 +306,19 @@ public final class FakeServer implements Transport {
         JSONObject pack = packById(condition);
         if (pack == null) return detail(422, "This patient isn't monitored for that condition.");
         Map<String, String> types = new HashMap<>();
+        Map<String, List<String>> options = new HashMap<>();
         JSONArray qs = pack.getJSONObject("questionnaire").getJSONArray("questions");
-        for (int i = 0; i < qs.length(); i++) types.put(qs.getJSONObject(i).getString("id"), qs.getJSONObject(i).getString("type"));
+        for (int i = 0; i < qs.length(); i++) {
+            types.put(qs.getJSONObject(i).getString("id"), qs.getJSONObject(i).getString("type"));
+            options.put(qs.getJSONObject(i).getString("id"), Js.strings(qs.getJSONObject(i), "options"));
+        }
         for (Iterator<String> k = answers.keys(); k.hasNext(); ) {
             String id = k.next();
             Object v = answers.get(id);
             String type = types.get(id);
             if (type == null) return detail(422, "Unknown question: " + id);
-            // The Backend's own checks (app/packs.py). The demo packs' other types (choice, multi) pass as they are.
+            // The Backend's own checks (app/packs.py): a choice is one of its options. Multi answers pass as they are.
+            if ("choice".equals(type) && !options.get(id).contains(v)) return detail(422, id + " needs one of " + options.get(id));
             if ("yes_no".equals(type) && !(v instanceof Boolean)) return detail(422, id + " needs true or false");
             if ("scale_0_3".equals(type) && !(v instanceof Number && ((Number) v).doubleValue() == Math.rint(((Number) v).doubleValue())
                     && ((Number) v).intValue() >= 0 && ((Number) v).intValue() <= 3)) {

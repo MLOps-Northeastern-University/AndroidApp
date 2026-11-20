@@ -44,6 +44,7 @@ public final class Medicines {
         store.replaceSchedule(DoseSchedule.build(plan.prescription, today, today.plusDays(DoseSchedule.DAYS_AHEAD), zone),
                 Instant.now());
         Alarms.rescheduleDoses(app);
+        Alarms.reschedulePrompts(app);   // they keep away from the dose times
     }
 
     /** Taken (now) or Skip. */

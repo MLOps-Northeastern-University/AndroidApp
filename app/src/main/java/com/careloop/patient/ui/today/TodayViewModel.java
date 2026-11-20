@@ -44,6 +44,10 @@ public class TodayViewModel extends AndroidViewModel {
         public boolean checkInAsked;
         public boolean checkInDone;
         public LocalTime checkInTime;
+        /** The movement check-in, or null when the plan has none or monitoring is not on today. */
+        public com.careloop.patient.core.pack.QuickCheckIn quick;
+        public Instant quickHour;          // the hour it asks about now
+        public boolean quickAnswered;      // and that hour is told already
         public List<LocalStore.MessageEntry> messages = Collections.emptyList();
         public SleepSummary sleep;   // null when there is no session from last night, or sleep is not in the plan
         public DaySummary day;       // null when neither heart rate nor steps is in the plan
@@ -81,6 +85,11 @@ public class TodayViewModel extends AndroidViewModel {
             s.checkInAsked = CheckInResponse.TRIGGER_CARE_TEAM.equals(p.pendingCheckInTrigger());
             s.checkInDone = CheckIns.doneToday(app) && !s.checkInAsked;
             s.checkInTime = CheckIns.dailyTime(s.plan);
+            if (s.plan.monitoring.state(today) == com.careloop.patient.core.plan.Monitoring.STATE_ACTIVE) {
+                s.quick = com.careloop.patient.checkin.QuickCheckIns.of(s.plan);
+            }
+            s.quickHour = com.careloop.patient.checkin.QuickCheckIns.hourNow();
+            s.quickAnswered = com.careloop.patient.checkin.QuickCheckIns.answered(app, s.quickHour);
             Instant now = Instant.now();
             List<Appointment> upcoming = s.plan.upcoming(now);
             s.nextAppointment = upcoming.isEmpty() ? null : upcoming.get(0);

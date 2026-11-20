@@ -87,7 +87,7 @@ public final class DoseRows {
                 else confirmEarly(ctx, e);
                 return;
             }
-            save(ctx, e.dose.clientId(), next, Instant.now());
+            save(ctx, e, next, Instant.now());
         });
     }
 
@@ -101,8 +101,8 @@ public final class DoseRows {
         new MaterialAlertDialogBuilder(ctx)
                 .setTitle(R.string.dose_when_title)
                 .setItems(choices, (d, which) -> {
-                    if (which == 0) save(ctx, e.dose.clientId(), Dose.TAKEN, Instant.now());
-                    else if (which == 1) save(ctx, e.dose.clientId(), Dose.TAKEN, e.dose.scheduledFor);
+                    if (which == 0) save(ctx, e, Dose.TAKEN, Instant.now());
+                    else if (which == 1) save(ctx, e, Dose.TAKEN, e.dose.scheduledFor);
                     else pickTime(ctx, e, what);
                 })
                 .setNegativeButton(android.R.string.cancel, null)
@@ -113,7 +113,7 @@ public final class DoseRows {
     private static void confirmEarly(Context ctx, LocalStore.DoseEntry e) {
         new MaterialAlertDialogBuilder(ctx)
                 .setTitle(ctx.getString(R.string.dose_early_title, Format.time(e.dose.time)))
-                .setPositiveButton(R.string.dose_early_yes, (d, w) -> save(ctx, e.dose.clientId(), Dose.TAKEN, Instant.now()))
+                .setPositiveButton(R.string.dose_early_yes, (d, w) -> save(ctx, e, Dose.TAKEN, Instant.now()))
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
@@ -155,14 +155,33 @@ public final class DoseRows {
             LocalDateTime at = e.dose.date.atTime(picker.getHour(), picker.getMinute());
             // A 10 pm dose taken at 12:30 am was taken the next day.
             if (Duration.between(at, slot).toHours() >= 12) at = at.plusDays(1);
-            save(ctx, e.dose.clientId(), Dose.TAKEN, at.atZone(zone).toInstant());
+            save(ctx, e, Dose.TAKEN, at.atZone(zone).toInstant());
         });
         picker.show(activity.getSupportFragmentManager(), "dose_time");
     }
 
-    private static void save(Context ctx, String clientId, String status, Instant takenAt) {
+    /** Before asking about movement after a Taken: the ring fills and the row settles first. */
+    private static final long ASK_AFTER_MS = 650L;
+
+    /**
+     * Saves the mark. A dose that was waiting and is now Taken then asks how the patient's movement has been (a
+     * new time for a dose already taken does not).
+     */
+    private static void save(Context ctx, LocalStore.DoseEntry e, String status, Instant takenAt) {
         Context app = ctx.getApplicationContext();
+        String clientId = e.dose.clientId();
+        boolean ask = Dose.TAKEN.equals(status) && e.isPending();
+        FragmentActivity activity = activity(ctx);
         CareLoopApp.io(() -> Medicines.mark(app, clientId, status, takenAt));
+        if (ask && activity != null) askAboutMovement(activity);
+    }
+
+    /** "Dose noted. How has your movement been?" over the screen, a moment after a dose is logged. */
+    public static void askAboutMovement(FragmentActivity activity) {
+        Instant hour = com.careloop.patient.checkin.QuickCheckIns.hourNow();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() ->
+                com.careloop.patient.ui.checkin.QuickCheckInSheet.offer(activity, hour,
+                        com.careloop.patient.core.pack.CheckInResponse.TRIGGER_AFTER_DOSE, null), ASK_AFTER_MS);
     }
 
     private static FragmentActivity activity(Context ctx) {

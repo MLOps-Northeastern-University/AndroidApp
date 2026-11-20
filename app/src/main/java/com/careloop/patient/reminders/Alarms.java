@@ -9,6 +9,7 @@ import android.net.Uri;
 
 import com.careloop.patient.Prefs;
 import com.careloop.patient.checkin.CheckIns;
+import com.careloop.patient.checkin.QuickCheckIns;
 import com.careloop.patient.core.plan.Appointment;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.data.LocalStore;
@@ -34,6 +35,8 @@ public final class Alarms {
     public static final String KIND_DOSE = "dose";
     public static final String KIND_CHECKIN = "checkin";
     public static final String KIND_APPOINTMENT = "appointment";
+    /** One of the few random "how has your movement been?" prompts a day. */
+    public static final String KIND_PROMPT = "prompt";
     /** A dose reminder pushed back by Snooze. Its own kind, so setting the dose alarms again keeps it. */
     public static final String KIND_SNOOZE = "snooze";
     static final Duration SNOOZE = Duration.ofMinutes(10);
@@ -139,20 +142,44 @@ public final class Alarms {
         fired(ctx, kind, key);
     }
 
-    /** The next daily check-in: today if its time is still ahead and it is not done yet, else tomorrow. */
+    /**
+     * The next daily check-in: today if its time is still ahead and it is not done yet, else tomorrow. A plan with
+     * the movement check-in has the random prompts instead.
+     */
     public static void rescheduleCheckIn(Context ctx) {
         Context app = ctx.getApplicationContext();
         Prefs prefs = Prefs.get(app);
         CarePlan plan = LocalStore.get(app).carePlan();
         LocalTime t = plan == null ? null : CheckIns.dailyTime(plan);
         Map<String, Instant> want = new HashMap<>();
-        if (prefs.isEnrolled() && !prefs.isEnded() && t != null && !plan.questions().isEmpty()) {
+        boolean quick = QuickCheckIns.of(plan) != null;
+        if (prefs.isEnrolled() && !prefs.isEnded() && t != null && !plan.questions().isEmpty() && !quick) {
             ZoneId zone = ZoneId.systemDefault();
             LocalDate today = LocalDate.now(zone);
             if (!CheckIns.doneToday(app)) want.put(today.toString(), today.atTime(t).atZone(zone).toInstant());
             want.put(today.plusDays(1).toString(), today.plusDays(1).atTime(t).atZone(zone).toInstant());
         }
         reconcile(app, KIND_CHECKIN, want);
+        reschedulePrompts(app);
+    }
+
+    /** Today's random movement prompts still ahead, and tomorrow's. Keyed by day and time, e.g. 2026-11-20_14:35. */
+    public static synchronized void reschedulePrompts(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        Prefs prefs = Prefs.get(app);
+        CarePlan plan = LocalStore.get(app).carePlan();
+        Map<String, Instant> want = new HashMap<>();
+        if (prefs.isEnrolled() && !prefs.isEnded() && QuickCheckIns.of(plan) != null) {
+            ZoneId zone = ZoneId.systemDefault();
+            LocalDate today = LocalDate.now(zone);
+            for (LocalDate day : new LocalDate[] {today, today.plusDays(1)}) {
+                if (plan.monitoring.state(day) != com.careloop.patient.core.plan.Monitoring.STATE_ACTIVE) continue;
+                for (LocalTime t : QuickCheckIns.promptTimes(app, plan, day)) {
+                    want.put(day + "_" + t, day.atTime(t).atZone(zone).toInstant());
+                }
+            }
+        }
+        reconcile(app, KIND_PROMPT, want);
     }
 
     /** The day before and 2 hours before each upcoming appointment that is not cancelled. */

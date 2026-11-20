@@ -83,6 +83,23 @@
                     android:text="@string/today_sync_now" />
             </LinearLayout>
 
+            <!-- How has your movement been? One question at a time, at the top: the thing to do now. -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/quick_card"
+                style="@style/Widget.CareLoop.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:visibility="gone">
+
+                <include
+                    android:id="@+id/quick"
+                    layout="@layout/view_quick_checkin"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/card_padding" />
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Monitoring window -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/window_card"
@@ -205,6 +222,7 @@
                     android:padding="@dimen/card_padding">
 
                     <TextView
+                        android:id="@+id/checkin_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:accessibilityHeading="true"
