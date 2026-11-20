@@ -69,11 +69,11 @@ public class OnboardingTest {
             onView(withId(R.id.consent_agree)).perform(scrollTo(), click());
 
             waitFor(withId(R.id.enroll_code));
-            onView(withId(R.id.enroll_code)).perform(typeText("wrong-code"), closeSoftKeyboard());
+            onView(withId(R.id.code_boxes_input)).perform(typeText("wrong-code"), closeSoftKeyboard());   // 8 letters send it
             onView(withId(R.id.enroll_submit)).perform(click());
             waitFor(withText(R.string.enroll_error_code));
 
-            onView(withId(R.id.enroll_code)).perform(clearText(), typeText("demo-care"), closeSoftKeyboard());
+            onView(withId(R.id.code_boxes_input)).perform(clearText(), typeText("demo-care"), closeSoftKeyboard());
             onView(withId(R.id.enroll_submit)).perform(click());
             waitFor(withText("Dr. Priya Raman"));
             onView(withId(R.id.confirm_hospital)).check(matches(withText("Charles River Medical Center")));
