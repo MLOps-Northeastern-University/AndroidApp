@@ -21,10 +21,12 @@ import java.util.Map;
 
 /**
  * The CareLoop mark, live: the patient's day as the dose ring. A 24-hour dial with midnight at the top, going
- * clockwise; the day so far bold and the rest of it faint; a break at each of today's dose times, with a mark in it
- * (filled when taken, hollow when still to come, amber when missed, grey when skipped); a dot at now that breathes
- * slowly; and the mark's symptom line inside, faint. The artwork is Careportal's BrandMark (64 x 64, ring radius 22).
- * A mark that turns taken fills in calmly. Every animation stops when the phone's animations are off.
+ * clockwise, broken at each of today's dose times, with a mark in each break (filled when taken, hollow when still
+ * to come, amber when missed, grey when skipped). The ring fills green as doses are taken: the stretch leading up to
+ * a dose turns bold when that dose is taken, and the last stretch closes the circle once every dose is, so a day with
+ * every dose taken is the whole mark. A dot at now breathes slowly, and the mark's symptom line sits inside, faint.
+ * The artwork is Careportal's BrandMark (64 x 64, ring radius 22). A newly taken dose sweeps its stretch in calmly;
+ * nothing moves when the phone's animations are off.
  */
 public class DoseRingView extends View {
     public static final int LATER = 0, DUE = 1, TAKEN = 2, SKIPPED = 3, MISSED = 4;
@@ -94,7 +96,7 @@ public class DoseRingView extends View {
     private void fillIn(LocalTime t) {
         if (!ValueAnimator.areAnimatorsEnabled()) return;
         ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        a.setDuration(520);
+        a.setDuration(700);
         a.setInterpolator(new DecelerateInterpolator(1.6f));
         a.addUpdateListener(v -> {
             filling.put(t, (float) v.getAnimatedValue());
@@ -144,25 +146,23 @@ public class DoseRingView extends View {
         c.translate((getWidth() - size) / 2f, (getHeight() - size) / 2f);
         c.scale(size / 64f, size / 64f);
 
-        // The ring, broken at each dose: bold up to now, faint after.
+        // The ring, broken at each dose. Each stretch belongs to the dose at its end and fills when that dose is
+        // taken; the last one (after the last dose, to midnight) fills once all are taken.
         float nowDeg = angle(now);
-        List<float[]> spans = new ArrayList<>();   // [start, end] in degrees, -90 to 270
         float from = -90f;
+        boolean allTaken = !marks.isEmpty();
         for (Mark m : marks) {
             float d = angle(m.time);
-            if (d - GAP_DEG / 2 > from) spans.add(new float[] {from, d - GAP_DEG / 2});
+            stretch(c, from, d - GAP_DEG / 2, m.state == TAKEN, filling.get(m.time));
             from = d + GAP_DEG / 2;
+            if (m.state != TAKEN) allTaken = false;
         }
-        if (from < 270f) spans.add(new float[] {from, 270f});
-        for (float[] s : spans) {
-            float a = s[0], b = s[1];
-            if (b <= nowDeg) stroke(c, a, b, true);
-            else if (a >= nowDeg) stroke(c, a, b, false);
-            else {
-                stroke(c, a, nowDeg, true);
-                stroke(c, nowDeg, b, false);
-            }
+        Float closing = null;
+        if (allTaken) {
+            Mark last = marks.get(marks.size() - 1);
+            closing = filling.get(last.time);
         }
+        stretch(c, from, 270f, allTaken, closing);
 
         // The symptom line, faint: the brand, not data.
         wave.setColor(primary);
@@ -186,6 +186,15 @@ public class DoseRingView extends View {
         c.restore();
     }
 
+    /** One stretch of the ring: faint, then bold when filled; while filling, bold sweeps in from its start. */
+    private void stretch(Canvas c, float a, float b, boolean filled, Float progress) {
+        if (b - a < 0.5f) return;
+        stroke(c, a, b, false);
+        if (!filled) return;
+        float f = progress == null ? 1f : progress;
+        stroke(c, a, a + (b - a) * f, true);
+    }
+
     private void stroke(Canvas c, float a, float b, boolean bold) {
         if (b - a < 0.5f) return;
         ring.setColor(primary);
@@ -201,7 +210,8 @@ public class DoseRingView extends View {
         switch (m.state) {
             case TAKEN: {
                 Float f = filling.get(m.time);
-                float r = MARK_R * (f == null ? 1f : 0.35f + 0.65f * f);
+                float grow = f == null ? 1f : Math.max(0f, (f - 0.6f) / 0.4f);   // after the stretch has swept in
+                float r = MARK_R * (0.35f + 0.65f * grow);
                 fill.setColor(primary);
                 c.drawCircle(x, y, r, fill);
                 break;

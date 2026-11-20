@@ -8,6 +8,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withSubstring;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import android.content.Context;
@@ -104,10 +105,11 @@ public class MedicinesHistoryTest {
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
             waitFor(withId(R.id.medicinesFragment));
             onView(withId(R.id.medicinesFragment)).perform(click());
+            // Yesterday in the week strip: 2 doses due, the 8:00 taken at 8:12 (on time), the 20:00 missed.
             String day = Format.dayDate(LocalDate.now().minusDays(1));
-            waitFor(withText(day));
-            onView(withText(app.getString(R.string.meds_history_counts, 1, 2))).perform(scrollTo()).check(matches(isDisplayed()));
-            onView(withText(day)).perform(scrollTo(), click());
+            Matcher<View> yesterday = withContentDescription(app.getString(R.string.meds_week_day, day, 1, 2));
+            waitFor(yesterday);
+            onView(yesterday).perform(scrollTo(), click());
 
             String taken = app.getString(R.string.dose_status_taken, Format.time(LocalTime.of(8, 12)));
             onView(withSubstring(app.getString(R.string.meds_day_line, Format.time(LocalTime.of(8, 0)), med.name, taken)))
