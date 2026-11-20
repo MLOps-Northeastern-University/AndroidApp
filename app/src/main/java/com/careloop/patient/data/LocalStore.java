@@ -291,11 +291,13 @@ public final class LocalStore {
     public static final class DoseEntry {
         public final Dose dose;
         public final String status;
-        public final Instant recordedAt;   // null while pending
-        DoseEntry(Dose dose, String status, Instant recordedAt) {
+        public final Instant recordedAt;   // when it was marked; null while pending
+        public final Instant takenAt;      // when the patient says they took it (taken only), which can be earlier
+        DoseEntry(Dose dose, String status, Instant recordedAt, Instant takenAt) {
             this.dose = dose;
             this.status = status;
             this.recordedAt = recordedAt;
+            this.takenAt = takenAt;
         }
         public boolean isPending() { return Dose.PENDING.equals(status); }
     }
@@ -304,15 +306,20 @@ public final class LocalStore {
         JSONObject s = Sealed.open(r.state);
         String status = s == null ? Dose.PENDING : Js.str(s, "status");
         Instant at = s == null ? null : Js.instant(s, "recorded_at");
+        Instant taken = s == null || !s.has("taken_at") ? at : Js.instant(s, "taken_at");   // older rows: when marked
         Dose d = new Dose(r.prescriptionVersion, r.medicineId, LocalDate.parse(r.date), LocalTime.parse(r.slot),
                 Instant.ofEpochMilli(r.scheduledForMs));
-        return new DoseEntry(d, status == null ? Dose.PENDING : status, at);
+        String st = status == null ? Dose.PENDING : status;
+        return new DoseEntry(d, st, at, Dose.TAKEN.equals(st) ? taken : null);
     }
 
-    private static byte[] state(String status, Instant at) {
+    private static byte[] state(String status, Instant at) { return state(status, at, null); }
+
+    private static byte[] state(String status, Instant at, Instant takenAt) {
         try {
             JSONObject o = new JSONObject().put("status", status);
             if (at != null) o.put("recorded_at", Js.iso(at));
+            if (takenAt != null) o.put("taken_at", Js.iso(takenAt));
             return Sealed.seal(o);
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -366,10 +373,13 @@ public final class LocalStore {
         return r == null ? null : entry(r);
     }
 
-    public void setDoseStatus(String clientId, String status, Instant at) {
+    public void setDoseStatus(String clientId, String status, Instant at) { setDoseStatus(clientId, status, at, null); }
+
+    /** takenAt: when the patient says they took it, for a taken dose; null otherwise. */
+    public void setDoseStatus(String clientId, String status, Instant at, Instant takenAt) {
         DoseRow r = dao().dose(clientId);
         if (r == null) return;
-        r.state = state(status, at);
+        r.state = state(status, at, Dose.TAKEN.equals(status) ? takenAt : null);
         dao().putDoses(Collections.singletonList(r));
     }
 

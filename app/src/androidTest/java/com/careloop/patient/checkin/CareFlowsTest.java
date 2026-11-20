@@ -120,13 +120,14 @@ public class CareFlowsTest {
         assertEquals(1, Medicines.markMissed(app, store, Instant.now()));
         assertEquals(0, Medicines.markMissed(app, store, Instant.now()));   // only once
         List<LocalStore.Item> q = store.pending(Outbox.DOSE, 10);
-        assertEquals(1, q.size());
-        assertEquals("missed", Js.str(q.get(0).body, "status"));
+        assertEquals(0, q.size());   // missed stays on the phone: it is the absence of a dose
+        assertEquals(Dose.MISSED, store.dose(d.clientId()).status);
 
-        Medicines.mark(app, d.clientId(), Dose.TAKEN);   // late, but taken: same client_id, the API keeps the latest
+        Medicines.mark(app, d.clientId(), Dose.TAKEN, d.scheduledFor);   // late, but taken at its time
         q = store.pending(Outbox.DOSE, 10);
         assertEquals(1, q.size());
         assertEquals("taken", Js.str(q.get(0).body, "status"));
+        assertEquals(Js.iso(d.scheduledFor), Js.str(q.get(0).body, "taken_at"));
         assertEquals(d.clientId(), q.get(0).clientId);
     }
 

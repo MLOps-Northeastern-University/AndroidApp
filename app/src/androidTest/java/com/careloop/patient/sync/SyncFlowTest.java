@@ -210,10 +210,9 @@ public class SyncFlowTest {
 
     /**
      * Taken is on its way when the patient taps Skip: Skip stays queued (the row changed while it was sent), then
-     * leaves the outbox without a call, because the Backend stores taken doses only. The server keeps taken and
-     * the phone keeps skipped, until the Backend can store a dose's status.
+     * goes in the next call of the same sync, and the Backend keeps the latest: skipped.
      */
-    @Test public void aSkipMadeWhileTakenIsOnItsWayStaysOnThePhone() throws Exception {
+    @Test public void aSkipMadeWhileTakenIsOnItsWayIsSentNext() throws Exception {
         String file = "in_flight_server.json";
         new java.io.File(app.getFilesDir(), file).delete();
         FakeServer server = new FakeServer(app, file);
@@ -244,7 +243,7 @@ public class SyncFlowTest {
             SyncEngine.sendOutbox(app, api, token, store);
         }
         new java.io.File(app.getFilesDir(), file).delete();
-        assertEquals("taken", server.doseStatus(id));
+        assertEquals("skipped", server.doseStatus(id));
         assertTrue(store.pending(com.careloop.patient.core.sync.Outbox.DOSE, 500).isEmpty());
     }
 

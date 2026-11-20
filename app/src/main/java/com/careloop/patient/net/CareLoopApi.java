@@ -98,7 +98,7 @@ public final class CareLoopApi {
         }
     }
 
-    // 5, 6, 7, 17. Items the Backend does not store (skipped and missed doses) are not sent; with nothing left,
+    // 5, 6, 7, 17. Items the Backend does not store (missed doses: the absence of one) are not sent; with nothing left,
     // there is no call, and every item counts as accepted.
     public UploadResult upload(String token, String outboxType, JSONArray items) throws ApiException {
         String path;

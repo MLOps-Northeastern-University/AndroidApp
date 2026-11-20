@@ -23,6 +23,7 @@ public final class Dose {
     public static final String TAKEN = "taken";
     public static final String SKIPPED = "skipped";
     public static final String MISSED = "missed";
+    public static final String UNDONE = "undone";     // sent only: the patient took back a Taken or a Skip
 
     /** A dose still unmarked this long after its time is reported as missed. */
     public static final long MISSED_AFTER_HOURS = 3;
@@ -76,18 +77,24 @@ public final class Dose {
         return at.atZone(zone).toInstant();
     }
 
-    /**
-     * One item of POST /v1/me/doses (endpoint 7). The Backend reads medicine_id and taken_at, and only taken doses
-     * are sent ({@link com.careloop.patient.core.api.Uploads}). The other fields are extra for now: client_id makes
-     * a repeated send safe once the Backend keeps the first copy, and status says what happened to the dose.
-     */
+    /** As {@link #toJson(String, Instant, Instant)}, taken when it was recorded. */
     public JSONObject toJson(String status, Instant recordedAt) throws JSONException {
-        if (!TAKEN.equals(status) && !SKIPPED.equals(status) && !MISSED.equals(status)) {
-            throw new IllegalArgumentException("status must be taken, skipped, or missed");
+        return toJson(status, recordedAt, recordedAt);
+    }
+
+    /**
+     * One item of POST /v1/me/doses (endpoint 7). The Backend reads medicine_id, status, taken_at, and
+     * scheduled_for, and keeps one dose per client_id: sent again, it replaces the first (a corrected time, skipped
+     * then taken), and UNDONE removes it. Missed doses stay on the phone ({@link com.careloop.patient.core.api.Uploads}).
+     * takenAt is when the patient says they took it, which can be earlier than when they logged it (recordedAt).
+     */
+    public JSONObject toJson(String status, Instant recordedAt, Instant takenAt) throws JSONException {
+        if (!TAKEN.equals(status) && !SKIPPED.equals(status) && !MISSED.equals(status) && !UNDONE.equals(status)) {
+            throw new IllegalArgumentException("status must be taken, skipped, missed, or undone");
         }
         JSONObject o = new JSONObject();
         o.put("medicine_id", medicineId);
-        if (TAKEN.equals(status)) o.put("taken_at", Js.iso(recordedAt));
+        if (TAKEN.equals(status)) o.put("taken_at", Js.iso(takenAt));
         o.put("client_id", clientId());
         o.put("prescription_version", prescriptionVersion);
         o.put("scheduled_for", Js.iso(scheduledFor));

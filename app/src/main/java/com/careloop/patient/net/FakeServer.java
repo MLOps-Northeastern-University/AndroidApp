@@ -325,7 +325,10 @@ public final class FakeServer implements Transport {
                 .put("condition", condition).put("pack_version", pack.getInt("version"))));
     }
 
-    /** POST /v1/me/doses as the Backend takes it: medicines of this patient's prescription, and when taken. */
+    /**
+     * POST /v1/me/doses as the Backend takes it: medicines of this patient's prescription; taken (with taken_at),
+     * skipped, or undone (with its client_id). One dose per client_id, the latest; undone removes it.
+     */
     private Response doses(JSONObject body) throws JSONException {
         JSONArray items = body.optJSONArray("doses");
         if (items == null || items.length() == 0 || items.length() > Dose.MAX_PER_CALL) {
@@ -334,7 +337,16 @@ public final class FakeServer implements Transport {
         JSONArray known = patient().getJSONArray("medicine_ids");
         for (int i = 0; i < items.length(); i++) {
             JSONObject it = items.getJSONObject(i);
-            if (Js.instant(it, "taken_at") == null) return validation("taken_at", "Field required");
+            String status = it.has("status") ? Js.str(it, "status") : Dose.TAKEN;
+            if (!Dose.TAKEN.equals(status) && !Dose.SKIPPED.equals(status) && !Dose.UNDONE.equals(status)) {
+                return validation("status", "Input should be 'taken', 'skipped' or 'undone'");
+            }
+            if (Dose.TAKEN.equals(status) && Js.instant(it, "taken_at") == null) {
+                return validation("taken_at", "Value error, A taken dose needs taken_at.");
+            }
+            if (Dose.UNDONE.equals(status) && Js.str(it, "client_id") == null) {
+                return validation("client_id", "Value error, Undoing a dose needs the client_id it was sent with.");
+            }
             if (!contains(known, Js.str(it, "medicine_id"))) {
                 return detail(422, "One or more medicines aren't on this patient's prescription.");
             }
@@ -344,7 +356,9 @@ public final class FakeServer implements Transport {
         for (int i = 0; i < items.length(); i++) {
             JSONObject it = items.getJSONObject(i);
             String cid = Js.str(it, "client_id");
-            if (cid != null) latest.put(cid, Dose.TAKEN);   // the only status the Backend stores
+            String status = it.has("status") ? Js.str(it, "status") : Dose.TAKEN;
+            if (cid != null && Dose.UNDONE.equals(status)) latest.remove(cid);
+            else if (cid != null) latest.put(cid, status);
             count(Outbox.DOSE, cid);
         }
         save();

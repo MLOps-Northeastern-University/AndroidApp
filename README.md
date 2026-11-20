@@ -94,8 +94,9 @@ The diabetes and blood pressure demo (DEMO-CARE):
 - The app shows the current prescription.
 - A reminder shows at each dose time. The patient selects Taken, Skip, or Snooze (10 minutes).
 - The app marks a dose as missed when it is not marked 3 hours after its time.
-- The app sends taken doses to the API. The Backend stores a dose only as taken, so skipped and missed doses
-  stay in the history on the phone.
+- The app sends taken and skipped doses to the API. A taken dose carries when the patient took it, which can be
+  earlier than when they logged it. A change or an Undo is sent with the same client_id, and the Backend keeps
+  the latest. A missed dose is only the absence of one, so it stays in the history on the phone.
 - The app shows the last 7 days. Tap a day to see each dose.
 - "Your medicines changed" shows the medicines that the care team added, changed, or stopped. The Backend gives
   every medicine a new id at each change, so the app matches medicines by name too.
@@ -426,11 +427,7 @@ docs/   Contract notes, the demo script, and screenshots.
 - The Backend has no watch call yet. Until it has one, chunks wait 3 days on the phone, then go.
 - The watch app is built and checked, but not yet run on a real watch. Battery use over a day is not measured.
 - The `nudges` field in the pack is an assumption of the app. The server team must confirm it.
-- The synthetic blood sugar uses type 1 physiology. Use it for demos only.
 - The Backend has 5 of the 17 calls. The other 12 fail with 404 against it, and the app drops their items.
-- The Backend keeps no `client_id` yet, so a send that is repeated after a lost answer can store a dose or a
-  check-in twice.
-- The Backend stores taken doses only. A skip after a Taken that was already sent stays on the phone.
 - A reinstall loses the anonymous Firebase sign-in. The patient then needs a new code from the clinic.
 
 ## Progress

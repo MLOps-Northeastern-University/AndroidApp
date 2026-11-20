@@ -16,8 +16,8 @@ public final class Uploads {
     private Uploads() {}
 
     /**
-     * Null when none of these items goes to the server. The Backend stores a dose only as taken, so a skipped or
-     * missed dose stays on the phone (its history) and is not sent: sending it would record it as taken.
+     * Null when none of these items goes to the server. Taken, skipped and undone doses are sent (the Backend keeps
+     * one per client_id, the latest); a missed dose is only the absence of one, so it stays on the phone's history.
      */
     public static JSONObject body(String type, JSONArray items) throws JSONException {
         switch (type) {
@@ -25,12 +25,12 @@ public final class Uploads {
                 if (items.length() != 1) throw new IllegalArgumentException("one response per call");
                 return items.getJSONObject(0);
             case Outbox.DOSE: {
-                JSONArray taken = new JSONArray();
+                JSONArray sent = new JSONArray();
                 for (int i = 0; i < items.length(); i++) {
                     JSONObject it = items.getJSONObject(i);
-                    if (Dose.TAKEN.equals(Js.str(it, "status"))) taken.put(it);
+                    if (!Dose.MISSED.equals(Js.str(it, "status"))) sent.put(it);
                 }
-                return taken.length() == 0 ? null : new JSONObject().put(Outbox.bodyKey(type), taken);
+                return sent.length() == 0 ? null : new JSONObject().put(Outbox.bodyKey(type), sent);
             }
             default:
                 return new JSONObject().put(Outbox.bodyKey(type), items);

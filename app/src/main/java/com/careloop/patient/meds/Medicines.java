@@ -39,26 +39,52 @@ public final class Medicines {
         Alarms.rescheduleDoses(app);
     }
 
-    /** Taken or Skip. The same dose can be changed later; its client_id stays the same and the API keeps the latest. */
-    public static void mark(Context ctx, String clientId, String status) {
+    /** Taken (now) or Skip. */
+    public static void mark(Context ctx, String clientId, String status) { mark(ctx, clientId, status, Instant.now()); }
+
+    /**
+     * Taken at takenAt (when the patient says they took it: they may log it later) or Skip. The same dose can be
+     * changed later; its client_id stays the same and the Backend keeps the latest.
+     */
+    public static void mark(Context ctx, String clientId, String status, Instant takenAt) {
         Context app = ctx.getApplicationContext();
         LocalStore store = LocalStore.get(app);
         LocalStore.DoseEntry e = store.dose(clientId);
         if (e == null) return;
         Instant now = Instant.now();
+        Instant taken = takenAt.isAfter(now) ? now : takenAt;
         try {
-            store.enqueue(Outbox.DOSE, clientId, e.dose.toJson(status, now));
+            store.enqueue(Outbox.DOSE, clientId, e.dose.toJson(status, now, taken));
         } catch (JSONException ex) {
             return;
         }
-        store.setDoseStatus(clientId, status, now);
+        store.setDoseStatus(clientId, status, now, taken);
+        afterChange(app, clientId);
+    }
+
+    /** Takes back a Taken or a Skip: the dose is not marked again, and the Backend forgets it. */
+    public static void undo(Context ctx, String clientId) {
+        Context app = ctx.getApplicationContext();
+        LocalStore store = LocalStore.get(app);
+        LocalStore.DoseEntry e = store.dose(clientId);
+        if (e == null || e.isPending()) return;
+        try {
+            store.enqueue(Outbox.DOSE, clientId, e.dose.toJson(Dose.UNDONE, Instant.now()));
+        } catch (JSONException ex) {
+            return;
+        }
+        store.setDoseStatus(clientId, Dose.PENDING, null);
+        afterChange(app, clientId);
+    }
+
+    private static void afterChange(Context app, String clientId) {
         Notifications.cancelDose(app, clientId);
         Alarms.rescheduleDoses(app);
         WorkScheduler.syncNow(app, WorkScheduler.REASON_ACTION, false, false);
         CareLoopApp.notifyChanged();
     }
 
-    /** Doses still unmarked 3 hours after their time (or after a reminder moved later) are sent as missed. */
+    /** Doses still unmarked 3 hours after their time (or after a reminder moved later) are marked missed, on the phone only. */
     public static int markMissed(Context ctx, LocalStore store, Instant now) {
         Prefs prefs = Prefs.get(ctx.getApplicationContext());
         ZoneId zone = ZoneId.systemDefault();
@@ -67,13 +93,10 @@ public final class Medicines {
             if (!e.isPending()) continue;
             Instant reminder = e.dose.reminderAt(prefs.reminderTime(e.dose.medicineId, e.dose.time), zone);
             if (!e.dose.isMissedAt(now, reminder)) continue;
-            try {
-                store.enqueue(Outbox.DOSE, e.dose.clientId(), e.dose.toJson(Dose.MISSED, now));
-                store.setDoseStatus(e.dose.clientId(), Dose.MISSED, now);
-                n++;
-            } catch (JSONException ignored) {
-                // Not sendable; leave it pending.
-            }
+            // Phone only: a missed dose is the absence of one, so nothing is sent (and an Undo still queued for this
+            // dose is not replaced by it in the outbox).
+            store.setDoseStatus(e.dose.clientId(), Dose.MISSED, now);
+            n++;
         }
         if (n > 0) Log.i(Config.TAG, "doses marked missed: " + n);
         return n;
