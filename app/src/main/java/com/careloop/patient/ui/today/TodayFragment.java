@@ -153,17 +153,20 @@ public class TodayFragment extends Fragment {
             binding.windowLeft.setText(left <= 0 ? getString(R.string.window_last_day) : getResources().getQuantityString(R.plurals.window_left, left, left));
             binding.windowTicks.setWindow(length, day);
         }
-        binding.windowWith.setText(getString(R.string.window_with, plan.careTeam.doctor, Format.shortDate(m.endDate)));
+        String doctor = plan.careTeam.doctor;
+        binding.windowWith.setText(doctor == null || doctor.trim().isEmpty()
+                ? getString(R.string.window_with_team, Format.shortDate(m.endDate))   // the Backend sends no care team yet
+                : getString(R.string.window_with, doctor, Format.shortDate(m.endDate)));
     }
 
-    /** Pending doses first (the next three), or "All done" once every dose today is marked. */
+    /** The next pending dose only, so Today says what to do now; the rest are on Medicines. "All done" once every dose today is marked. */
     private void renderMedicines(TodayViewModel.State s) {
         binding.todayMedsChanged.getRoot().setVisibility(s.medicinesChanged ? View.VISIBLE : View.GONE);
         binding.todayMedsCard.setVisibility(s.dosesToday.isEmpty() ? View.GONE : View.VISIBLE);
         binding.todayMedsList.removeAllViews();
         int shown = 0;
         for (LocalStore.DoseEntry e : s.dosesToday) {
-            if (!e.isPending() || shown == 3) continue;
+            if (!e.isPending() || shown == 1) continue;
             ItemDoseBinding row = ItemDoseBinding.inflate(getLayoutInflater(), binding.todayMedsList, true);
             DoseRows.bind(row, e, s.plan.prescription.medicine(e.dose.medicineId));
             shown++;

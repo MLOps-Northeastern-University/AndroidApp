@@ -30,6 +30,12 @@ public final class Prefs {
     private static final String K_PENDING_MODELS = "pending_models";
     private static final String K_PENDING_LABS = "pending_labs";
     private static final String K_API_NOT_BEFORE = "api_not_before_ms";
+    private static final String K_THEME = "theme";
+
+    /** Appearance: follow the phone (the default), or always light or dark, as on Careportal. */
+    public static final String THEME_SYSTEM = "system";
+    public static final String THEME_LIGHT = "light";
+    public static final String THEME_DARK = "dark";
 
     public static final String UNIT_LB = "lb";
     public static final String UNIT_KG = "kg";
@@ -117,6 +123,12 @@ public final class Prefs {
 
     public int syncIntervalMinutes() { return sp.getInt(K_SYNC_INTERVAL, 60); }
     public void setSyncIntervalMinutes(int m) { sp.edit().putInt(K_SYNC_INTERVAL, m).apply(); }
+
+    public String theme() {
+        String t = sp.getString(K_THEME, THEME_SYSTEM);
+        return THEME_LIGHT.equals(t) || THEME_DARK.equals(t) ? t : THEME_SYSTEM;
+    }
+    public void setTheme(String t) { sp.edit().putString(K_THEME, t).apply(); }
 
     public String weightUnit() { return sp.getString(K_WEIGHT_UNIT, UNIT_LB); }
     public void setWeightUnit(String v) { sp.edit().putString(K_WEIGHT_UNIT, UNIT_KG.equals(v) ? UNIT_KG : UNIT_LB).apply(); }

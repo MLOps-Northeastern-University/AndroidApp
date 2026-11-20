@@ -14,11 +14,13 @@ import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.careloop.patient.BuildConfig;
+import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
 import com.careloop.patient.ui.Nav;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.databinding.FragmentYouBinding;
 import com.careloop.patient.debugtools.DemoSeeder;
+import com.careloop.patient.ui.Appearance;
 import com.careloop.patient.ui.Format;
 import com.careloop.patient.ui.Links;
 
@@ -44,6 +46,7 @@ public class YouFragment extends Fragment {
                 startActivity(new android.content.Intent(requireContext(), com.careloop.patient.PermissionsRationaleActivity.class)));
         binding.openNotifications.setOnClickListener(v -> Links.notificationSettings(this));
         binding.stopSharing.setOnClickListener(v -> confirmStop());
+        bindAppearance();
         binding.debugTools.setVisibility(DemoSeeder.isAvailable() ? View.VISIBLE : View.GONE);
         binding.debugTools.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.debugToolsFragment));
         binding.youVersion.setText(getString(R.string.you_version, BuildConfig.VERSION_NAME, BuildConfig.API_MODE));
@@ -96,5 +99,21 @@ public class YouFragment extends Fragment {
     public void onDestroyView() {
         super.onDestroyView();
         binding = null;
+    }
+
+    /** Phone setting, Light or Dark: saved on this phone and applied at once. */
+    private void bindAppearance() {
+        Prefs prefs = Prefs.get(requireContext());
+        String theme = prefs.theme();
+        binding.themeToggle.check(Prefs.THEME_LIGHT.equals(theme) ? R.id.theme_light
+                : Prefs.THEME_DARK.equals(theme) ? R.id.theme_dark : R.id.theme_system);
+        binding.themeToggle.addOnButtonCheckedListener((group, id, checked) -> {
+            if (!checked) return;
+            String chosen = id == R.id.theme_light ? Prefs.THEME_LIGHT
+                    : id == R.id.theme_dark ? Prefs.THEME_DARK : Prefs.THEME_SYSTEM;
+            if (chosen.equals(prefs.theme())) return;
+            prefs.setTheme(chosen);
+            Appearance.apply(chosen);
+        });
     }
 }

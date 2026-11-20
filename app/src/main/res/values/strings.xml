@@ -1,5 +1,10 @@
 <resources>
     <string name="app_name">CareLoop</string>
+    <string name="brand_by">by MedNova</string>
+    <string name="you_appearance_title">Appearance</string>
+    <string name="you_theme_system">Auto</string>
+    <string name="you_theme_light">Light</string>
+    <string name="you_theme_dark">Dark</string>
     <string name="cancel">Cancel</string>
     <string name="not_now">Not now</string>
     <string name="just_now">just now</string>
@@ -34,7 +39,7 @@
     <string name="enroll_title">Enter your enrollment code</string>
     <string name="enroll_body">It is on the sheet your care team gave you when you left the hospital.</string>
     <string name="enroll_hint">Enrollment code</string>
-    <string name="enroll_helper_demo">Demo codes: DEMO-PARK (Parkinson\'s) or DEMO-CARE (diabetes and blood pressure)</string>
+    <string name="enroll_helper_demo">Demo code: DEMO-PARK</string>
     <string name="enroll_submit">Continue</string>
     <string name="enroll_error_empty">Enter the enrollment code from your sheet.</string>
     <string name="enroll_error_code">Check the enrollment code on your sheet, or call your care team.</string>
@@ -107,6 +112,7 @@
     <string name="window_last_day">Last day</string>
     <string name="window_not_started">Starts %1$s</string>
     <string name="window_with">With %1$s\'s team until %2$s</string>
+    <string name="window_with_team">With your care team until %1$s</string>
     <string name="check_title">Data check</string>
     <string name="check_ok">Readings are coming in.</string>
     <string name="check_hc_unavailable">Health Connect is not available on this phone.</string>
@@ -180,7 +186,7 @@
     <string name="change_no_end">no end date</string>
     <string name="change_none">none</string>
     <string name="change_new_detail">%1$s at %2$s</string>
-    <string name="today_meds_title">Medicines today</string>
+    <string name="today_meds_title">Next medicine</string>
     <string name="today_meds_done">All done for today.</string>
     <string name="today_meds_all">All medicines</string>
 

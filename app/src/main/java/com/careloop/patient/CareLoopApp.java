@@ -42,6 +42,7 @@ public class CareLoopApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        com.careloop.patient.ui.Appearance.apply(Prefs.get(this).theme());   // before any screen is drawn
         PushSetup.init(this);
         Notifications.createChannels(this);
         LabPdfFragment.deleteAll(this);   // a report left open when the process died
