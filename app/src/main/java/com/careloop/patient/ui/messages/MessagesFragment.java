@@ -83,6 +83,12 @@ public class MessagesFragment extends Fragment {
             }
         });
         binding.messagesSend.setOnClickListener(v -> send());
+        binding.messagesGetHelp.setOnClickListener(v -> {
+            if (getChildFragmentManager().findFragmentByTag(GetHelpSheet.TAG) == null) {
+                new GetHelpSheet().show(getChildFragmentManager(), GetHelpSheet.TAG);
+            }
+        });
+        binding.messagesNote.setOnClickListener(v -> binding.messagesGetHelp.performClick());
         // The keyboard covers the newest messages: keep them in view as it opens.
         binding.messagesScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (b < ob) scrollDown(false);

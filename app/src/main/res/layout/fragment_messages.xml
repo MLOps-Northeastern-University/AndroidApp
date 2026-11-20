@@ -34,6 +34,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:accessibilityHeading="true"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="@string/messages_title_team"
                 android:textAppearance="?attr/textAppearanceTitleLarge" />
 
@@ -45,6 +47,20 @@
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
+
+        <!-- Always there: help now is a phone call, not a message. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/messages_get_help"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:minHeight="48dp"
+            android:text="@string/get_help"
+            android:textColor="?attr/colorOnErrorContainer"
+            app:backgroundTint="?attr/colorErrorContainer"
+            app:icon="@drawable/ic_call"
+            app:iconTint="?attr/colorOnErrorContainer" />
     </LinearLayout>
 
     <com.google.android.material.divider.MaterialDivider

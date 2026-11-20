@@ -453,9 +453,9 @@
     <!-- Messages -->
     <string name="messages_title">Messages</string>
     <string name="messages_none">No messages yet. Write to your care team below, and their replies and updates show here.</string>
-    <string name="messages_title_team">Your care team</string>
-    <string name="messages_subtitle">Messages are read during clinic hours</string>
-    <string name="messages_subtitle_doctor">%1$s and team · read during clinic hours</string>
+    <string name="messages_title_team">Care team</string>
+    <string name="messages_subtitle">Read in clinic hours</string>
+    <string name="messages_subtitle_doctor">%1$s · read in clinic hours</string>
     <string name="messages_hint">Write to your care team</string>
     <string name="messages_send">Send</string>
     <string name="messages_not_emergency">Not for emergencies. If you need help now, call 911.</string>
@@ -478,6 +478,15 @@
     <string name="messages_kind_checkin">Check-in</string>
     <string name="messages_kind_nudge">A note for you</string>
     <string name="messages_kind_review">From your care team</string>
+    <string name="get_help">Get help</string>
+    <string name="get_help_title">Need help now?</string>
+    <string name="get_help_body">Messages are read during clinic hours, so they are not the way to get help fast. Call instead.</string>
+    <string name="get_help_911">Call 911</string>
+    <string name="get_help_911_when">For chest pain, trouble breathing, a fall where you are hurt, fainting, or signs of a stroke.</string>
+    <string name="get_help_your_clinic">your clinic</string>
+    <string name="get_help_clinic_note">For anything that cannot wait for a reply, like a bad reaction to a medicine.</string>
+    <string name="get_help_call_back">Ask my care team to call me</string>
+    <string name="get_help_call_back_note">They see it with your messages and call you during clinic hours.</string>
     <string name="messages_open">Open</string>
     <string name="today_messages_title">Newest messages</string>
     <string name="today_messages_all">All messages</string>
