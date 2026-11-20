@@ -18,13 +18,14 @@ public final class Outbox {
     public static final String DOSE = "dose";
     public static final String REQUEST = "request";
     public static final String WATCH = "watch_chunk";   // wrist movement from the watch; the samples are in a file
+    public static final String MESSAGE = "message";     // the patient writing to the care team
 
     /**
      * The contract's send order: readings, predictions, answers, doses, requests. Watch chunks go last: they are
      * the biggest, and a request (perhaps an urgent one) must not wait behind them.
      */
     public static final List<String> SEND_ORDER = Collections.unmodifiableList(
-            Arrays.asList(READING, PREDICTION, RESPONSE, DOSE, REQUEST, WATCH));
+            Arrays.asList(READING, PREDICTION, RESPONSE, DOSE, REQUEST, MESSAGE, WATCH));
 
     public static int maxPerCall(String type) {
         switch (type) {
@@ -33,6 +34,7 @@ public final class Outbox {
             case RESPONSE: return 1;   // the Backend takes one condition's answers per call
             case DOSE: return 200;
             case REQUEST: return 1;
+            case MESSAGE: return 1;   // POST /v1/me/messages takes one
             case WATCH: return 1;
             default: throw new IllegalArgumentException("unknown outbox type " + type);
         }

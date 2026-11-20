@@ -139,6 +139,7 @@ public final class FakeServer implements Transport {
                 case "POST /v1/me/doses": return doses(body(r));
                 case "POST " + WatchUpload.PATH: return watchChunk(body(r));
                 case "GET /v1/me/messages": return messages(query);
+                case "POST /v1/me/messages": return patientMessage(body(r));
                 case "POST /v1/me/requests": return createRequest(body(r));
                 case "GET /v1/me/requests": return requests();
                 case "GET /v1/me/labs": return ok(new JSONObject().put("labs", patient().getJSONArray("labs")));
@@ -495,6 +496,32 @@ public final class FakeServer implements Transport {
             default:
                 return null;
         }
+    }
+
+    /** POST /v1/me/messages as the Backend takes it: the patient writes; the same client_id keeps the first copy. */
+    private Response patientMessage(JSONObject body) throws JSONException {
+        String clientId = Js.str(body, "client_id");
+        String text = Js.str(body, "body");
+        if (clientId == null || clientId.isEmpty()) return validation("client_id", "Field required");
+        if (text == null || text.trim().isEmpty() || text.length() > com.careloop.patient.core.api.Message.MAX_BODY) {
+            return validation("body", "String should have 1 to 1000 characters");
+        }
+        JSONArray all = patient().getJSONArray("messages");
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject m = all.getJSONObject(i);
+            if ("patient".equals(m.optString("sender")) && clientId.equals(m.optString("client_id"))) {
+                return new Response(200, Collections.emptyMap(), bytes(m));
+            }
+        }
+        JSONObject p = patient();
+        int n = p.optInt("next_message", 120) + 1;
+        p.put("next_message", n);
+        JSONObject m = new JSONObject().put("id", "msg_" + n).put("type", "patient").put("sender", "patient")
+                .put("client_id", clientId).put("created_at", Js.iso(Instant.now())).put("title", "")
+                .put("body", text.trim()).put("action", JSONObject.NULL);
+        all.put(m);
+        save();
+        return new Response(201, Collections.emptyMap(), bytes(m));
     }
 
     private Response messages(String query) throws JSONException {

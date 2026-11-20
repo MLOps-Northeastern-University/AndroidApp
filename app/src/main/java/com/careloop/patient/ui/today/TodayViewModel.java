@@ -104,8 +104,13 @@ public class TodayViewModel extends AndroidViewModel {
                 s.watchWornMinutes = WatchChunks.wornMinutesOn(app, today);
                 s.watchLastEnd = WatchChunks.lastChunkEnd(app);
             }
+            // The care team's two newest, newest first (the patient's own replies stay in Messages).
             List<LocalStore.MessageEntry> all = store.messages();
-            s.messages = all.subList(0, Math.min(2, all.size()));
+            List<LocalStore.MessageEntry> fromTeam = new java.util.ArrayList<>();
+            for (int i = all.size() - 1; i >= 0 && fromTeam.size() < 2; i--) {
+                if (!all.get(i).message.fromPatient()) fromTeam.add(all.get(i));
+            }
+            s.messages = fromTeam;
             state.postValue(s);
         });
     }

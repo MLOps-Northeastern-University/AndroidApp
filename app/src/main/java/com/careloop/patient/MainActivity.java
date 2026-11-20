@@ -27,6 +27,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
+    private boolean onTab;           // the screen is one of the tabs, so the bottom bar shows
+    private boolean keyboardOpen;    // except while the keyboard is up
 
     private static final Set<Integer> TABS = new HashSet<>(Arrays.asList(R.id.todayFragment, R.id.medicinesFragment,
             R.id.careFragment, R.id.messagesFragment, R.id.youFragment));
@@ -52,14 +54,20 @@ public class MainActivity extends AppCompatActivity {
 
         NavigationUI.setupWithNavController(binding.bottomNav, nav);
         nav.addOnDestinationChangedListener((c, dest, args) -> {
-            binding.bottomNav.setVisibility(TABS.contains(dest.getId()) ? View.VISIBLE : View.GONE);
+            onTab = TABS.contains(dest.getId());
+            binding.bottomNav.setVisibility(onTab && !keyboardOpen ? View.VISIBLE : View.GONE);
             ViewCompat.requestApplyInsets(binding.getRoot());
         });
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            boolean navVisible = binding.bottomNav.getVisibility() == View.VISIBLE;
+            // While typing (a reply in Messages), the tabs step aside so the text box sits on the keyboard.
+            keyboardOpen = insets.isVisible(WindowInsetsCompat.Type.ime());
+            boolean navVisible = onTab && !keyboardOpen;
+            if ((binding.bottomNav.getVisibility() == View.VISIBLE) != navVisible) {
+                binding.bottomNav.setVisibility(navVisible ? View.VISIBLE : View.GONE);
+            }
             int bottom = navVisible ? 0 : Math.max(bars.bottom, ime.bottom);
             binding.navHost.setPadding(bars.left, bars.top, bars.right, bottom);
             return insets;   // BottomNavigationView pads itself for the nav bar

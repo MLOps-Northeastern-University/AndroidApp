@@ -129,6 +129,11 @@ public final class CareLoopApi {
         return json(call("GET", path, token, null, null));
     }
 
+    // The patient writes to the care team (POST /v1/me/messages). Returns the message as the server keeps it.
+    public JSONObject postMessage(String token, JSONObject body) throws ApiException {
+        return json(call("POST", "/v1/me/messages", token, body, null));
+    }
+
     // 9
     public PatientRequest postRequest(String token, JSONObject createBody) throws ApiException {
         JSONObject o = json(call("POST", "/v1/me/requests", token, createBody, null));

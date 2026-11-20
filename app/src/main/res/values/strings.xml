@@ -452,7 +452,32 @@
 
     <!-- Messages -->
     <string name="messages_title">Messages</string>
-    <string name="messages_none">No messages yet. Your care team\'s reviews, nudges, and updates show here.</string>
+    <string name="messages_none">No messages yet. Write to your care team below, and their replies and updates show here.</string>
+    <string name="messages_title_team">Your care team</string>
+    <string name="messages_subtitle">Messages are read during clinic hours</string>
+    <string name="messages_subtitle_doctor">%1$s and team · read during clinic hours</string>
+    <string name="messages_hint">Write to your care team</string>
+    <string name="messages_send">Send</string>
+    <string name="messages_not_emergency">Not for emergencies. If you need help now, call 911.</string>
+    <string name="messages_day_today">Today</string>
+    <string name="messages_day_yesterday">Yesterday</string>
+    <string name="messages_you">You</string>
+    <string name="messages_care_team">Care team</string>
+    <string name="messages_from">Message from %1$s</string>
+    <string name="messages_sending">Sending…</string>
+    <string name="messages_sent">Sent %1$s</string>
+    <string name="messages_not_sent">Not sent. Tap to try again.</string>
+    <string name="messages_not_sent_title">This message wasn\'t sent</string>
+    <string name="messages_try_again">Try again</string>
+    <string name="messages_delete">Delete</string>
+    <string name="messages_said">%1$s: %2$s. %3$s</string>
+    <string name="messages_check_in_now">Check in now</string>
+    <string name="messages_kind_appointment">Appointment</string>
+    <string name="messages_kind_lab">Lab result</string>
+    <string name="messages_kind_request">Your request</string>
+    <string name="messages_kind_checkin">Check-in</string>
+    <string name="messages_kind_nudge">A note for you</string>
+    <string name="messages_kind_review">From your care team</string>
     <string name="messages_open">Open</string>
     <string name="today_messages_title">Newest messages</string>
     <string name="today_messages_all">All messages</string>
