@@ -11,3 +11,6 @@ bin/
 # Signing keys never go in the repo
 *.jks
 *.keystore
+
+# Firebase client settings (copied into local.properties); never in the repo
+google-services.json
