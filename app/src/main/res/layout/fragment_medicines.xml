@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Medicines: the day at a glance (the dose ring and "1 of 4 taken"), the next dose with big Taken and Skip, the
+    rest of today as short rows to tap, the week's doses on time, then the medicines themselves and an extra dose.
+-->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
     <LinearLayout
+        android:id="@+id/meds_column"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:animateLayoutChanges="true"
         android:orientation="vertical"
         android:padding="@dimen/screen_margin">
 
@@ -22,13 +29,105 @@
             layout="@layout/view_meds_changed_banner"
             android:visibility="gone" />
 
+        <!-- The day at a glance: the dose ring, how many are taken, and what's next. -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/meds_summary_card"
+            style="@style/Widget.CareLoop.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="@dimen/card_padding">
+
+                <com.careloop.patient.ui.widget.DoseRingView
+                    android:id="@+id/meds_ring"
+                    android:layout_width="112dp"
+                    android:layout_height="112dp"
+                    android:importantForAccessibility="no" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="20dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/meds_today"
+                        android:textAppearance="?attr/textAppearanceLabelLarge"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <TextView
+                        android:id="@+id/meds_count"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+                    <TextView
+                        android:id="@+id/meds_next_line"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textAppearance="?attr/textAppearanceBodyLarge"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- The next dose, with big Taken and Skip: the only one with buttons, to keep taps on the right dose. -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/meds_next_card"
+            style="@style/Widget.CareLoop.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:strokeColor="?attr/colorPrimary"
+            app:strokeWidth="1.5dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="@dimen/card_padding"
+                android:paddingTop="16dp"
+                android:paddingEnd="@dimen/card_padding"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    android:id="@+id/meds_next_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:textColor="?attr/colorPrimary" />
+
+                <FrameLayout
+                    android:id="@+id/meds_next_slot"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="24dp"
             android:accessibilityHeading="true"
-            android:text="@string/meds_today"
+            android:text="@string/meds_today_all"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/meds_today_hint"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.CareLoop.Card"
@@ -41,10 +140,52 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="@dimen/card_padding"
-                android:paddingTop="8dp"
-                android:paddingEnd="@dimen/card_padding"
-                android:paddingBottom="8dp" />
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- The week: one mark a day, on time meaning within an hour, as the care team's portal counts it. -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:accessibilityHeading="true"
+            android:text="@string/meds_week_title"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.CareLoop.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/card_padding">
+
+                <LinearLayout
+                    android:id="@+id/meds_week"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+
+                <TextView
+                    android:id="@+id/meds_week_summary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/meds_week_legend"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <TextView
@@ -69,30 +210,15 @@
             android:layout_height="wrap_content"
             android:orientation="vertical" />
 
-        <TextView
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/meds_extra"
+            style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:accessibilityHeading="true"
-            android:text="@string/meds_history"
-            android:textAppearance="?attr/textAppearanceTitleMedium" />
-
-        <com.google.android.material.card.MaterialCardView
-            style="@style/Widget.CareLoop.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="16dp">
-
-            <LinearLayout
-                android:id="@+id/meds_history_list"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingStart="@dimen/card_padding"
-                android:paddingTop="8dp"
-                android:paddingEnd="@dimen/card_padding"
-                android:paddingBottom="8dp" />
-        </com.google.android.material.card.MaterialCardView>
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="16dp"
+            android:minHeight="56dp"
+            android:text="@string/meds_extra"
+            app:icon="@drawable/ic_add" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

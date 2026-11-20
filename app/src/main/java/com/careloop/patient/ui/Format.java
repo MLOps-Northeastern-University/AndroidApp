@@ -22,8 +22,17 @@ public final class Format {
 
     /** Who prescribed: the prescription's doctor, else the care team's, else null (the Backend sends neither yet). */
     public static String prescriber(CarePlan plan) {
-        if (plan.prescription.prescribedBy != null && !plan.prescription.prescribedBy.isEmpty()) return plan.prescription.prescribedBy;
+        String by = plan.prescription.prescribedBy;
+        if (by != null && !by.isEmpty() && !isAccountId(by)) return by;
         return plan.careTeam.doctor.isEmpty() ? null : plan.careTeam.doctor;
+    }
+
+    /**
+     * The Backend sends who prescribed as the staff account (a Firebase uid, an email, or dev-staff:email on a
+     * laptop), not a name: those read as "your care team" instead.
+     */
+    private static boolean isAccountId(String s) {
+        return s.contains("@") || s.contains(":") || (!s.contains(" ") && s.length() >= 20);
     }
 
     public static String metric(Context ctx, String metric) {
