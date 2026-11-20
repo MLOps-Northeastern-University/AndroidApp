@@ -15,9 +15,8 @@
             android:layout_width="72dp"
             android:layout_height="72dp"
             android:layout_marginTop="24dp"
-            android:background="@drawable/bg_mark"
             android:importantForAccessibility="no"
-            android:src="@drawable/ic_launcher_foreground" />
+            android:src="@drawable/ic_brand_tile" />
 
         <TextView
             android:id="@+id/welcome_title"

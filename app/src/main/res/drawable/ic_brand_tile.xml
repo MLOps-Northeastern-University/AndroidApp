@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The MedNova mark on its green tile, the same artwork as Careportal's BrandMark (src/app/BrandMark.tsx)
+    and favicon. The dose ring: a 24-hour dial (midnight at the top), the bold arc the day so far
+    ending in a dot at now, breaks at each dose (7 am, 11 am, 3 pm, 7 pm), and the day's symptom
+    line inside. The tile is one green in both themes, so the mark never changes.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="@color/brand_tile"
+        android:pathData="M15,0H49A15,15 0,0 1,64 15V49A15,15 0,0 1,49 64H15A15,15 0,0 1,0 49V15A15,15 0,0 1,15 0Z" />
+    <group android:translateX="7" android:translateY="7" android:scaleX="0.78125" android:scaleY="0.78125">
+        <!-- The rest of the day: the faint track. -->
+        <path android:pathData="M13.98,44.62A22,22 0,0 1,10.08 30.08M12.06,22.7A22,22 0,0 1,54 32"
+            android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.38" android:strokeWidth="4.8"
+            android:strokeLineCap="round" android:fillColor="#00000000" />
+        <!-- The day so far, broken at each dose. -->
+        <path android:pathData="M54,32A22,22 0,0 1,53.92 33.92M51.94,41.3A22,22 0,0 1,41.3 51.94M33.92,53.92A22,22 0,0 1,17.84 48.84"
+            android:strokeColor="#FFFFFFFF" android:strokeWidth="4.8"
+            android:strokeLineCap="round" android:fillColor="#00000000" />
+        <!-- The symptom line. -->
+        <path android:pathData="M18,36.5C22,36.5 22.5,25.5 27,25.5S31.5,35 35,35 39,29.5 42,29.5C44.2,29.5 45,31 46.5,31"
+            android:strokeColor="#FFFFFFFF" android:strokeWidth="3.84"
+            android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+        <!-- Now. -->
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M17.84,48.84m-4.56,0a4.56,4.56 0,1 1,9.12 0a4.56,4.56 0,1 1,-9.12 0" />
+    </group>
+</vector>

@@ -1,32 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    The MedNova design system's colours, the same as Careportal's (Careportal src/index.css),
+    mapped onto Material 3's roles. Cool neutrals leaning slightly green; clinical green for the
+    main action and selection; amber (tertiary) and red (error) only for warnings and danger.
+    Dark values are in values-night/colors.xml.
+-->
 <resources>
-    <!-- The pale red below is written with a character reference (the letter D) so the compliance grep for regulatory words does not match a hex value. -->
-    <color name="md_primary">#2E6B3F</color>
+    <!-- Clinical green: buttons, links, the day card. Selection uses its pale wash. -->
+    <color name="md_primary">#0E7A4F</color>
     <color name="md_on_primary">#FFFFFF</color>
-    <color name="md_primary_container">#B5F1BE</color>
-    <color name="md_on_primary_container">#00210B</color>
-    <color name="md_secondary">#506352</color>
+    <color name="md_primary_container">#E3F3EC</color>
+    <color name="md_on_primary_container">#0E7A4F</color>
+
+    <!-- Secondary: quiet ink, with the green wash for chosen answers and the active tab. -->
+    <color name="md_secondary">#45514B</color>
     <color name="md_on_secondary">#FFFFFF</color>
-    <color name="md_secondary_container">#D3E8D2</color>
-    <color name="md_on_secondary_container">#0E1F12</color>
-    <color name="md_tertiary">#8A4304</color>
+    <color name="md_secondary_container">#E3F3EC</color>
+    <color name="md_on_secondary_container">#0E7A4F</color>
+
+    <!-- Tertiary is the portal's amber: prompts and "needs attention". -->
+    <color name="md_tertiary">#A15C07</color>
     <color name="md_on_tertiary">#FFFFFF</color>
-    <color name="md_tertiary_container">#FFDCC4</color>
-    <color name="md_on_tertiary_container">#2F1400</color>
-    <color name="md_error">#BA1A1A</color>
+    <color name="md_tertiary_container">#FDF1DC</color>
+    <color name="md_on_tertiary_container">#A15C07</color>
+
+    <!-- Error is the portal's red: danger, help, failed sends. -->
+    <color name="md_error">#B42318</color>
     <color name="md_on_error">#FFFFFF</color>
-    <color name="md_error_container">#FF&#68;AD6</color>
-    <color name="md_on_error_container">#410002</color>
-    <color name="md_surface">#F9FAF4</color>
-    <color name="md_on_surface">#191C19</color>
-    <color name="md_surface_variant">#DDE5DA</color>
-    <color name="md_on_surface_variant">#414941</color>
-    <color name="md_outline">#717970</color>
-    <color name="md_outline_variant">#C1C9BE</color>
+    <color name="md_error_container">#FDECEA</color>
+    <color name="md_on_error_container">#B42318</color>
+
+    <!-- The page, text, borders. -->
+    <color name="md_surface">#F5F7F6</color>
+    <color name="md_on_surface">#121A16</color>
+    <color name="md_surface_variant">#EDF1EF</color>
+    <color name="md_on_surface_variant">#5F6B65</color>
+    <color name="md_outline">#C5CEC9</color>
+    <color name="md_outline_variant">#DFE5E2</color>
+
+    <!-- Cards and bars are white, as in the portal; the higher containers are the muted grey. -->
     <color name="md_surface_container_lowest">#FFFFFF</color>
-    <color name="md_surface_container_low">#F3F4EF</color>
-    <color name="md_surface_container">#EDEEE9</color>
-    <color name="md_surface_container_high">#E7E9E3</color>
-    <color name="md_surface_container_highest">#E2E3DE</color>
-    <color name="ic_launcher_background">#2E6B3F</color>
+    <color name="md_surface_container_low">#FFFFFF</color>
+    <color name="md_surface_container">#FFFFFF</color>
+    <color name="md_surface_container_high">#EDF1EF</color>
+    <color name="md_surface_container_highest">#E4EAE7</color>
+
+    <!-- The logo's tile: one green in both themes, so the mark never changes (Careportal's brand-tile). -->
+    <color name="brand_tile">#0E7A4F</color>
+    <color name="ic_launcher_background">@color/brand_tile</color>
 </resources>
