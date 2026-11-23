@@ -594,6 +594,8 @@
     <string name="you_none">Not set</string>
     <string name="you_shared_title">What is shared</string>
     <string name="you_shared_until">With %1$s\'s team at %2$s, until %3$s.</string>
+    <string name="you_shared_until_clinic">With your care team at %1$s, until %2$s.</string>
+    <string name="you_shared_until_doctor">With %1$s\'s team, until %2$s.</string>
     <string name="you_shared_until_unset">With your care team, until %1$s.</string>
     <string name="you_shared_item">• %1$s</string>
     <string name="you_shared_watch">Wrist movement from your watch, during its recording hours</string>

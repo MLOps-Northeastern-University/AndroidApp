@@ -51,7 +51,8 @@ public class ConfirmTeamFragment extends Fragment {
         plan = p;
         if (p == null) return;
         if (p.careTeam.isSet()) {
-            binding.confirmDoctor.setText(p.careTeam.doctor);
+            // The clinic alone (no doctor yet): a heading instead of an empty line.
+            binding.confirmDoctor.setText(p.careTeam.doctor.isEmpty() ? getString(R.string.care_team_row) : p.careTeam.doctor);
             binding.confirmHospital.setText(p.careTeam.hospital);
             binding.confirmPhone.setText(p.careTeam.clinicPhone);
         } else {

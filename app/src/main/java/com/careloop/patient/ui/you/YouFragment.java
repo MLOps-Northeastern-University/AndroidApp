@@ -67,9 +67,7 @@ public class YouFragment extends Fragment {
         String none = getString(R.string.you_none);
         binding.profilePhone.setText(getString(R.string.you_phone, p.patient.phone == null ? none : p.patient.phone));
         binding.profileEmail.setText(getString(R.string.you_email, p.patient.email == null ? none : p.patient.email));
-        binding.sharedUntil.setText(p.careTeam.isSet()
-                ? getString(R.string.you_shared_until, p.careTeam.doctor, p.careTeam.hospital, Format.shortDate(p.monitoring.endDate))
-                : getString(R.string.you_shared_until_unset, Format.shortDate(p.monitoring.endDate)));
+        binding.sharedUntil.setText(sharedUntil(p));
         binding.sharedList.removeAllViews();
         java.util.List<String> items = new java.util.ArrayList<>();
         for (String m : p.metrics()) items.add(Format.metric(requireContext(), m));
@@ -81,6 +79,17 @@ public class YouFragment extends Fragment {
             t.setPadding(0, 4, 0, 4);
             binding.sharedList.addView(t);
         }
+    }
+
+    /** Who sees the data, and until when: the doctor and the clinic when the plan has them, either one alone, or neither. */
+    private String sharedUntil(CarePlan p) {
+        String until = Format.shortDate(p.monitoring.endDate);
+        boolean doctor = !p.careTeam.doctor.isEmpty();
+        boolean clinic = !p.careTeam.hospital.isEmpty();
+        if (doctor && clinic) return getString(R.string.you_shared_until, p.careTeam.doctor, p.careTeam.hospital, until);
+        if (clinic) return getString(R.string.you_shared_until_clinic, p.careTeam.hospital, until);
+        if (doctor) return getString(R.string.you_shared_until_doctor, p.careTeam.doctor, until);
+        return getString(R.string.you_shared_until_unset, until);
     }
 
     private void confirmStop() {

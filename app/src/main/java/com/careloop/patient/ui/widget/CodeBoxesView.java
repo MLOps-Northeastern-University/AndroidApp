@@ -57,7 +57,7 @@ public class CodeBoxesView extends FrameLayout {
         for (int i = 0; i < LENGTH; i++) {
             if (i == GROUP) {
                 TextView dash = new TextView(ctx);
-                dash.setText("–");
+                dash.setText("-");
                 dash.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
                 dash.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant));
                 dash.setPadding((int) (4 * dp), 0, (int) (4 * dp), 0);
