@@ -22,11 +22,13 @@ sign-in, so the patient makes no account, and the code from the clinic stays the
 
 The Parkinson's demo (DEMO-PARK):
 
-| Today | Check-in, appointment, and sleep | Parkinson's check-in | A fall shows help, offline |
+| Today: how was your movement? | Next medicine and the watch | Today's doses as a ring | Messages with the care team |
 |---|---|---|---|
-| ![Today](docs/screenshots/pd_today.png) | ![Today, more](docs/screenshots/pd_today_more.png) | ![Check-in](docs/screenshots/pd_checkin.png) | ![Help](docs/screenshots/pd_help.png) |
-| **Levodopa four times a day** | **Your medicines changed** | **The watch and the wrist** | **Wear time on Today** |
-| ![Medicines](docs/screenshots/pd_medicines.png) | ![Medicines changed](docs/screenshots/pd_medicines_changed.png) | ![Confirm](docs/screenshots/pd_confirm.png) | ![Watch](docs/screenshots/pd_watch.png) |
+| ![Today](docs/screenshots/pd_today.png) | ![Today, more](docs/screenshots/pd_today_more.png) | ![Medicines](docs/screenshots/pd_medicines.png) | ![Messages](docs/screenshots/pd_messages.png) |
+| **Get help: 911 or the clinic** | **Care: appointments and calls** | **Ask for an appointment** | **Check and send** |
+| ![Get help](docs/screenshots/pd_get_help.png) | ![Care](docs/screenshots/pd_care.png) | ![Request, step 1](docs/screenshots/pd_request.png) | ![Request, step 3](docs/screenshots/pd_request_send.png) |
+| **Parkinson's check-in** | **A fall shows help, offline** | **Your medicines changed** | **The watch and the wrist** |
+| ![Check-in](docs/screenshots/pd_checkin.png) | ![Help](docs/screenshots/pd_help.png) | ![Medicines changed](docs/screenshots/pd_medicines_changed.png) | ![Confirm](docs/screenshots/pd_confirm.png) |
 
 The diabetes and blood pressure demo (DEMO-CARE):
 
@@ -44,7 +46,8 @@ The diabetes and blood pressure demo (DEMO-CARE):
 
 - The patient reads the welcome screen and the consent screen.
 - The consent screen tells what the app shares, who sees it, and until when.
-- The patient types the code from the clinic, then confirms the care team.
+- The patient types the code from the clinic in eight boxes, like a one-time password, then confirms the care
+  team.
 - When the plan uses the watch, the confirm screen says which wrist and which hours.
 - The app asks for Health Connect access only for the metrics in the care plan.
 - The app asks for permission to show notifications.
@@ -52,7 +55,9 @@ The diabetes and blood pressure demo (DEMO-CARE):
 ### 2. Today
 
 - The app shows the day number in the monitoring window and the number of days left.
-- The app shows the medicines for today, with Taken and Skip.
+- Parkinson's: Today asks "How was your movement?" about the last full hour: Stiff or slow, Good, Extra
+  movement, or I was asleep (see Check-in).
+- The app shows the next medicine, with Taken and Skip.
 - The app shows the next check-in, the next appointment, and the newest messages.
 - The app shows the time of the last sync. "Sync now" starts a sync.
 - The app shows the newest blood sugar, blood pressure, and weight.
@@ -79,6 +84,10 @@ The diabetes and blood pressure demo (DEMO-CARE):
 - The question types are choice, multiple choice, number, and text, and the Backend's two types: a scale from
   0 to 3 (None, A little, Some, A lot) and yes or no.
 - The Parkinson's check-in asks about OFF episodes, tremor, freezing, falls, and doses on time.
+- Parkinson's also has a quick movement check-in about the last full hour, a few taps long. It is on Today at
+  any time, in the sheet after a dose is marked taken, and in a few prompts a day at random times. The prompts
+  come between 9 AM and 9 PM, inside the watch's hours, and away from dose times. Stiff or slow and Extra
+  movement then ask how much.
 - The safety rules check the answers at once. They do not need the network. A fall shows "Call your care team".
 - When a rule matches, the app shows help: call 911, call the care team, or information.
 
@@ -92,12 +101,14 @@ The diabetes and blood pressure demo (DEMO-CARE):
 ### 6. Medicines
 
 - The app shows the current prescription.
+- The top of Medicines shows today's doses as a ring: taken, missed, and not marked yet. Under it is the next
+  dose to mark, then each dose of the day. Tap a dose to mark it or change it.
 - A reminder shows at each dose time. The patient selects Taken, Skip, or Snooze (10 minutes).
 - The app marks a dose as missed when it is not marked 3 hours after its time.
 - The app sends taken and skipped doses to the API. A taken dose carries when the patient took it, which can be
   earlier than when they logged it. A change or an Undo is sent with the same client_id, and the Backend keeps
   the latest. A missed dose is only the absence of one, so it stays in the history on the phone.
-- The app shows the last 7 days. Tap a day to see each dose.
+- "This week: doses on time" shows the last 7 days. Tap a day to see each dose.
 - "Your medicines changed" shows the medicines that the care team added, changed, or stopped. The Backend gives
   every medicine a new id at each change, so the app matches medicines by name too.
 - The app sets reminders 48 hours ahead. The reminders continue when the phone has no network.
@@ -105,6 +116,8 @@ The diabetes and blood pressure demo (DEMO-CARE):
 
 ### 7. Appointments
 
+- The Care tab starts with the next appointment. With none, it offers "Ask for an appointment".
+- Under it are three buttons: New appointment, Call me back, and Call the clinic.
 - The app shows the place or the video link.
 - Reminders show on the day before and 2 hours before.
 - "Add to calendar" opens the calendar app.
@@ -112,8 +125,10 @@ The diabetes and blood pressure demo (DEMO-CARE):
 ### 8. Requests
 
 - The patient can ask for an appointment, an urgent appointment, or a call back.
+- Asking for an appointment takes 3 steps: what it is about (with an optional note and "It is urgent"), up to 3
+  days that suit (optional), then check and send. The care team picks the time in Careportal.
 - Before an urgent request, the app always shows the 911 screen.
-- The app shows the status of each request.
+- Care lists each open request under "Coming up", with its status.
 
 ### 9. Lab results
 
@@ -124,11 +139,16 @@ The diabetes and blood pressure demo (DEMO-CARE):
 
 - The app shows the doctor, the hospital, the phone number, and the hours.
 - "Call" opens the phone dialer.
-- The Backend sends no care team yet. Until it does, the app says to call the number on the discharge sheet.
+- The clinic's name, phone number, and hours come with the care plan. Without them, the app says to call the
+  number on the discharge sheet.
 
 ### 11. Messages
 
-- The app shows reviews from the care team, nudges, and updates for requests and appointments.
+- Messages is a chat with the care team. The patient can write, and the team's replies show as bubbles. A
+  message that fails to send says so, and a tap tries again.
+- The chat also shows reviews from the care team, nudges, and updates for requests and appointments.
+- The header says messages are read in clinic hours. "Get help" opens Call 911, Call the clinic, and "Ask my
+  care team to call me".
 
 ### 12. Profile and privacy
 
