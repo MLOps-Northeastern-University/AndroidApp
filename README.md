@@ -30,16 +30,6 @@ The Parkinson's demo (DEMO-PARK):
 | **Parkinson's check-in** | **A fall shows help, offline** | **Your medicines changed** | **The watch and the wrist** |
 | ![Check-in](docs/screenshots/pd_checkin.png) | ![Help](docs/screenshots/pd_help.png) | ![Medicines changed](docs/screenshots/pd_medicines_changed.png) | ![Confirm](docs/screenshots/pd_confirm.png) |
 
-The diabetes and blood pressure demo (DEMO-CARE):
-
-| Today | Check-in and next appointment | Sleep and your day | Your readings |
-|---|---|---|---|
-| ![Today](docs/screenshots/today.png) | ![Today, more](docs/screenshots/today_more.png) | ![Sleep and your day](docs/screenshots/today_cards.png) | ![Your readings](docs/screenshots/readings.png) |
-| **Medicines** | **Your medicines changed** | **Check-in** | **Safety help, offline** |
-| ![Medicines](docs/screenshots/medicines.png) | ![Medicines changed](docs/screenshots/medicines_changed.png) | ![Check-in](docs/screenshots/checkin.png) | ![Help](docs/screenshots/help.png) |
-| **Care** | **Messages** | **Confirm the care team** | |
-| ![Care](docs/screenshots/care.png) | ![Messages](docs/screenshots/messages.png) | ![Confirm](docs/screenshots/confirm_team.png) | |
-
 ## Features
 
 ### 1. Enroll
