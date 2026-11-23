@@ -203,7 +203,9 @@ Open **You > Demo tools**. You can:
 - A push message contains only a type. It contains no health data.
 - The app uses the 17 calls of the contract, `POST /v1/me/messages` for the chat, and `/v1/me/watch-chunks` for
   the watch. Each path is `/v1/enroll` or starts with `/v1/me`.
-- The Backend (`dev`) has all of these calls, and the app uses the Backend's shapes.
+- The Backend (`dev`) has all of these calls. The app uses the Backend's own shapes for the 5 it had first
+  (enroll, the care plan, the push token, check-ins, and doses); the Backend took the others as the app sent
+  them.
 - Before enroll, the app signs in to Firebase anonymously. Every call sends a fresh Firebase ID token.
 - [docs/CONTRACT_NOTES.md](docs/CONTRACT_NOTES.md) gives each decision that the contract or the Backend left to
   the app.

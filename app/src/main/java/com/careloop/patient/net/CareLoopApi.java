@@ -26,8 +26,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The 17 calls of the Mednova Android contract, version 1, in the Backend's shapes where the Backend has the call
- * (enroll, care plan, push token, responses, doses) and in the contract's shapes for the others. Every call sends
+ * The 17 calls of the Mednova Android contract, version 1, in the Backend's shapes where it had the call first
+ * (enroll, care plan, push token, responses, doses) and in the contract's shapes for the others, which the Backend
+ * added later as they are. Every call sends
  * the contract headers. Errors come back as ApiException with the status and a contract code (mapped from the
  * Backend's messages by ApiError); the caller decides what to do with core.sync.CallOutcome. Nothing here logs a
  * body.
@@ -118,7 +119,7 @@ public final class CareLoopApi {
         }
     }
 
-    // Not in the contract or the Backend yet: one wrist movement chunk (core/watch/WatchUpload has the shape).
+    // Not in the contract (the Backend has it): one wrist movement chunk (core/watch/WatchUpload has the shape).
     public UploadResult uploadWatchChunk(String token, JSONObject body) throws ApiException {
         return UploadResult.parse(json(call("POST", WatchUpload.PATH, token, body, null)));
     }
