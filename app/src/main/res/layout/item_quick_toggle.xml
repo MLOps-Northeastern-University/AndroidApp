@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "My feet froze", "I fell": tap to say it happened, tap again to take it back. -->
+<com.google.android.material.button.MaterialButton xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.Material3.Button.OutlinedButton"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="8dp"
+    android:checkable="true"
+    android:gravity="start|center_vertical"
+    android:minHeight="56dp"
+    android:paddingStart="20dp"
+    android:paddingEnd="20dp"
+    android:textAppearance="?attr/textAppearanceBodyLarge"
+    app:icon="@drawable/ic_check_circle"
+    android:textAlignment="viewStart"
+    app:iconGravity="start"
+    app:iconTint="@android:color/transparent"
+    xmlns:app="http://schemas.android.com/apk/res-auto" />

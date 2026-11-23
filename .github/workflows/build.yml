@@ -35,7 +35,10 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # Its default packages include the old "tools", which cmdline-tools 16 no longer has (sdkmanager then fails).
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Android 17 (API 37) platform for compiling
         run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"

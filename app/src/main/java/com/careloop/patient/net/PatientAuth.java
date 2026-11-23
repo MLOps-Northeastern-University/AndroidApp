@@ -37,7 +37,8 @@ public final class PatientAuth {
 
     /** True when the phone signs in with a made-up "dev-" token instead of Firebase. Never in release builds. */
     static boolean devAuth() {
-        return BuildConfig.DEV_AUTH && !ApiProvider.isFake() && !PushSetup.isConfigured();
+        // Push does not change how the patient signs in: a laptop build can have both.
+        return BuildConfig.DEV_AUTH && !ApiProvider.isFake();
     }
 
     /** Before enroll: signs in (or keeps the sign-in there is) and returns the ID token to send with the code. */

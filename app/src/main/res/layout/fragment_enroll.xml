@@ -25,26 +25,23 @@
             android:text="@string/enroll_body"
             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/enroll_code_layout"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        <!-- Eight boxes, like a one-time password: K7QM-3XPA. -->
+        <com.careloop.patient.ui.widget.CodeBoxesView
+            android:id="@+id/enroll_code"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:hint="@string/enroll_hint"
-            app:helperText="@string/enroll_helper_demo">
+            android:layout_marginTop="28dp" />
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/enroll_code"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:imeOptions="actionDone"
-                android:importantForAutofill="no"
-                android:inputType="textCapCharacters|textNoSuggestions"
-                android:maxLength="20"
-                android:minHeight="56dp"
-                android:textAppearance="?attr/textAppearanceBodyLarge" />
-        </com.google.android.material.textfield.TextInputLayout>
+        <!-- The demo code, or why a code was refused. -->
+        <TextView
+            android:id="@+id/enroll_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:accessibilityLiveRegion="polite"
+            android:text="@string/enroll_helper_demo"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/enroll_progress"

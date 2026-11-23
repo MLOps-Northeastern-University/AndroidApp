@@ -14,11 +14,13 @@ import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.careloop.patient.BuildConfig;
+import com.careloop.patient.Prefs;
 import com.careloop.patient.R;
 import com.careloop.patient.ui.Nav;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.databinding.FragmentYouBinding;
 import com.careloop.patient.debugtools.DemoSeeder;
+import com.careloop.patient.ui.Appearance;
 import com.careloop.patient.ui.Format;
 import com.careloop.patient.ui.Links;
 
@@ -44,6 +46,7 @@ public class YouFragment extends Fragment {
                 startActivity(new android.content.Intent(requireContext(), com.careloop.patient.PermissionsRationaleActivity.class)));
         binding.openNotifications.setOnClickListener(v -> Links.notificationSettings(this));
         binding.stopSharing.setOnClickListener(v -> confirmStop());
+        bindAppearance();
         binding.debugTools.setVisibility(DemoSeeder.isAvailable() ? View.VISIBLE : View.GONE);
         binding.debugTools.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.debugToolsFragment));
         binding.youVersion.setText(getString(R.string.you_version, BuildConfig.VERSION_NAME, BuildConfig.API_MODE));
@@ -64,9 +67,7 @@ public class YouFragment extends Fragment {
         String none = getString(R.string.you_none);
         binding.profilePhone.setText(getString(R.string.you_phone, p.patient.phone == null ? none : p.patient.phone));
         binding.profileEmail.setText(getString(R.string.you_email, p.patient.email == null ? none : p.patient.email));
-        binding.sharedUntil.setText(p.careTeam.isSet()
-                ? getString(R.string.you_shared_until, p.careTeam.doctor, p.careTeam.hospital, Format.shortDate(p.monitoring.endDate))
-                : getString(R.string.you_shared_until_unset, Format.shortDate(p.monitoring.endDate)));
+        binding.sharedUntil.setText(sharedUntil(p));
         binding.sharedList.removeAllViews();
         java.util.List<String> items = new java.util.ArrayList<>();
         for (String m : p.metrics()) items.add(Format.metric(requireContext(), m));
@@ -78,6 +79,17 @@ public class YouFragment extends Fragment {
             t.setPadding(0, 4, 0, 4);
             binding.sharedList.addView(t);
         }
+    }
+
+    /** Who sees the data, and until when: the doctor and the clinic when the plan has them, either one alone, or neither. */
+    private String sharedUntil(CarePlan p) {
+        String until = Format.shortDate(p.monitoring.endDate);
+        boolean doctor = !p.careTeam.doctor.isEmpty();
+        boolean clinic = !p.careTeam.hospital.isEmpty();
+        if (doctor && clinic) return getString(R.string.you_shared_until, p.careTeam.doctor, p.careTeam.hospital, until);
+        if (clinic) return getString(R.string.you_shared_until_clinic, p.careTeam.hospital, until);
+        if (doctor) return getString(R.string.you_shared_until_doctor, p.careTeam.doctor, until);
+        return getString(R.string.you_shared_until_unset, until);
     }
 
     private void confirmStop() {
@@ -96,5 +108,21 @@ public class YouFragment extends Fragment {
     public void onDestroyView() {
         super.onDestroyView();
         binding = null;
+    }
+
+    /** Phone setting, Light or Dark: saved on this phone and applied at once. */
+    private void bindAppearance() {
+        Prefs prefs = Prefs.get(requireContext());
+        String theme = prefs.theme();
+        binding.themeToggle.check(Prefs.THEME_LIGHT.equals(theme) ? R.id.theme_light
+                : Prefs.THEME_DARK.equals(theme) ? R.id.theme_dark : R.id.theme_system);
+        binding.themeToggle.addOnButtonCheckedListener((group, id, checked) -> {
+            if (!checked) return;
+            String chosen = id == R.id.theme_light ? Prefs.THEME_LIGHT
+                    : id == R.id.theme_dark ? Prefs.THEME_DARK : Prefs.THEME_SYSTEM;
+            if (chosen.equals(prefs.theme())) return;
+            prefs.setTheme(chosen);
+            Appearance.apply(chosen);
+        });
     }
 }

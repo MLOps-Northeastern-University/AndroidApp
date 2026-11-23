@@ -22,8 +22,7 @@ import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.data.ModelRow;
 import com.careloop.patient.databinding.FragmentDebugToolsBinding;
 import com.careloop.patient.debugtools.DemoSeeder;
-import com.careloop.patient.debugtools.PhoneAccel;
-import com.careloop.patient.debugtools.Replay;
+import com.careloop.patient.debugtools.PhoneWatch;
 import com.careloop.patient.debugtools.SyntheticWatch;
 import com.careloop.patient.model.ModelManager;
 import com.careloop.patient.net.ApiProvider;
@@ -38,7 +37,6 @@ import java.util.Map;
 public class DebugToolsFragment extends Fragment {
     private FragmentDebugToolsBinding binding;
     private ActivityResultLauncher<String[]> writeLauncher;
-    private ActivityResultLauncher<String[]> replayLauncher;
     private ActivityResultLauncher<String[]> removeLauncher;
 
     private static final Object[][] SIMS = {
@@ -57,7 +55,6 @@ public class DebugToolsFragment extends Fragment {
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         writeLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> seed());
-        replayLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> replay(true));
         // Health Connect deletes an app's own records only while it still has write access to that type.
         removeLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> {
             Context app = requireContext().getApplicationContext();
@@ -77,22 +74,40 @@ public class DebugToolsFragment extends Fragment {
         Context app = requireContext().getApplicationContext();
         binding.debugSeed.setOnClickListener(v -> writeLauncher.launch(DemoSeeder.writePermissions()));
         binding.debugUnseed.setOnClickListener(v -> removeLauncher.launch(DemoSeeder.writePermissions()));
-        binding.debugReplay.setEnabled(Replay.isAvailable());
-        binding.debugReplay.setOnClickListener(v -> {
-            if (binding.debugReplayHc.isChecked()) replayLauncher.launch(DemoSeeder.writePermissions());
-            else replay(false);
-        });
         binding.debugWatchSynthetic.setEnabled(SyntheticWatch.isAvailable());
         binding.debugWatchSynthetic.setOnClickListener(v -> watch(binding.debugWatchSynthetic, () -> SyntheticWatch.run(app)));
-        binding.debugWatchPhone.setEnabled(PhoneAccel.isAvailable(app));
-        binding.debugWatchPhone.setOnClickListener(v -> {
-            say(getString(R.string.debug_watch_recording));
-            watch(binding.debugWatchPhone, () -> PhoneAccel.run(app));
-        });
+        binding.debugPhoneWatch.setEnabled(PhoneWatch.isAvailable(app));
+        binding.debugPhoneWatch.setChecked(PhoneWatch.isOn(app));
+        binding.debugPhoneWatch.setOnCheckedChangeListener((b, on) -> CareLoopApp.io(() -> {
+            String problem = PhoneWatch.set(app, on);
+            if (problem != null) say(problem);
+        }));
         binding.debugLocal.setOnClickListener(v -> CareLoopApp.io(() ->
                 say(getString(R.string.debug_local_done, SyncEngine.runLocal(app)))));
         binding.debugSync.setOnClickListener(v -> WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, true, true));
         FakeServer fake = ApiProvider.fake(app);
+        // The movement prompt now, whatever the hour, and today's random times (works with the real Backend too).
+        MaterialButton prompt = new MaterialButton(requireContext(), null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        prompt.setText(R.string.debug_prompt_now);
+        prompt.setOnClickListener(v -> CareLoopApp.io(() -> {
+            com.careloop.patient.core.plan.CarePlan plan = com.careloop.patient.data.LocalStore.get(app).carePlan();
+            if (com.careloop.patient.checkin.QuickCheckIns.of(plan) == null) {
+                say(getString(R.string.debug_prompt_none));
+                return;
+            }
+            com.careloop.patient.notify.Notifications.showQuickCheckIn(app,
+                    com.careloop.patient.checkin.QuickCheckIns.hourNow(),
+                    com.careloop.patient.core.pack.CheckInResponse.TRIGGER_PROMPT);
+            StringBuilder times = new StringBuilder();
+            for (java.time.LocalTime t : com.careloop.patient.checkin.QuickCheckIns.promptTimes(app, plan, java.time.LocalDate.now())) {
+                if (times.length() > 0) times.append(", ");
+                times.append(Format.time(t));
+            }
+            say(getString(R.string.debug_prompt_times, times));
+        }));
+        binding.debugSimList.addView(prompt, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         for (Object[] sim : SIMS) {
             MaterialButton b = new MaterialButton(requireContext(), null,
                     com.google.android.material.R.attr.materialButtonOutlinedStyle);
@@ -127,18 +142,6 @@ public class DebugToolsFragment extends Fragment {
         CareLoopApp.io(() -> {
             say(DemoSeeder.seed(app));
             WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, false, false);
-        });
-    }
-
-    private void replay(boolean toHealthConnect) {
-        Context app = requireContext().getApplicationContext();
-        binding.debugReplay.setEnabled(false);
-        CareLoopApp.io(() -> {
-            say(Replay.run(app, toHealthConnect));
-            CareLoopApp.notifyChanged();
-            CareLoopApp.main(() -> {
-                if (binding != null) binding.debugReplay.setEnabled(true);
-            });
         });
     }
 

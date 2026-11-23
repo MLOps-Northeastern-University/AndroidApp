@@ -12,6 +12,10 @@ public final class CheckInResponse {
     public static final String TRIGGER_DAILY = "daily";
     public static final String TRIGGER_CARE_TEAM = "care_team_request";
     public static final String TRIGGER_PATIENT = "patient";
+    /** One of the few random movement prompts a day (see PromptTimes). */
+    public static final String TRIGGER_PROMPT = "random_prompt";
+    /** Asked right after the patient logged a dose. */
+    public static final String TRIGGER_AFTER_DOSE = "after_dose";
 
     public static final int MAX_PER_CALL = 1;
 
@@ -26,13 +30,26 @@ public final class CheckInResponse {
      */
     public static JSONObject item(String clientId, Pack pack, Instant answeredAt, String trigger, Answers answers)
             throws JSONException {
-        if (!TRIGGER_DAILY.equals(trigger) && !TRIGGER_CARE_TEAM.equals(trigger) && !TRIGGER_PATIENT.equals(trigger)) {
+        return item(clientId, pack, answeredAt, trigger, answers, Pack.lastFullHour(answeredAt));
+    }
+
+    /**
+     * The same, about a named hour: a prompt asked about 2 to 3 pm and was answered at 4:10, so the answers are
+     * still about 2 to 3 pm. The hour may not be after the answer.
+     */
+    public static JSONObject item(String clientId, Pack pack, Instant answeredAt, String trigger, Answers answers,
+                                  Instant hour) throws JSONException {
+        if (!TRIGGER_DAILY.equals(trigger) && !TRIGGER_CARE_TEAM.equals(trigger) && !TRIGGER_PATIENT.equals(trigger)
+                && !TRIGGER_PROMPT.equals(trigger) && !TRIGGER_AFTER_DOSE.equals(trigger)) {
             throw new IllegalArgumentException("unknown trigger");
         }
         JSONObject o = new JSONObject();
         o.put("condition", pack.id);
         o.put("answered_at", Js.iso(answeredAt));
-        if (pack.asksAboutOneHour()) o.put("period_start", Js.iso(Pack.lastFullHour(answeredAt)));
+        if (pack.asksAboutOneHour()) {
+            if (hour == null || hour.isAfter(answeredAt)) throw new IllegalArgumentException("hour after the answer");
+            o.put("period_start", Js.iso(hour.truncatedTo(java.time.temporal.ChronoUnit.HOURS)));
+        }
         o.put("answers", answers.toJson(pack));
         o.put("client_id", clientId);
         o.put("pack_version", pack.version);

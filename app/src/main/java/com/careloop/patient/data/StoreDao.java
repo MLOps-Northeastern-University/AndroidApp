@@ -47,6 +47,9 @@ public interface StoreDao {
     @Query("SELECT COUNT(*) FROM messages WHERE read = 0") int unreadCount();
     @Query("UPDATE messages SET read = 1 WHERE id = :id") void markRead(String id);
     @Query("UPDATE messages SET read = 1") void markAllRead();
+    @Query("DELETE FROM messages WHERE id = :id") void deleteMessage(String id);
+    @Insert(onConflict = OnConflictStrategy.REPLACE) void putMessage(MessageRow r);
+    @Query("SELECT * FROM messages WHERE id = :id") MessageRow message(String id);
 
     // requests
     @Insert(onConflict = OnConflictStrategy.REPLACE) void putRequest(RequestRow r);

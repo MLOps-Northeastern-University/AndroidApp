@@ -2,8 +2,11 @@
     <style name="ShapeAppearance.CareLoop.Hero" parent=""><item name="cornerFamily">rounded</item><item name="cornerSize">28dp</item></style>
     <style name="ShapeAppearance.CareLoop.Card" parent=""><item name="cornerFamily">rounded</item><item name="cornerSize">20dp</item></style>
 
+    <!-- As in Careportal: a white card (dark: the card colour) with a thin border, on the tinted page. -->
     <style name="Widget.CareLoop.Card" parent="Widget.Material3.CardView.Outlined">
         <item name="shapeAppearance">@style/ShapeAppearance.CareLoop.Card</item>
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainerLowest</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
         <item name="android:layout_marginTop">12dp</item>
     </style>
     <style name="Widget.CareLoop.Card.Filled" parent="Widget.Material3.CardView.Filled">

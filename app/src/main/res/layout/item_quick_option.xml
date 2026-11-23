@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One answer in the movement check-in: full width and tall, easy to hit with a tremor. -->
+<com.google.android.material.button.MaterialButton xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.Material3.Button.TonalButton"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="8dp"
+    android:gravity="start|center_vertical"
+    android:minHeight="56dp"
+    android:paddingStart="20dp"
+    android:paddingEnd="20dp"
+    android:textAppearance="?attr/textAppearanceBodyLarge" />

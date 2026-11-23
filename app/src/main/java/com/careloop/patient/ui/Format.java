@@ -22,8 +22,17 @@ public final class Format {
 
     /** Who prescribed: the prescription's doctor, else the care team's, else null (the Backend sends neither yet). */
     public static String prescriber(CarePlan plan) {
-        if (plan.prescription.prescribedBy != null && !plan.prescription.prescribedBy.isEmpty()) return plan.prescription.prescribedBy;
+        String by = plan.prescription.prescribedBy;
+        if (by != null && !by.isEmpty() && !isAccountId(by)) return by;
         return plan.careTeam.doctor.isEmpty() ? null : plan.careTeam.doctor;
+    }
+
+    /**
+     * The Backend sends who prescribed as the staff account (a Firebase uid, an email, or dev-staff:email on a
+     * laptop), not a name: those read as "your care team" instead.
+     */
+    private static boolean isAccountId(String s) {
+        return s.contains("@") || s.contains(":") || (!s.contains(" ") && s.length() >= 20);
     }
 
     public static String metric(Context ctx, String metric) {
@@ -54,6 +63,14 @@ public final class Format {
     /** "8:00 AM" in the phone's style. */
     public static String time(LocalTime t) {
         return t.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()));
+    }
+
+    /** "2 PM and 3 PM" (or "14:00 and 15:00"): the hour that starts at {@code hour}, in the phone's zone and style. */
+    public static String hourSpan(Context ctx, Instant hour) {
+        DateTimeFormatter f = DateTimeFormatter.ofPattern(android.text.format.DateFormat.is24HourFormat(ctx) ? "HH:mm" : "h a",
+                Locale.getDefault());
+        java.time.ZonedDateTime start = hour.atZone(ZoneId.systemDefault());
+        return ctx.getString(R.string.quick_hour_span, start.format(f), start.plusHours(1).format(f));
     }
 
     /** "Sat, Nov 14, 3:30 PM" for an instant in the phone's zone. */

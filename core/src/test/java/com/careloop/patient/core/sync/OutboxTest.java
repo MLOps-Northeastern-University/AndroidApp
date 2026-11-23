@@ -10,13 +10,15 @@ import java.util.List;
 
 public class OutboxTest {
     @Test public void contractLimitsAndOrder() {
-        assertEquals(Arrays.asList("reading", "prediction", "response", "dose", "request", "watch_chunk"), Outbox.SEND_ORDER);
+        assertEquals(Arrays.asList("reading", "prediction", "response", "dose", "request", "message", "watch_chunk"),
+                Outbox.SEND_ORDER);   // what the patient writes goes before the big watch chunks
         assertEquals(1, Outbox.maxPerCall(Outbox.WATCH));
         assertEquals(500, Outbox.maxPerCall(Outbox.READING));
         assertEquals(500, Outbox.maxPerCall(Outbox.PREDICTION));
         assertEquals(1, Outbox.maxPerCall(Outbox.RESPONSE));   // the Backend takes one response per call
         assertEquals(200, Outbox.maxPerCall(Outbox.DOSE));
         assertEquals(1, Outbox.maxPerCall(Outbox.REQUEST));
+        assertEquals(1, Outbox.maxPerCall(Outbox.MESSAGE));
         assertEquals("readings", Outbox.bodyKey(Outbox.READING));
     }
 

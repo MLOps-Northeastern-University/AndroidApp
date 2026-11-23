@@ -133,16 +133,29 @@ public class BackendContractTest {
         assertEquals("{\"x\":1,\"y\":[true,null,{\"a\":\"t\",\"b\":2}]}", Js.canonical(a));
     }
 
-    @Test public void onlyTakenDosesAreSent() throws Exception {
+    @Test public void takenSkippedAndUndoneDosesAreSentMissedOnesStay() throws Exception {
         Dose d = new Dose(4, "med_a", LocalDate.of(2026, 11, 14), LocalTime.of(8, 0), Instant.parse("2026-11-14T13:00:00Z"));
         JSONObject taken = d.toJson(Dose.TAKEN, Instant.parse("2026-11-14T13:07:00Z"));
         JSONObject skipped = d.toJson(Dose.SKIPPED, Instant.parse("2026-11-14T13:07:00Z"));
+        JSONObject missed = d.toJson(Dose.MISSED, Instant.parse("2026-11-14T16:00:00Z"));
+        JSONObject undone = d.toJson(Dose.UNDONE, Instant.parse("2026-11-14T13:09:00Z"));
         assertEquals("2026-11-14T13:07:00Z", taken.getString("taken_at"));
         assertFalse(skipped.has("taken_at"));
-        JSONObject body = Uploads.body(Outbox.DOSE, new JSONArray().put(skipped).put(taken));
-        assertEquals(1, body.getJSONArray("doses").length());
-        assertEquals("taken", body.getJSONArray("doses").getJSONObject(0).getString("status"));
-        assertNull(Uploads.body(Outbox.DOSE, new JSONArray().put(skipped)));
+        assertFalse(undone.has("taken_at"));
+        JSONObject body = Uploads.body(Outbox.DOSE, new JSONArray().put(skipped).put(taken).put(missed).put(undone));
+        JSONArray sent = body.getJSONArray("doses");
+        assertEquals(3, sent.length());
+        assertEquals("skipped", sent.getJSONObject(0).getString("status"));
+        assertEquals("undone", sent.getJSONObject(2).getString("status"));
+        assertNull(Uploads.body(Outbox.DOSE, new JSONArray().put(missed)));
+    }
+
+    @Test public void aDoseLoggedLateSendsWhenItWasTaken() throws Exception {
+        Dose d = new Dose(4, "med_a", LocalDate.of(2026, 11, 14), LocalTime.of(8, 0), Instant.parse("2026-11-14T13:00:00Z"));
+        JSONObject late = d.toJson(Dose.TAKEN, Instant.parse("2026-11-14T14:30:00Z"), Instant.parse("2026-11-14T13:00:00Z"));
+        assertEquals("2026-11-14T13:00:00Z", late.getString("taken_at"));
+        assertEquals("2026-11-14T14:30:00Z", late.getString("recorded_at"));
+        assertEquals("2026-11-14T13:00:00Z", late.getString("scheduled_for"));
     }
 
     @Test public void aResponseGoesAloneAndReadingsInAList() throws Exception {

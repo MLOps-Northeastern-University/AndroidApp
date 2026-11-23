@@ -42,12 +42,17 @@ public class CareLoopApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        com.careloop.patient.ui.Appearance.apply(Prefs.get(this).theme());   // before any screen is drawn
         PushSetup.init(this);
         Notifications.createChannels(this);
         LabPdfFragment.deleteAll(this);   // a report left open when the process died
         FakeServer fake = ApiProvider.isFake() ? ApiProvider.fake(this) : null;
         if (fake != null) fake.setPushSink(type -> PushHandler.handle(this, type));
         Prefs p = Prefs.get(this);
+        // An enrolled phone asks for its push token at every start: one enrolled before push was on gets one,
+        // and a changed token is sent at the next sync (saveToken skips one the Backend has).
+        if (p.isEnrolled() && !p.isEnded()) PushSetup.start(this);
+        io(() -> com.careloop.patient.debugtools.PhoneWatch.poke(this));   // debug builds' "phone as the watch"; release: nothing
         if (p.isEnrolled() && p.isOnboardingDone() && !p.isEnded()) {
             WorkScheduler.ensurePeriodic(this);   // UPDATE keeps the schedule when nothing changed
         }

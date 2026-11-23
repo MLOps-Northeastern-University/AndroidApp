@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The hidden field of CodeBoxesView, which takes the typing. -->
+    <item name="code_boxes_input" type="id" />
+</resources>

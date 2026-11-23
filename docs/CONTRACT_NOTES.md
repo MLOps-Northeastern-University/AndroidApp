@@ -4,25 +4,29 @@ How CareLoop implements the Mednova Android contract (version 1) and the team's 
 choice to the app, and how each acceptance item was checked. Read it with the contract, the GCP architecture
 page, and the Backend's OpenAPI spec.
 
-## The Backend (2026-10-25)
+## The Backend
 
-The team's Backend (repo `Backend`, branch `dhruv` @ `903c500`) has 5 of the 17 calls, in shapes that differ
-from the contract, and it signs patients in with Firebase. Three decisions, made on 2026-10-25:
+**Now (2026-11-23):** the Backend's `dev` branch has all 17 calls, `POST /v1/me/messages` for the chat, and
+`POST /v1/me/watch-chunks` for the watch. The care plan's care team now carries the clinic's name, phone, and
+hours (the Backend's `CLINIC_NAME`, `CLINIC_PHONE`, `CLINIC_HOURS`).
+
+**On 2026-10-25** the Backend (branch `dhruv` @ `903c500`) had 5 of the 17 calls, in shapes that differ from
+the contract, and it signed patients in with Firebase. Three decisions were made then, and still hold:
 
 | # | Decision | What the app does |
 |---|---|---|
 | D1 | Patients sign in with **Firebase Anonymous** sign-in and send Firebase ID tokens | `net/PatientAuth` signs in before enroll. The patient makes no account; the code is the only proof. The token store keeps, sealed, which Firebase user enrolled. Each call gets a fresh ID token (they last an hour). A 401 is tried once with a new token (`CareLoopApi.TokenRefresher`). Clean-up deletes the Firebase user. There is no patient token any more. |
-| D2 | **The Backend's shapes win** where it and the contract differ | `CareLoopApi` sends and reads the Backend's shapes for the 5 calls it has, and the contract's for the other 12. Fields the Backend does not read yet (`client_id`, `status`, `trigger`, and others) are sent as extras; FastAPI ignores them. |
+| D2 | **The Backend's shapes win** where it and the contract differ | `CareLoopApi` sends and reads the Backend's shapes for the 5 calls below. The other 12 were added to the Backend later and take the bodies the app already sent. Fields the Backend does not read are sent as extras; FastAPI ignores them. |
 | D3 | **Option C** stays the target; the server scores first, the phone model comes later | The model lifecycle stays as built. Feature spec 3 (the wrist) is in place, with a demo model; MLModel has no single-wrist model yet. |
 
 | Call | The Backend | How the app adapts |
 |---|---|---|
 | 1 POST /v1/enroll | `{code}` with the Firebase ID token; answers `{patient_name, conditions, monitoring_days}` | `sync/Enrollment`: sign in, enroll, then fetch the plan (the answer holds none). 409 "already linked" means this sign-in enrolled before: the app goes on with the plan. |
-| 2 GET /v1/me/care-plan | Its own shape, no ETag, no versions or dates | `core/plan/BackendPlan` turns it into the plan the app keeps. Versions come from the content, dates from `enrolled_at` and `monitoring_days`, the care team from the first entry of its list (empty for now). An unchanged plan has the same version, so the sync skips it. |
+| 2 GET /v1/me/care-plan | Its own shape, no ETag, no versions or dates | `core/plan/BackendPlan` turns it into the plan the app keeps. Versions come from the content, dates from `enrolled_at` and `monitoring_days`, the care team from the first entry of its list, with the clinic's name, phone, and hours. An unchanged plan has the same version, so the sync skips it. |
 | 4 POST /v1/me/push-token | `{push_token}` | Sends `push_token` (and `platform`). |
 | 6 POST /v1/me/responses | One condition's answers per call: `{condition, answered_at, answers}`, answers `int` or `bool` | One response per call. `condition` is the pack id. |
-| 7 POST /v1/me/doses | `{doses: [{medicine_id, taken_at}]}`, a dose is only ever taken | Sends taken doses only, with `taken_at`. A skipped or missed dose stays on the phone (its history) and is not sent. |
-| 3, 5, 8 to 17 | Not there yet: FastAPI answers 404 "Not Found" | The app keeps the calls. A 404 drops the call's items, as for any 4xx; a request shows as not sent. |
+| 7 POST /v1/me/doses | `{doses: [...]}`, one per `client_id`, the latest kept | Sends taken, skipped, and undone doses (`core/api/Uploads`). A missed dose is only the absence of one, so it stays on the phone (its history) and is not sent. |
+| 3, 5, 8 to 17 | Added since; on `dev` now | Before they were there, a 404 dropped the call's items, as for any 4xx. That rule stays for any call a server lacks. |
 
 Errors: the Backend sends FastAPI's `{"detail": "..."}` with no codes. `core/api/ApiError` maps its known
 messages to the contract's codes. A 403 "not linked" is `NOT_ENROLLED` (enroll again), a 403 "monitoring has
@@ -39,7 +43,6 @@ app's exact bodies for enroll, the care plan, the push token, a Parkinson's chec
 succeed, and the error messages the app maps (401, 400, 409, 403, 404, 422) are the ones it sends. The care plan
 it answered is the fixture `care_plan_response_live.json`.
 
-What the Backend still owes the app is listed in the Project folder's `ANDROID_APP_PLAN.md`.
 
 ## The 17 endpoints
 
@@ -52,25 +55,27 @@ error table.
 |---|---|---|---|
 | 1 | POST /v1/enroll | `sync/Enrollment`, from `ui/onboarding/EnrollViewModel` | yes |
 | 2 | GET /v1/me/care-plan | `sync/SyncEngine.fetchCarePlan` | yes, no ETag |
-| 3 | PATCH /v1/me/profile | `profile/Profile.save` (only the changed fields) | not yet |
+| 3 | PATCH /v1/me/profile | `profile/Profile.save` (only the changed fields) | yes |
 | 4 | POST /v1/me/push-token | `sync/SyncEngine.sendPushToken`, queued by `push/PushSetup` | yes |
-| 5 | POST /v1/me/readings | outbox type `reading` | not yet |
+| 5 | POST /v1/me/readings | outbox type `reading` | yes |
 | 6 | POST /v1/me/responses | outbox type `response`, one per call | yes |
-| 7 | POST /v1/me/doses | outbox type `dose`, taken doses only | yes |
-| 8 | GET /v1/me/messages?after= | `SyncEngine.fetchMessagesAndRequests`, up to 5 pages per sync | not yet |
-| 9 | POST /v1/me/requests | outbox type `request`, one per call | not yet |
-| 10 | GET /v1/me/requests | `SyncEngine.fetchMessagesAndRequests` | not yet |
-| 11 | GET /v1/me/labs | `SyncEngine.fetchLabs`, after `lab_added` or when Lab results opens | not yet |
-| 12 | GET /v1/me/labs/{id}/file | `ui/care/LabPdfFragment` | not yet |
-| 13 | POST /v1/me/stop-sharing | `ui/you/YouViewModel.stopSharing`, retried once by `sync/StopRetryWorker` | not yet |
-| 14 | GET /v1/me/models | `model/ModelManager.check`, with ETag | not yet |
-| 15 | GET /v1/me/models/{id}/file | `ModelManager.download` | not yet |
-| 16 | POST /v1/me/models/status | `ModelManager.report` | not yet |
-| 17 | POST /v1/me/predictions | outbox type `prediction` | not yet |
+| 7 | POST /v1/me/doses | outbox type `dose`: taken, skipped, and undone | yes |
+| 8 | GET /v1/me/messages?after= | `SyncEngine.fetchMessagesAndRequests`, up to 5 pages per sync | yes |
+| 9 | POST /v1/me/requests | outbox type `request`, one per call | yes |
+| 10 | GET /v1/me/requests | `SyncEngine.fetchMessagesAndRequests` | yes |
+| 11 | GET /v1/me/labs | `SyncEngine.fetchLabs`, after `lab_added` or when Lab results opens | yes |
+| 12 | GET /v1/me/labs/{id}/file | `ui/care/LabPdfFragment` | yes |
+| 13 | POST /v1/me/stop-sharing | `ui/you/YouViewModel.stopSharing`, retried once by `sync/StopRetryWorker` | yes |
+| 14 | GET /v1/me/models | `model/ModelManager.check`, with ETag | yes |
+| 15 | GET /v1/me/models/{id}/file | `ModelManager.download` | yes |
+| 16 | POST /v1/me/models/status | `ModelManager.report` | yes |
+| 17 | POST /v1/me/predictions | outbox type `prediction` | yes |
+| - | POST /v1/me/messages | the chat: the patient writes to the care team (not in the contract) | yes |
+| - | POST /v1/me/watch-chunks | the watch upload (not in the contract; see "The watch") | yes |
 
 Every body is a test fixture in `core/src/test/resources/contract/`: the Backend's examples for the 5 calls it
-has, the contract's for the others (see the folder's README). The core tests check that the app builds the
-same JSON and reads the examples.
+had first, the contract's for the others (see the folder's README). The core tests check that the app builds
+the same JSON and reads the examples.
 
 ## One sync
 
@@ -137,7 +142,7 @@ a network error, 500, or 503, a network-constrained one-time sync is queued with
    anonymous Firebase user, so the patient needs a new code from the clinic.
 10. **Stop sharing that fails.** Local data and the Firebase user are deleted at once. The ID token last used
     is kept under a second Keystore key for one more try when there is a network (it is good for up to an
-    hour), then deleted. The Backend has no stop-sharing call yet.
+    hour), then deleted.
 11. **Model status reports** that cannot be sent wait in `sync_state` and go first at the next check.
 12. **A wrong file size is reported as `SHA_MISMATCH`.** The contract has no size reason code.
 13. **Native crashes.** A model that crashes the process inside LiteRT is marked `LOAD_FAILED` on the next
@@ -181,11 +186,10 @@ for, and "Your readings" lists the last 8 days (the newest 300 of a kind). Value
 **Snooze.** A dose reminder can be pushed back 10 minutes. It has its own alarm kind, so the 15-minute refresh
 of the dose alarms keeps it.
 
-**Synthetic week replay** (debug builds). `tools/make_replay.py` writes eight days of synthetic data
-(simglucose blood sugar; modelled sleep, heart rate, steps, blood pressure, and weight). By default Demo tools
-replays it straight into the app's store and outbox, so the phone's Health Connect is untouched; the model and
-the safety rules run on it as usual. Writing it to Health Connect instead is a switch, meant for the emulator,
-because Health Connect is shared: other apps with read access can see those records until they are removed.
+**Phone as the watch** (debug builds). For a demo without a Wear OS watch, Demo tools can record the phone's
+own accelerometer the way the watch app does: the plan's rate and hours, the same ChunkBuilder, a foreground
+service of the health type, and chunks saved as the watch's are. The chunks carry nothing that says they came from
+the phone, so the Backend scores them as wrist data: strap the phone to the wrist.
 
 ## Pack fields the app reads
 
@@ -208,7 +212,8 @@ The architecture page shows the pack shape but not every field. The app reads:
 
 ## Feature spec 2
 
-The app supports feature spec 2 only (`core/model/Features.java`):
+Feature spec 2 belongs to the DEMO-CARE patient (type 2 diabetes and hypertension). That pack stays in the code
+for the tests, but it is no longer part of the demo. Feature spec 2 (`core/model/Features.java`):
 
 | Input | Meaning | When it is missing |
 |---|---|---|
@@ -221,24 +226,22 @@ The app supports feature spec 2 only (`core/model/Features.java`):
 ## The demo server
 
 `net/FakeServer.java` answers in-process, so the app runs with no backend. It is the default API mode
-(`careloopApiMode=fake`). For the 5 calls the Backend has, it answers as the Backend does: its shapes, its
-FastAPI `{"detail": ...}` errors, and its sign-in checks (a token from its stand-in for Firebase Anonymous
-sign-in; 401 without one, 403 when not linked or ended, 409 when the sign-in already enrolled). For the other
-12 it answers as the contract says.
+(`careloopApiMode=fake`). It answers as the Backend does: its shapes, its FastAPI `{"detail": ...}` errors,
+and its sign-in checks (a token from its stand-in for Firebase Anonymous sign-in; 401 without one, 403 when
+not linked or ended, 409 when the sign-in already enrolled).
 
-- Code `DEMO-PARK` (the default demo) enrolls a Parkinson's patient with the Backend's pack, unchanged
-  (`assets/demo/packs/parkinsons.json`), and Levodopa/Carbidopa four times a day. Code `DEMO-CARE` enrolls a
-  patient with the type 2 diabetes and hypertension packs. Both can be used again, for demos. Codes are 8 to
-  12 characters, as the Backend takes them.
+- Code `DEMO-PARK` (the demo) enrolls a Parkinson's patient with the Backend's pack, unchanged
+  (`assets/demo/packs/parkinsons.json`), and Levodopa/Carbidopa four times a day. It can be used again. Codes
+  are 8 to 12 characters, as the Backend takes them. (`DEMO-CARE`, the diabetes patient, still enrolls when
+  typed; the instrumented tests use it.)
 - Like the Backend, a prescription change gives every medicine a new id, and a dose of a medicine that is not
   the patient's is a 422.
 - It checks readings the way the contract lists (unknown metric, wrong unit, more than 10 minutes in the
   future, outside the window, out of range) and rejects them with those codes.
-- A blood sugar above 250 makes it send a nudge message, as the server's own rules would.
 - The demo care team answers each request 2 minutes after it arrives (a call back, or a booked appointment
   added to the care plan), with a message and a push.
-- It assigns `diabetes-spike-v1` at enroll for DEMO-CARE. The demo tools roll out v2, roll back, or send a bad
-  file. There is no Parkinson's model, so DEMO-PARK has none.
+- It assigns the Parkinson's demo model v1 at enroll (feature spec 3, made-up weights). The demo tools roll
+  out v2, roll back, or send a bad file (v3, whose sha256 does not match).
 - It counts what it received but does not keep the values. Stop sharing deletes the patient and keeps only a
   hash of the old sign-in, so that sign-in now gets 403 "Monitoring for this account has ended".
 
@@ -250,10 +253,12 @@ To use a real API instead:
 
 The Backend checks Firebase ID tokens, so http mode also needs the four `careloopFirebase*` properties of the
 same Firebase project the Backend uses, with **Anonymous** sign-in turned on in that project (Firebase console >
-Authentication > Sign-in method). Without them, enroll stops with "something went wrong".
+Authentication > Sign-in method). Without them, enroll stops with "something went wrong". A local Backend with
+`DEV_AUTH` on takes `-PcareloopDevAuth=true` instead.
 
-On a phone over USB, use `http://127.0.0.1:8000` with `adb reverse tcp:8000 tcp:8000`. Only debug builds
-allow plain HTTP, and only to those local hosts.
+On a phone over USB, use `http://127.0.0.1:8000` with `adb reverse tcp:8000 tcp:8000`, and all three flags
+(`careloopApiMode`, `careloopApiBaseUrl`, `careloopDevAuth`). Only debug builds allow plain HTTP, and only to
+those local hosts.
 
 ## The watch (2026-10-25)
 
@@ -265,12 +270,12 @@ Decisions D4 to D8 for the Parkinson's watch path:
 | D5 | What the COPS data has, changeable by the plan | 100 Hz, g, 10-minute chunks on wall-clock boundaries, 06:00 to 23:00, the most affected wrist. The care plan's `settings.watch` (`rate_hz`, `chunk_minutes`, `from`, `to`, `wrist`) overrides each one; a value out of range keeps the default. |
 | D6 | Wear OS, plus a phone-only test path | The `wear` module; the demo tools make synthetic watch data or record the phone's accelerometer. |
 | D7 | The pack's Health Connect metrics: steps, sleep, resting heart rate | The pack stays the Backend's copy. `CarePlan.metrics()` maps `sleep_minutes` to sleep and leaves out `tremor_minutes` and `dyskinesia_minutes` (model outputs); those two say that the plan uses the watch. |
-| D8 | Patient self-report as labels: not now | No ON/OFF check-ins at dose times. |
+| D8 | Patient self-report as labels: not on 2026-10-25; since 2026-11, a quick movement check-in | "How was your movement?" about the last full hour (Stiff or slow, Good, Extra movement, I was asleep), on Today, after a dose is marked taken, and at a few random prompts a day (`checkin/QuickCheckIns`). |
 
 Wear time has no temperature sensor on a watch app, so a chunk is not worn when over 95% of its seconds are
 still (the pipeline's `nonwear_min_still_fraction`). The server can apply the full rule to the raw samples.
 
-The upload, a call the Backend does not have yet (proposed for it):
+The upload (proposed by the app on 2026-10-25; the Backend's `dev` has it now):
 
 ```
 POST /v1/me/watch-chunks
@@ -291,12 +296,12 @@ four signals (`tools/make_golden_features.py`).
 
 ## Tests
 
-- `core` unit tests (122): every contract example body as a fixture, the Backend's shapes (a live care plan),
+- `core` unit tests (143): every contract example body as a fixture, the Backend's shapes (a live care plan),
   the watch (chunk format, resampling, wear time, settings, recording hours), the wrist features against MLModel, the demo packs (every safety rule parses),
   the safety rule evaluator, answers,
   doses and prescription changes, readings and buckets, the outbox rules, the model checks and decisions,
   the data check, and the Today summaries.
-- Instrumented tests on an emulator (51), with the demo server (and one with a local HTTP server, which checks that PATCH works on Android):
+- Instrumented tests on an emulator (52), with the demo server (and one with a local HTTP server, which checks that PATCH works on Android):
   - the API client: the contract headers on every call, 304, reject codes, 413, the 401s, 422, message paging
     with after, lab files (a PDF, or 404 when there is none), repeated
     requests, and the model file's sha256
@@ -314,8 +319,8 @@ four signals (`tools/make_golden_features.py`).
   - check-ins (one response per pack, safety rules most urgent first), missed doses, snooze, and an Espresso
     walk through the start of onboarding, that a refresh keeps an alarm still waiting in its window, and that a
     model which crashed while loading is marked failed and the previous one restored
-- App JVM tests (3): the real HTTP transport against a local socket server: what it sends, 200 with an ETag,
-  304 and 204 with no body, and an error body with Retry-After.
+- App JVM tests (8), among them the real HTTP transport against a local socket server: what it sends, 200 with
+  an ETag, 304 and 204 with no body, and an error body with Retry-After.
 - `tools/check_contract.py`: static checks for the rules a compiler cannot see.
 - CI runs the unit tests, lint, the debug, release, and staging builds, the watch app's lint and builds, and the
   checks on every push and pull request.

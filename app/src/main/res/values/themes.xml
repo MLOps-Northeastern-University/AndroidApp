@@ -39,4 +39,11 @@
         <item name="textAppearanceLabelMedium">@style/TextAppearance.CareLoop.LabelMedium</item>
         <item name="textAppearanceLabelSmall">@style/TextAppearance.CareLoop.LabelSmall</item>
     </style>
+
+    <!-- The logo's tile: brand green with white on it, the same in light and dark (Careportal's brand-tile).
+         For the day card, so the brightest thing on a dark screen isn't a block of light green. -->
+    <style name="ThemeOverlay.CareLoop.BrandTile" parent="">
+        <item name="colorPrimary">@color/brand_tile</item>
+        <item name="colorOnPrimary">#FFFFFFFF</item>
+    </style>
 </resources>

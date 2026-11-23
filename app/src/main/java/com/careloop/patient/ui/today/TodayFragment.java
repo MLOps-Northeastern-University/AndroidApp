@@ -46,6 +46,10 @@ import com.careloop.patient.readings.ManualReadings;
 import com.careloop.patient.sync.WorkScheduler;
 import com.careloop.patient.ui.Format;
 import com.careloop.patient.ui.Links;
+import com.careloop.patient.ui.checkin.QuickCheckInPanel;
+import com.careloop.patient.ui.help.HelpFragment;
+import com.careloop.patient.core.pack.CheckInResponse;
+import com.careloop.patient.core.pack.SafetyRule;
 
 import java.text.NumberFormat;
 import java.time.LocalDate;
@@ -57,6 +61,7 @@ import java.util.List;
 public class TodayFragment extends Fragment {
     private FragmentTodayBinding binding;
     private TodayViewModel vm;
+    private QuickCheckInPanel quick;
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -108,8 +113,10 @@ public class TodayFragment extends Fragment {
         if (binding == null || s == null || s.plan == null) return;
         CarePlan plan = s.plan;
         int hour = LocalTime.now().getHour();
+        // Late at night and before dawn, just "Hello": "Good evening" at 2 AM reads wrong, "Good night" like goodbye.
         int hello = hour >= 5 && hour < 12 ? R.string.today_morning
-                : hour >= 12 && hour < 18 ? R.string.today_afternoon : R.string.today_evening;
+                : hour >= 12 && hour < 18 ? R.string.today_afternoon
+                : hour >= 18 && hour < 22 ? R.string.today_evening : R.string.today_hello;
         binding.todayHello.setText(getString(hello, plan.patient.displayName()));
 
         StringBuilder synced = new StringBuilder();
@@ -124,6 +131,7 @@ public class TodayFragment extends Fragment {
         renderCheckIn(s);
         renderAppointment(s);
         binding.addReading.setVisibility(ManualReadings.offered(plan) ? View.VISIBLE : View.GONE);
+        renderQuick(s);
         renderLatest(s.latest);
         renderSleep(s.sleep);
         renderDay(s.plan, s.day);
@@ -153,17 +161,20 @@ public class TodayFragment extends Fragment {
             binding.windowLeft.setText(left <= 0 ? getString(R.string.window_last_day) : getResources().getQuantityString(R.plurals.window_left, left, left));
             binding.windowTicks.setWindow(length, day);
         }
-        binding.windowWith.setText(getString(R.string.window_with, plan.careTeam.doctor, Format.shortDate(m.endDate)));
+        String doctor = plan.careTeam.doctor;
+        binding.windowWith.setText(doctor == null || doctor.trim().isEmpty()
+                ? getString(R.string.window_with_team, Format.shortDate(m.endDate))   // the Backend sends no care team yet
+                : getString(R.string.window_with, doctor, Format.shortDate(m.endDate)));
     }
 
-    /** Pending doses first (the next three), or "All done" once every dose today is marked. */
+    /** The next pending dose only, so Today says what to do now; the rest are on Medicines. "All done" once every dose today is marked. */
     private void renderMedicines(TodayViewModel.State s) {
         binding.todayMedsChanged.getRoot().setVisibility(s.medicinesChanged ? View.VISIBLE : View.GONE);
         binding.todayMedsCard.setVisibility(s.dosesToday.isEmpty() ? View.GONE : View.VISIBLE);
         binding.todayMedsList.removeAllViews();
         int shown = 0;
         for (LocalStore.DoseEntry e : s.dosesToday) {
-            if (!e.isPending() || shown == 3) continue;
+            if (!e.isPending() || shown == 1) continue;
             ItemDoseBinding row = ItemDoseBinding.inflate(getLayoutInflater(), binding.todayMedsList, true);
             DoseRows.bind(row, e, s.plan.prescription.medicine(e.dose.medicineId));
             shown++;
@@ -184,6 +195,36 @@ public class TodayFragment extends Fragment {
         else if (s.checkInTime != null) binding.checkinText.setText(getString(R.string.today_checkin_at, Format.time(s.checkInTime)));
         else binding.checkinText.setText(R.string.today_checkin_any);
         binding.checkinNow.setVisibility(hasQuestions && !s.checkInDone ? View.VISIBLE : View.GONE);
+    }
+
+    /**
+     * The movement check-in about the last full hour. Made again when the hour moves on; left alone on any other
+     * refresh, so a sync mid-answer does not start it over. Told already: a thank-you until the next hour.
+     */
+    private void renderQuick(TodayViewModel.State s) {
+        boolean on = s.quick != null;
+        binding.quickCard.setVisibility(on ? View.VISIBLE : View.GONE);
+        // The daily check-in card is for the other packs; with the movement check-in it keeps only Add a reading.
+        binding.checkinTitle.setVisibility(on ? View.GONE : View.VISIBLE);
+        binding.checkinText.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (on) binding.checkinNow.setVisibility(View.GONE);
+        binding.checkinCard.setVisibility(on && binding.addReading.getVisibility() != View.VISIBLE ? View.GONE : View.VISIBLE);
+        if (!on) {
+            quick = null;
+            return;
+        }
+        boolean fresh = quick == null || !quick.hour.equals(s.quickHour);
+        if (fresh) quick = new QuickCheckInPanel(binding.quick, s.quick, s.quickHour, CheckInResponse.TRIGGER_PATIENT, this::quickSent);
+        if (s.quickAnswered) {
+            if (quick.step() != QuickCheckInPanel.STEP_DONE) quick.showDone(false);
+        } else if (fresh || quick.step() == QuickCheckInPanel.STEP_DONE) {
+            quick.start(null);
+        }
+    }
+
+    private void quickSent(List<SafetyRule> hits) {
+        if (hits.isEmpty() || !isAdded() || isStateSaved()) return;
+        NavHostFragment.findNavController(this).navigate(R.id.helpFragment, HelpFragment.args(hits.get(0).id));
     }
 
     /** The patient's own newest values, with when they were taken. No judgement of the numbers. */
@@ -381,6 +422,7 @@ public class TodayFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        quick = null;
         binding = null;
     }
 }

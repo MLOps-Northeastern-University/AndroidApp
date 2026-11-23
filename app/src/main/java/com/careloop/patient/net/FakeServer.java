@@ -39,6 +39,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -138,6 +139,7 @@ public final class FakeServer implements Transport {
                 case "POST /v1/me/doses": return doses(body(r));
                 case "POST " + WatchUpload.PATH: return watchChunk(body(r));
                 case "GET /v1/me/messages": return messages(query);
+                case "POST /v1/me/messages": return patientMessage(body(r));
                 case "POST /v1/me/requests": return createRequest(body(r));
                 case "GET /v1/me/requests": return requests();
                 case "GET /v1/me/labs": return ok(new JSONObject().put("labs", patient().getJSONArray("labs")));
@@ -305,14 +307,19 @@ public final class FakeServer implements Transport {
         JSONObject pack = packById(condition);
         if (pack == null) return detail(422, "This patient isn't monitored for that condition.");
         Map<String, String> types = new HashMap<>();
+        Map<String, List<String>> options = new HashMap<>();
         JSONArray qs = pack.getJSONObject("questionnaire").getJSONArray("questions");
-        for (int i = 0; i < qs.length(); i++) types.put(qs.getJSONObject(i).getString("id"), qs.getJSONObject(i).getString("type"));
+        for (int i = 0; i < qs.length(); i++) {
+            types.put(qs.getJSONObject(i).getString("id"), qs.getJSONObject(i).getString("type"));
+            options.put(qs.getJSONObject(i).getString("id"), Js.strings(qs.getJSONObject(i), "options"));
+        }
         for (Iterator<String> k = answers.keys(); k.hasNext(); ) {
             String id = k.next();
             Object v = answers.get(id);
             String type = types.get(id);
             if (type == null) return detail(422, "Unknown question: " + id);
-            // The Backend's own checks (app/packs.py). The demo packs' other types (choice, multi) pass as they are.
+            // The Backend's own checks (app/packs.py): a choice is one of its options. Multi answers pass as they are.
+            if ("choice".equals(type) && !options.get(id).contains(v)) return detail(422, id + " needs one of " + options.get(id));
             if ("yes_no".equals(type) && !(v instanceof Boolean)) return detail(422, id + " needs true or false");
             if ("scale_0_3".equals(type) && !(v instanceof Number && ((Number) v).doubleValue() == Math.rint(((Number) v).doubleValue())
                     && ((Number) v).intValue() >= 0 && ((Number) v).intValue() <= 3)) {
@@ -325,7 +332,10 @@ public final class FakeServer implements Transport {
                 .put("condition", condition).put("pack_version", pack.getInt("version"))));
     }
 
-    /** POST /v1/me/doses as the Backend takes it: medicines of this patient's prescription, and when taken. */
+    /**
+     * POST /v1/me/doses as the Backend takes it: medicines of this patient's prescription; taken (with taken_at),
+     * skipped, or undone (with its client_id). One dose per client_id, the latest; undone removes it.
+     */
     private Response doses(JSONObject body) throws JSONException {
         JSONArray items = body.optJSONArray("doses");
         if (items == null || items.length() == 0 || items.length() > Dose.MAX_PER_CALL) {
@@ -334,7 +344,16 @@ public final class FakeServer implements Transport {
         JSONArray known = patient().getJSONArray("medicine_ids");
         for (int i = 0; i < items.length(); i++) {
             JSONObject it = items.getJSONObject(i);
-            if (Js.instant(it, "taken_at") == null) return validation("taken_at", "Field required");
+            String status = it.has("status") ? Js.str(it, "status") : Dose.TAKEN;
+            if (!Dose.TAKEN.equals(status) && !Dose.SKIPPED.equals(status) && !Dose.UNDONE.equals(status)) {
+                return validation("status", "Input should be 'taken', 'skipped' or 'undone'");
+            }
+            if (Dose.TAKEN.equals(status) && Js.instant(it, "taken_at") == null) {
+                return validation("taken_at", "Value error, A taken dose needs taken_at.");
+            }
+            if (Dose.UNDONE.equals(status) && Js.str(it, "client_id") == null) {
+                return validation("client_id", "Value error, Undoing a dose needs the client_id it was sent with.");
+            }
             if (!contains(known, Js.str(it, "medicine_id"))) {
                 return detail(422, "One or more medicines aren't on this patient's prescription.");
             }
@@ -344,7 +363,9 @@ public final class FakeServer implements Transport {
         for (int i = 0; i < items.length(); i++) {
             JSONObject it = items.getJSONObject(i);
             String cid = Js.str(it, "client_id");
-            if (cid != null) latest.put(cid, Dose.TAKEN);   // the only status the Backend stores
+            String status = it.has("status") ? Js.str(it, "status") : Dose.TAKEN;
+            if (cid != null && Dose.UNDONE.equals(status)) latest.remove(cid);
+            else if (cid != null) latest.put(cid, status);
             count(Outbox.DOSE, cid);
         }
         save();
@@ -475,6 +496,32 @@ public final class FakeServer implements Transport {
             default:
                 return null;
         }
+    }
+
+    /** POST /v1/me/messages as the Backend takes it: the patient writes; the same client_id keeps the first copy. */
+    private Response patientMessage(JSONObject body) throws JSONException {
+        String clientId = Js.str(body, "client_id");
+        String text = Js.str(body, "body");
+        if (clientId == null || clientId.isEmpty()) return validation("client_id", "Field required");
+        if (text == null || text.trim().isEmpty() || text.length() > com.careloop.patient.core.api.Message.MAX_BODY) {
+            return validation("body", "String should have 1 to 1000 characters");
+        }
+        JSONArray all = patient().getJSONArray("messages");
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject m = all.getJSONObject(i);
+            if ("patient".equals(m.optString("sender")) && clientId.equals(m.optString("client_id"))) {
+                return new Response(200, Collections.emptyMap(), bytes(m));
+            }
+        }
+        JSONObject p = patient();
+        int n = p.optInt("next_message", 120) + 1;
+        p.put("next_message", n);
+        JSONObject m = new JSONObject().put("id", "msg_" + n).put("type", "patient").put("sender", "patient")
+                .put("client_id", clientId).put("created_at", Js.iso(Instant.now())).put("title", "")
+                .put("body", text.trim()).put("action", JSONObject.NULL);
+        all.put(m);
+        save();
+        return new Response(201, Collections.emptyMap(), bytes(m));
     }
 
     private Response messages(String query) throws JSONException {

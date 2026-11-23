@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
 }
@@ -17,8 +19,13 @@ android {
         val apiBaseUrl = (project.findProperty("careloopApiBaseUrl") as String?) ?: "https://api.careloop.invalid"
         buildConfigField("String", "API_MODE", "\"$apiMode\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
-        // Push is off until these are set (gradle.properties or -P). No google-services.json is needed.
-        fun prop(name: String) = (project.findProperty(name) as String?) ?: ""
+        // Push is off until these are set (-P, gradle.properties, or the git-ignored local.properties, where a
+        // laptop keeps its Firebase client settings). No google-services.json is needed in the build.
+        val laptopProps = Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) f.inputStream().use { load(it) }
+        }
+        fun prop(name: String) = (project.findProperty(name) as String?) ?: laptopProps.getProperty(name) ?: ""
         buildConfigField("String", "FIREBASE_APP_ID", "\"${prop("careloopFirebaseAppId")}\"")
         buildConfigField("String", "FIREBASE_API_KEY", "\"${prop("careloopFirebaseApiKey")}\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${prop("careloopFirebaseProjectId")}\"")

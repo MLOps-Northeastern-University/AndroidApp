@@ -26,8 +26,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The 17 calls of the Mednova Android contract, version 1, in the Backend's shapes where the Backend has the call
- * (enroll, care plan, push token, responses, doses) and in the contract's shapes for the others. Every call sends
+ * The 17 calls of the Mednova Android contract, version 1, in the Backend's shapes where it had the call first
+ * (enroll, care plan, push token, responses, doses) and in the contract's shapes for the others, which the Backend
+ * added later as they are. Every call sends
  * the contract headers. Errors come back as ApiException with the status and a contract code (mapped from the
  * Backend's messages by ApiError); the caller decides what to do with core.sync.CallOutcome. Nothing here logs a
  * body.
@@ -98,7 +99,7 @@ public final class CareLoopApi {
         }
     }
 
-    // 5, 6, 7, 17. Items the Backend does not store (skipped and missed doses) are not sent; with nothing left,
+    // 5, 6, 7, 17. Items the Backend does not store (missed doses: the absence of one) are not sent; with nothing left,
     // there is no call, and every item counts as accepted.
     public UploadResult upload(String token, String outboxType, JSONArray items) throws ApiException {
         String path;
@@ -118,7 +119,7 @@ public final class CareLoopApi {
         }
     }
 
-    // Not in the contract or the Backend yet: one wrist movement chunk (core/watch/WatchUpload has the shape).
+    // Not in the contract (the Backend has it): one wrist movement chunk (core/watch/WatchUpload has the shape).
     public UploadResult uploadWatchChunk(String token, JSONObject body) throws ApiException {
         return UploadResult.parse(json(call("POST", WatchUpload.PATH, token, body, null)));
     }
@@ -127,6 +128,11 @@ public final class CareLoopApi {
     public JSONObject getMessages(String token, String after) throws ApiException {
         String path = after == null ? "/v1/me/messages" : "/v1/me/messages?after=" + Uri.encode(after);
         return json(call("GET", path, token, null, null));
+    }
+
+    // The patient writes to the care team (POST /v1/me/messages). Returns the message as the server keeps it.
+    public JSONObject postMessage(String token, JSONObject body) throws ApiException {
+        return json(call("POST", "/v1/me/messages", token, body, null));
     }
 
     // 9

@@ -274,6 +274,7 @@ public final class SyncEngine {
                     continue;
                 }
                 sent += Outbox.REQUEST.equals(type) ? sendRequest(app, api, token, store, batch.get(0))
+                        : Outbox.MESSAGE.equals(type) ? sendMessage(app, api, token, store, batch.get(0))
                         : sendBatch(app, api, token, store, type, batch);
             }
         }
@@ -375,6 +376,60 @@ public final class SyncEngine {
             store.retryLater(id);
             throw stop(app, e);
         }
+    }
+
+    /**
+     * One message the patient wrote. Sent again with the same client_id, the server keeps it once. Refused (a 422:
+     * too long, or empty) it stays in the thread marked not sent, for the patient to change or take back.
+     */
+    private static int sendMessage(Context app, CareLoopApi api, String token, LocalStore store, LocalStore.Item it)
+            throws Stop {
+        List<LocalStore.Item> one = java.util.Collections.singletonList(it);
+        try {
+            JSONObject saved = api.postMessage(token, it.body);
+            store.messageSent(it.clientId, saved);
+            store.removeFromOutbox(one);
+            return 1;
+        } catch (ApiException e) {
+            if (e.outcome() == CallOutcome.DROP || e.outcome() == CallOutcome.SPLIT) {
+                store.removeFromOutbox(one);   // the local copy stays, shown as not sent
+                Log.w(Config.TAG, "message not sent: " + e.brief());
+                return 0;
+            }
+            store.retryLater(one);
+            throw stop(app, e);
+        }
+    }
+
+    /**
+     * For the chat: sends what the patient wrote, then fetches new messages, without a full sync. Returns what
+     * refreshMessages returns.
+     */
+    public static synchronized int sendAndRefreshMessages(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        Prefs prefs = Prefs.get(app);
+        if (!prefs.isEnrolled() || prefs.isEnded()) return NOT_ENROLLED;
+        String token = PatientAuth.token(app);
+        if (token == null) return PatientAuth.goneForGood(app) ? NOT_ENROLLED : RETRY;
+        if (prefs.apiNotBeforeMs() <= System.currentTimeMillis()) {
+            LocalStore store = LocalStore.get(app);
+            CareLoopApi api = ApiProvider.get(app);
+            try {
+                for (int i = 0; i < MAX_CALLS_PER_TYPE; i++) {
+                    List<LocalStore.Item> head = store.pending(Outbox.MESSAGE, 1);
+                    if (head.isEmpty()) break;
+                    sendMessage(app, api, token, store, head.get(0));
+                }
+            } catch (Stop s) {
+                if (s.outcome == WAIT && s.retryAfter > 0) {
+                    prefs.setApiNotBefore(Math.max(prefs.apiNotBeforeMs(), System.currentTimeMillis() + s.retryAfter * 1000));
+                }
+                if (s.outcome == ENDED || s.outcome == SIGNED_OUT) return s.outcome;
+                // Offline: the message waits in the outbox; the next sync sends it.
+                WorkScheduler.sendWhenOnline(app, 0);
+            }
+        }
+        return refreshMessages(app);
     }
 
     // ---- 4. Care plan

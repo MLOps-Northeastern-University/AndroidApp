@@ -22,6 +22,8 @@ import com.careloop.patient.core.plan.Appointment;
 import com.careloop.patient.core.plan.Medicine;
 import com.careloop.patient.ui.Format;
 import com.careloop.patient.reminders.DoseActionReceiver;
+import com.careloop.patient.reminders.QuickCheckInReceiver;
+import com.careloop.patient.core.pack.CheckInResponse;
 
 /**
  * Every notification is VISIBILITY_PRIVATE with a generic public version, so medicine names, message text,
@@ -87,6 +89,48 @@ public final class Notifications {
                 ctx.getString(R.string.notif_checkin_body))
                 .setPublicVersion(publicVersion(ctx, Config.CH_CHECKIN));
         post(ctx, Config.NOTIF_CHECKIN, b);
+    }
+
+    /** How long a movement prompt stays: after that its hour is too far back to remember well. */
+    private static final long QUICK_TIMEOUT_MS = 3L * 60L * 60L * 1000L;
+
+    /**
+     * "How has your movement been?" about one hour, with three answers. Good is saved from the notification;
+     * Stiff or slow and Extra movement open the check-in to ask how much. After a dose it starts "Dose noted".
+     */
+    public static void showQuickCheckIn(Context ctx, java.time.Instant hour, String trigger) {
+        boolean afterDose = CheckInResponse.TRIGGER_AFTER_DOSE.equals(trigger);
+        String body = ctx.getString(R.string.quick_notif_body, Format.hourSpan(ctx, hour));
+        NotificationCompat.Builder b = base(ctx, Config.CH_CHECKIN, Config.NOTIF_QUICK, Config.OPEN_QUICK,
+                ctx.getString(afterDose ? R.string.quick_notif_title_after_dose : R.string.quick_notif_title), body)
+                .setContentIntent(quickOpen(ctx, 0, hour, trigger, null))
+                .addAction(0, ctx.getString(R.string.quick_stiff), quickOpen(ctx, 1, hour, trigger, -1))
+                .addAction(0, ctx.getString(R.string.quick_good), quickGood(ctx, hour, trigger))
+                .addAction(0, ctx.getString(R.string.quick_extra), quickOpen(ctx, 2, hour, trigger, 1))
+                .setTimeoutAfter(QUICK_TIMEOUT_MS)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setPublicVersion(publicVersion(ctx, Config.CH_CHECKIN));
+        post(ctx, Config.NOTIF_QUICK, b);
+    }
+
+    private static PendingIntent quickOpen(Context ctx, int which, java.time.Instant hour, String trigger, Integer move) {
+        Intent intent = new Intent(ctx, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(Config.EXTRA_OPEN, Config.OPEN_QUICK)
+                .putExtra(Config.EXTRA_QUICK_HOUR, hour.toEpochMilli())
+                .putExtra(Config.EXTRA_QUICK_TRIGGER, trigger);
+        if (move != null) intent.putExtra(Config.EXTRA_QUICK_MOVE, (int) move);
+        return PendingIntent.getActivity(ctx, Config.NOTIF_QUICK * 4 + which, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private static PendingIntent quickGood(Context ctx, java.time.Instant hour, String trigger) {
+        Intent i = new Intent(ctx, QuickCheckInReceiver.class)
+                .setAction(QuickCheckInReceiver.ACTION_GOOD)
+                .putExtra(Config.EXTRA_QUICK_HOUR, hour.toEpochMilli())
+                .putExtra(Config.EXTRA_QUICK_TRIGGER, trigger);
+        return PendingIntent.getBroadcast(ctx, Config.NOTIF_QUICK * 4 + 3, i,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private static final String DOSE_IDS = "careloop_dose_notifications";

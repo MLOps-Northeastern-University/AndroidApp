@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 
 import com.careloop.patient.CareLoopApp;
+import com.careloop.patient.checkin.QuickCheckIns;
 import com.careloop.patient.Prefs;
 import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.meds.Medicines;
@@ -38,6 +39,7 @@ public final class DoseActionReceiver extends BroadcastReceiver {
         CareLoopApp.io(() -> {
             try {
                 Medicines.mark(app, clientId, status);
+                if (Dose.TAKEN.equals(status)) QuickCheckIns.askAfterDose(app);   // "Dose noted. How has your movement been?"
             } finally {
                 pr.finish();
             }

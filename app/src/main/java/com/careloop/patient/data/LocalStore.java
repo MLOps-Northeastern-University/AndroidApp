@@ -6,6 +6,7 @@ import android.content.Context;
 import com.careloop.patient.Config;
 import com.careloop.patient.core.api.LabResult;
 import com.careloop.patient.core.api.Message;
+import com.careloop.patient.core.sync.Outbox;
 import com.careloop.patient.core.api.PatientRequest;
 import com.careloop.patient.core.dose.Dose;
 import com.careloop.patient.core.json.Js;
@@ -291,11 +292,13 @@ public final class LocalStore {
     public static final class DoseEntry {
         public final Dose dose;
         public final String status;
-        public final Instant recordedAt;   // null while pending
-        DoseEntry(Dose dose, String status, Instant recordedAt) {
+        public final Instant recordedAt;   // when it was marked; null while pending
+        public final Instant takenAt;      // when the patient says they took it (taken only), which can be earlier
+        DoseEntry(Dose dose, String status, Instant recordedAt, Instant takenAt) {
             this.dose = dose;
             this.status = status;
             this.recordedAt = recordedAt;
+            this.takenAt = takenAt;
         }
         public boolean isPending() { return Dose.PENDING.equals(status); }
     }
@@ -304,15 +307,20 @@ public final class LocalStore {
         JSONObject s = Sealed.open(r.state);
         String status = s == null ? Dose.PENDING : Js.str(s, "status");
         Instant at = s == null ? null : Js.instant(s, "recorded_at");
+        Instant taken = s == null || !s.has("taken_at") ? at : Js.instant(s, "taken_at");   // older rows: when marked
         Dose d = new Dose(r.prescriptionVersion, r.medicineId, LocalDate.parse(r.date), LocalTime.parse(r.slot),
                 Instant.ofEpochMilli(r.scheduledForMs));
-        return new DoseEntry(d, status == null ? Dose.PENDING : status, at);
+        String st = status == null ? Dose.PENDING : status;
+        return new DoseEntry(d, st, at, Dose.TAKEN.equals(st) ? taken : null);
     }
 
-    private static byte[] state(String status, Instant at) {
+    private static byte[] state(String status, Instant at) { return state(status, at, null); }
+
+    private static byte[] state(String status, Instant at, Instant takenAt) {
         try {
             JSONObject o = new JSONObject().put("status", status);
             if (at != null) o.put("recorded_at", Js.iso(at));
+            if (takenAt != null) o.put("taken_at", Js.iso(takenAt));
             return Sealed.seal(o);
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -366,10 +374,13 @@ public final class LocalStore {
         return r == null ? null : entry(r);
     }
 
-    public void setDoseStatus(String clientId, String status, Instant at) {
+    public void setDoseStatus(String clientId, String status, Instant at) { setDoseStatus(clientId, status, at, null); }
+
+    /** takenAt: when the patient says they took it, for a taken dose; null otherwise. */
+    public void setDoseStatus(String clientId, String status, Instant at, Instant takenAt) {
         DoseRow r = dao().dose(clientId);
         if (r == null) return;
-        r.state = state(status, at);
+        r.state = state(status, at, Dose.TAKEN.equals(status) ? takenAt : null);
         dao().putDoses(Collections.singletonList(r));
     }
 
@@ -378,13 +389,20 @@ public final class LocalStore {
     public static final class MessageEntry {
         public final Message message;
         public final boolean read;
-        MessageEntry(Message message, boolean read) {
+        /** The patient's own message: still on its way to the care team, or refused by the server. */
+        public final boolean sending, notSent;
+        MessageEntry(Message message, boolean read, boolean sending, boolean notSent) {
             this.message = message;
             this.read = read;
+            this.sending = sending;
+            this.notSent = notSent;
         }
     }
 
-    /** Saves messages from endpoint 8 and returns the ones the phone did not have. */
+    /**
+     * Saves messages from endpoint 8 and returns the care team's ones the phone did not have (the patient's own come
+     * back too: they replace the copy kept while sending, and are never new to the patient).
+     */
     public List<Message> saveMessages(JSONArray items) {
         List<Message> fresh = new ArrayList<>();
         for (int i = 0; i < items.length(); i++) {
@@ -396,18 +414,83 @@ public final class LocalStore {
             r.id = m.id;
             r.createdAtMs = m.createdAt == null ? System.currentTimeMillis() : m.createdAt.toEpochMilli();
             r.body = Sealed.seal(o);
+            if (m.fromPatient()) {
+                r.read = true;
+                if (m.clientId != null) dao().deleteMessage(Message.LOCAL_PREFIX + m.clientId);
+                dao().insertMessage(r);
+                continue;
+            }
             if (dao().insertMessage(r) != -1L) fresh.add(m);
         }
         return fresh;
     }
 
+    /** Oldest first, as a conversation reads. */
     public List<MessageEntry> messages() {
+        java.util.Set<String> waiting = new java.util.HashSet<>(dao().outboxIds(Outbox.MESSAGE));
         List<MessageEntry> out = new ArrayList<>();
         for (MessageRow r : dao().messages()) {
             JSONObject o = Sealed.open(r.body);
-            if (o != null) out.add(new MessageEntry(Message.parse(o), r.read));
+            if (o == null) continue;
+            Message m = Message.parse(o);
+            boolean local = m.isLocal();
+            out.add(0, new MessageEntry(m, r.read, local && waiting.contains(m.clientId),
+                    local && !waiting.contains(m.clientId)));
         }
         return out;
+    }
+
+    /**
+     * The patient writes to the care team: kept in the thread at once (shown as sending) and queued for POST
+     * /v1/me/messages. Returns its client_id.
+     */
+    public String writeMessage(String text) throws JSONException {
+        String clientId = com.careloop.patient.core.reading.ClientIds.random();
+        Instant now = Instant.now();
+        JSONObject local = Message.local(clientId, text, now);
+        JSONObject body = Message.sendBody(clientId, text);
+        AppDatabase.get(app).runInTransaction(() -> {
+            MessageRow r = new MessageRow();
+            r.id = Message.LOCAL_PREFIX + clientId;
+            r.createdAtMs = now.toEpochMilli();
+            r.read = true;
+            r.body = Sealed.seal(local);
+            dao().putMessage(r);
+            enqueue(Outbox.MESSAGE, clientId, body);
+        });
+        return clientId;
+    }
+
+    /**
+     * The server has the patient's message: its copy (with the server's id) replaces the local one. The newest
+     * message id is not moved, so care team messages sent in between still come with the next fetch.
+     */
+    public void messageSent(String clientId, JSONObject saved) {
+        Message m = Message.parse(saved);
+        AppDatabase.get(app).runInTransaction(() -> {
+            dao().deleteMessage(Message.LOCAL_PREFIX + clientId);
+            if (m.id == null) return;
+            MessageRow r = new MessageRow();
+            r.id = m.id;
+            r.createdAtMs = m.createdAt == null ? System.currentTimeMillis() : m.createdAt.toEpochMilli();
+            r.read = true;
+            r.body = Sealed.seal(saved);
+            dao().putMessage(r);
+        });
+    }
+
+    /** Tap to send again: a message the server refused goes back in the outbox as it was. */
+    public void sendAgain(String clientId) throws JSONException {
+        MessageRow r = dao().message(Message.LOCAL_PREFIX + clientId);
+        if (r == null) return;
+        JSONObject o = Sealed.open(r.body);
+        if (o == null) return;
+        enqueue(Outbox.MESSAGE, clientId, Message.sendBody(clientId, Message.parse(o).body));
+    }
+
+    /** Takes back a message that was not sent. */
+    public void deleteUnsent(String clientId) {
+        dao().deleteMessage(Message.LOCAL_PREFIX + clientId);
     }
 
     public int unreadCount() { return dao().unreadCount(); }
