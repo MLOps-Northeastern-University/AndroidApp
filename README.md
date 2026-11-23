@@ -8,8 +8,8 @@ times. It shows the decisions of the care team. It sends all data to the Mednova
 The app follows the Mednova Android contract, version 1, and option C of the Mednova GCP architecture. In
 option C, the same model runs on the phone and on the server.
 
-The app targets Parkinson's first. The condition comes from a condition pack, so other conditions can come back
-with their own packs. The type 2 diabetes and hypertension packs stay in the app as a second demo.
+The app is for Parkinson's. The condition comes from a condition pack, so other conditions can be added with
+their own packs.
 
 For Parkinson's, a Wear OS app (`wear/`) records wrist movement at 100 Hz and sends it to the phone. The phone
 seals it, sends it to the API, and computes MLModel's wrist features for the on-device model.
@@ -50,8 +50,6 @@ The Parkinson's demo (DEMO-PARK):
 - The app shows the next medicine, with Taken and Skip.
 - The app shows the next check-in, the next appointment, and the newest messages.
 - The app shows the time of the last sync. "Sync now" starts a sync.
-- The app shows the newest blood sugar, blood pressure, and weight.
-- "Your readings" shows these values for the last 8 days.
 - "Last night" shows the time asleep, the sleep stages, and the wake-ups.
 - "Your day" shows the heart rate and the steps.
 - The app shows each value next to the usual value of the patient.
@@ -81,14 +79,7 @@ The Parkinson's demo (DEMO-PARK):
 - The safety rules check the answers at once. They do not need the network. A fall shows "Call your care team".
 - When a rule matches, the app shows help: call 911, call the care team, or information.
 
-### 5. Manual readings
-
-- The patient can type a blood sugar value (with the meal), a blood pressure value, and a weight.
-- Use this when no device sends the value. A watch cannot measure blood sugar.
-- The app offers only the values the plan asks for. The Parkinson's pack asks for none, so Today shows no
-  "Add a reading".
-
-### 6. Medicines
+### 5. Medicines
 
 - The app shows the current prescription.
 - The top of Medicines shows today's doses as a ring: taken, missed, and not marked yet. Under it is the next
@@ -104,7 +95,7 @@ The Parkinson's demo (DEMO-PARK):
 - The app sets reminders 48 hours ahead. The reminders continue when the phone has no network.
 - Doses follow the time zone of the phone.
 
-### 7. Appointments
+### 6. Appointments
 
 - The Care tab starts with the next appointment. With none, it offers "Ask for an appointment".
 - Under it are three buttons: New appointment, Call me back, and Call the clinic.
@@ -112,7 +103,7 @@ The Parkinson's demo (DEMO-PARK):
 - Reminders show on the day before and 2 hours before.
 - "Add to calendar" opens the calendar app.
 
-### 8. Requests
+### 7. Requests
 
 - The patient can ask for an appointment, an urgent appointment, or a call back.
 - Asking for an appointment takes 3 steps: what it is about (with an optional note and "It is urgent"), up to 3
@@ -120,19 +111,19 @@ The Parkinson's demo (DEMO-PARK):
 - Before an urgent request, the app always shows the 911 screen.
 - Care lists each open request under "Coming up", with its status.
 
-### 9. Lab results
+### 8. Lab results
 
 - The app shows the value, the unit, the normal range, the date, the flag, and the note from the care team.
 - The app opens the PDF report when there is one. It deletes the PDF after it shows it.
 
-### 10. Care team
+### 9. Care team
 
 - The app shows the doctor, the hospital, the phone number, and the hours.
 - "Call" opens the phone dialer.
 - The clinic's name, phone number, and hours come with the care plan. Without them, the app says to call the
   number on the discharge sheet.
 
-### 11. Messages
+### 10. Messages
 
 - Messages is a chat with the care team. The patient can write, and the team's replies show as bubbles. A
   message that fails to send says so, and a tap tries again.
@@ -140,14 +131,14 @@ The Parkinson's demo (DEMO-PARK):
 - The header says messages are read in clinic hours. "Get help" opens Call 911, Call the clinic, and "Ask my
   care team to call me".
 
-### 12. Profile and privacy
+### 11. Profile and privacy
 
 - The patient can change the contact details. This needs a network.
 - The app shows what it shares, and until when.
 - The app shows the notification settings.
 - "Stop sharing" ends monitoring and deletes the data on the phone.
 
-### 13. On-device model
+### 12. On-device model
 
 - The app runs the LiteRT model for the condition on new readings.
 - When the result is above the threshold, the app shows a nudge at once.
@@ -157,15 +148,15 @@ The Parkinson's demo (DEMO-PARK):
 - When a check fails, the app keeps the previous version and reports the failure.
 - The app keeps the previous version for a rollback.
 - When a model crashes the app, the app marks it as failed at the next start. Then it uses the previous version.
-- Feature spec 2 reads the readings (diabetes). Feature spec 3 reads the last hour of the wrist: MLModel's seven
-  single-wrist features, ported to Java (`core/.../watch/HourFeatures.java`). The core tests check the port
-  against values from MLModel's own `features.py`.
+- Feature spec 3 reads the last hour of the wrist: MLModel's seven single-wrist features, ported to Java
+  (`core/.../watch/HourFeatures.java`). The core tests check the port against values from MLModel's own
+  `features.py`.
 - A wrist model runs when new watch movement comes in.
 - MLModel has no single-wrist model yet. DEMO-PARK gets a demo model with made-up weights, so the rollout, the
   checks, and the rollback run on a Parkinson's plan. The pack has no nudge text yet, so it sends predictions
   only.
 
-### 14. Wrist movement from the watch (Parkinson's)
+### 13. Wrist movement from the watch (Parkinson's)
 
 - The Wear OS app records the accelerometer at the plan's rate (100 Hz), in g, during the recording hours
   (06:00 to 23:00 by default), and cuts it into 10-minute chunks.
@@ -210,10 +201,9 @@ Open **You > Demo tools**. You can:
 - The app talks only to the Mednova API and to Firebase.
 - The app does not open a port. The server can reach the phone only with a push message.
 - A push message contains only a type. It contains no health data.
-- The app uses the 17 calls of the contract, and `/v1/me/watch-chunks` for the watch. Each path is
-  `/v1/enroll` or starts with `/v1/me`.
-- The Backend has 5 of the 17 calls: enroll, the care plan, the push token, check-ins, and doses. The app uses
-  the Backend's shapes for these 5, and the contract's shapes for the other 12.
+- The app uses the 17 calls of the contract, `POST /v1/me/messages` for the chat, and `/v1/me/watch-chunks` for
+  the watch. Each path is `/v1/enroll` or starts with `/v1/me`.
+- The Backend (`dev`) has all of these calls, and the app uses the Backend's shapes.
 - Before enroll, the app signs in to Firebase anonymously. Every call sends a fresh Firebase ID token.
 - [docs/CONTRACT_NOTES.md](docs/CONTRACT_NOTES.md) gives each decision that the contract or the Backend left to
   the app.
@@ -279,16 +269,12 @@ example is `10.0.2.2` from an emulator. The demo server in the app and Cloud Run
 
 ## Use the demo server
 
-The default build uses the demo server in the app (`net/FakeServer`). It answers without a network. For the 5
-calls the Backend has, it answers as the Backend does. For the other 12, it answers as the contract says.
+The default build uses the demo server in the app (`net/FakeServer`). It answers without a network, in the
+Backend's shapes.
 
 1. Open CareLoop.
-2. Enter a demo code:
-   - **DEMO-PARK**: the Parkinson's patient. The pack is the Backend's pack. Levodopa/Carbidopa is due four times
-     a day.
-   - **DEMO-CARE**: the patient with the type 2 diabetes pack and the hypertension pack, and the on-device model.
-     The enroll screen offers only DEMO-PARK, as MedNova monitors Parkinson's; DEMO-CARE still works when typed,
-     and the instrumented tests use it.
+2. Enter the demo code **DEMO-PARK**: the Parkinson's patient. The pack is the Backend's pack.
+   Levodopa/Carbidopa is due four times a day.
 3. To load data, open **You > Demo tools**: **Make 2 hours of watch data** for the wrist, and **Write demo
    readings** for steps, sleep, and heart rate.
 
@@ -304,6 +290,14 @@ Build and install with the API mode and the base URL:
 
 ```
 ./gradlew :app:installDebug -PcareloopApiMode=http -PcareloopApiBaseUrl=http://10.0.2.2:8000
+```
+
+A phone on USB against a local Backend with `DEV_AUTH` on needs all three flags. Without `careloopDevAuth`, the
+app treats its `dev-` sign-in as lost and signs itself out:
+
+```
+./gradlew :app:installDebug -PcareloopApiMode=http -PcareloopApiBaseUrl=http://127.0.0.1:8000 -PcareloopDevAuth=true
+adb reverse tcp:8000 tcp:8000
 ```
 
 | Gradle property | What it sets |
@@ -390,9 +384,9 @@ ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest
 
 | Test set | Count |
 |---|---|
-| Core JVM tests | 122 |
-| App unit tests | 3 |
-| Instrumented tests | 51 |
+| Core JVM tests | 143 |
+| App unit tests | 8 |
+| Instrumented tests | 52 |
 
 ## Make the demo files
 
@@ -434,10 +428,8 @@ docs/   Contract notes, the demo script, and screenshots.
 - The Parkinson's model is a demo with made-up weights. MLModel's model uses both wrists; the phone has one.
 - The wrist features need 100 Hz. The phone filters each 10-minute chunk alone, so the hourly values differ a
   little from one filter pass over the hour near the chunk edges.
-- The Backend has no watch call yet. Until it has one, chunks wait 3 days on the phone, then go.
 - The watch app is built and checked, but not yet run on a real watch. Battery use over a day is not measured.
 - The `nudges` field in the pack is an assumption of the app. The server team must confirm it.
-- The Backend has 5 of the 17 calls. The other 12 fail with 404 against it, and the app drops their items.
 - A reinstall loses the anonymous Firebase sign-in. The patient then needs a new code from the clinic.
 
 ## Progress
