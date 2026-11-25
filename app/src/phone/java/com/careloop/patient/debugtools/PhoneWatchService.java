@@ -23,7 +23,10 @@ import com.careloop.patient.MainActivity;
 import com.careloop.patient.R;
 import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.core.watch.AccelChunk;
+import com.careloop.patient.core.watch.AxisRemap;
 import com.careloop.patient.core.watch.ChunkBuilder;
+import com.careloop.patient.core.watch.ClockOffset;
+import com.careloop.patient.core.watch.RateMeter;
 import com.careloop.patient.core.watch.WatchConfig;
 import com.careloop.patient.data.LocalStore;
 import com.careloop.patient.sync.WorkScheduler;
@@ -37,11 +40,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Debug builds only: the watch app's recorder (wear/.../RecorderService) running on the phone, for PhoneWatch. The
+ * Debug and staging builds only: the watch app's recorder (wear/.../RecorderService) running on the phone, for PhoneWatch. The
  * plan's rate, hours and chunk length; the wake-up accelerometer when the phone has one (events batched in the sensor
  * hub), else a partial wake lock while recording. A foreground service of the health type with its notification, so
  * it is always visible that the phone is recording. Each chunk is saved through WatchChunks, as a chunk from the
  * watch is, and a sync is asked for, so the server's model and Careportal's timeline get it within minutes.
+ *
+ * What differs from the watch: the phone's axes are turned into the model's (core AxisRemap, no mirroring); the chunk
+ * ends at a gap over 50 ms (the watch's is 1 s), so a gap is never bridged; the boot-to-wall-clock offset is read again
+ * each second and a shift over 20 ms ends the chunk; the achieved rate and the chunks made in the last hour are logged
+ * each minute, flagged below 90 Hz. The plan's hours decide when it records, unless "record now" is on.
  */
 public final class PhoneWatchService extends Service {
     private static final String TAG = "CareLoopPhoneWatch";
@@ -58,7 +66,11 @@ public final class PhoneWatchService extends Service {
     private PowerManager.WakeLock wakeLock;
     private ChunkBuilder builder;
     private String listeningWith;   // the config the sensor was started with, or null when it is off
-    private double bootMs;          // the wall clock at boot, to turn event times into epoch milliseconds
+    private final ClockOffset clock = new ClockOffset();   // event times to epoch milliseconds
+    private final RateMeter meter = new RateMeter();
+    private final double[] model = new double[3];
+    private boolean bias;           // the orientation stopgap, as it was when the sensor started
+    private long lastClockNanos, lastLogNanos;
     private Boolean shown;          // what the notification says now: recording or waiting
     private volatile boolean destroyed;
 
@@ -66,7 +78,20 @@ public final class PhoneWatchService extends Service {
 
     private final SensorEventListener listener = new SensorEventListener() {
         @Override public void onSensorChanged(SensorEvent e) {
-            if (builder != null) builder.add(bootMs + e.timestamp / 1e6, e.values[0], e.values[1], e.values[2]);
+            if (builder == null) return;
+            long t = e.timestamp;
+            if (!clock.hasOffset() || t - lastClockNanos >= 1_000_000_000L) {
+                lastClockNanos = t;
+                if (clock.observe(ClockOffset.measure(System.currentTimeMillis(), SystemClock.elapsedRealtimeNanos()))) {
+                    builder.flush();   // the clock moved: the chunk so far ends here
+                    Log.w(TAG, "wall clock shifted over " + ClockOffset.MAX_SHIFT_MS + " ms: chunk ended");
+                }
+            }
+            meter.sample(t);
+            AxisRemap.PHONE.apply(e.values[0], e.values[1], e.values[2], model);
+            if (bias) model[0] += AxisRemap.STOPGAP_BIAS_X_G * ChunkBuilder.STANDARD_GRAVITY;
+            builder.add(clock.wallMs(t), model[0], model[1], model[2]);
+            if (t - lastLogNanos >= 60_000_000_000L) report(t);
         }
         @Override public void onAccuracyChanged(Sensor s, int accuracy) {}
     };
@@ -119,8 +144,8 @@ public final class PhoneWatchService extends Service {
         }
         CarePlan plan = LocalStore.get(this).carePlan();
         WatchConfig cfg = plan.settings.watch;
-        String key = key(cfg);
-        boolean inHours = cfg.recordsAt(LocalTime.now());
+        String key = key(cfg) + "/" + PhoneWatch.isStopgapOn(this);
+        boolean inHours = PhoneWatch.isRecordNow(this) || cfg.recordsAt(LocalTime.now());
         if (listeningWith != null && (!inHours || !listeningWith.equals(key))) stopListening();
         if (inHours && listeningWith == null) startListening(cfg, key);
         boolean listening = listeningWith != null;
@@ -145,11 +170,25 @@ public final class PhoneWatchService extends Service {
             Log.w(TAG, "no accelerometer");
             return;
         }
-        builder = new ChunkBuilder(cfg, this::chunk);
-        bootMs = System.currentTimeMillis() - SystemClock.elapsedRealtimeNanos() / 1e6;
+        builder = new ChunkBuilder(cfg, this::chunk, ChunkBuilder.PHONE_MAX_GAP_MS);
+        bias = PhoneWatch.isStopgapOn(this);
+        meter.restart();
+        lastLogNanos = 0;
         sensors.registerListener(listener, s, 1_000_000 / cfg.rateHz, MAX_LATENCY_US, handler);
         listeningWith = key;
-        Log.i(TAG, "recording at " + cfg.rateHz + " Hz" + (s.isWakeUpSensor() ? "" : " with a wake lock"));
+        Log.i(TAG, "recording at " + cfg.rateHz + " Hz" + (s.isWakeUpSensor() ? "" : " with a wake lock")
+                + ", axes " + AxisRemap.PHONE.describe() + (bias ? ", ORIENTATION STOPGAP ON: raw gravity altered" : ""));
+    }
+
+    /** Each minute, on the sensor thread: what the sensor really delivers, and how often the recording was cut. */
+    private void report(long nowNanos) {
+        double hz = meter.achievedHz();
+        int perHour = meter.chunksInLastHour(System.currentTimeMillis());
+        String line = String.format(java.util.Locale.ROOT, "achieved %.1f Hz, %d chunks in the last hour", hz, perHour);
+        if (RateMeter.isLow(hz)) Log.w(TAG, line + " (below " + (int) RateMeter.LOW_HZ + " Hz)");
+        else Log.i(TAG, line);
+        meter.restart();
+        lastLogNanos = nowNanos;
     }
 
     private void stopListening() {
@@ -163,6 +202,7 @@ public final class PhoneWatchService extends Service {
 
     /** From the builder, on the recorder thread: save it as a watch chunk on the io thread, then ask for a sync. */
     private void chunk(AccelChunk c) {
+        meter.chunk(System.currentTimeMillis());
         if (io.isShutdown()) return;
         io.execute(() -> {
             try {
@@ -182,7 +222,8 @@ public final class PhoneWatchService extends Service {
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_careloop)
                 .setContentTitle(getString(R.string.debug_phone_watch_note_title))
-                .setContentText(getString(recording ? R.string.debug_phone_watch_note_on : R.string.debug_phone_watch_note_waiting))
+                .setContentText(getString(!recording ? R.string.debug_phone_watch_note_waiting
+                        : PhoneWatch.isStopgapOn(this) ? R.string.debug_phone_watch_note_stopgap : R.string.debug_phone_watch_note_on))
                 .setContentIntent(open)
                 .setOngoing(true)
                 .build();

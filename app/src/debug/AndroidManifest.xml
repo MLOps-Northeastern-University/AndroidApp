@@ -22,5 +22,8 @@
             android:name="com.careloop.patient.debugtools.PhoneWatchService"
             android:exported="false"
             android:foregroundServiceType="health" />
+        <activity android:name="com.careloop.patient.debugtools.PhoneToolsActivity" android:exported="false" />
+        <activity android:name="com.careloop.patient.debugtools.OrientationCheckActivity" android:exported="false" />
+        <activity android:name="com.careloop.patient.debugtools.MovementDemoActivity" android:exported="false" />
     </application>
 </manifest>

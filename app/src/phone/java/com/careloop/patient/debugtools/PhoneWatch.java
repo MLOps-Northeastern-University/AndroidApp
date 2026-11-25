@@ -11,14 +11,17 @@ import com.careloop.patient.core.plan.CarePlan;
 import com.careloop.patient.data.LocalStore;
 
 /**
- * Debug builds only: "Use this phone as the watch", for a demo without a Wear OS watch. While it is on, the phone
+ * Debug and staging builds only: "Use this phone as the watch", for a demo without a Wear OS watch. While it is on, the phone
  * records its own accelerometer the way the watch app does (PhoneWatchService): the plan's rate and hours, the same
  * ChunkBuilder, chunks saved through WatchChunks as if the watch had sent them. Strap the phone to the wrist: the
- * model learned from wrist movement, and a phone in a pocket moves differently.
+ * model learned from wrist movement, and a phone in a pocket moves differently. For a test patient only: the server
+ * scores this as wrist data. Two debug switches: record now (ignore the plan's hours) and the orientation stopgap.
  */
 public final class PhoneWatch {
     private static final String FILE = "careloop_debug";
     private static final String K_ON = "phone_as_watch";
+    private static final String K_NOW = "phone_record_now";
+    private static final String K_STOPGAP = "phone_orientation_stopgap";
 
     private PhoneWatch() {}
 
@@ -29,6 +32,27 @@ public final class PhoneWatch {
     }
 
     public static boolean isOn(Context ctx) { return prefs(ctx).getBoolean(K_ON, false); }
+
+    /** Record whatever the hour, for a test (the enrollment and the plan must still use the watch). */
+    public static boolean isRecordNow(Context ctx) { return prefs(ctx).getBoolean(K_NOW, false); }
+
+    public static String setRecordNow(Context ctx, boolean on) {
+        prefs(ctx).edit().putBoolean(K_NOW, on).commit();
+        return poke(ctx);
+    }
+
+    /** Adds {@link com.careloop.patient.core.watch.AxisRemap#STOPGAP_BIAS_X_G} to model X: raw gravity is altered. */
+    public static boolean isStopgapOn(Context ctx) { return prefs(ctx).getBoolean(K_STOPGAP, false); }
+
+    public static String setStopgap(Context ctx, boolean on) {
+        prefs(ctx).edit().putBoolean(K_STOPGAP, on).commit();
+        return poke(ctx);
+    }
+
+    /** The phone tools screen (switches, orientation check, movement demo). */
+    public static void open(Context ctx) {
+        ctx.startActivity(new Intent(ctx, PhoneToolsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
 
     /** Off the main thread: turn it on or off, then start or stop the recorder. Returns why it didn't start, or null. */
     public static String set(Context ctx, boolean on) {

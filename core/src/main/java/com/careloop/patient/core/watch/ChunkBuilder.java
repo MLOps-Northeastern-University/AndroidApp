@@ -5,17 +5,20 @@ package com.careloop.patient.core.watch;
  * rate in g. Each sample time on the fixed grid takes the value on the straight line between the two events around
  * it. Chunks end on the wall clock's chunk boundaries (10:00, 10:10, ...), so the phone, the server, and the portal
  * cut the day the same way; the first and last chunk of a recording may be shorter. A gap of more than
- * {@link #MAX_GAP_MS} between events ends the chunk; the next one starts after the gap, so a gap never becomes
+ * the gap limit ({@link #MAX_GAP_MS} for the watch, {@link #PHONE_MAX_GAP_MS} for the phone's own sensor) between events ends the chunk; the next one starts after the gap, so a gap never becomes
  * made-up samples. Not thread-safe: one sensor thread calls it.
  */
 public final class ChunkBuilder {
     public static final double STANDARD_GRAVITY = 9.80665;   // m/s² in one g
     public static final long MAX_GAP_MS = 1000;
+    /** The phone's own sensor: the model's pipeline splits its signal at gaps over 50 ms, so a gap is never bridged. */
+    public static final long PHONE_MAX_GAP_MS = 50;
 
     public interface Sink { void chunk(AccelChunk c); }
 
     private final WatchConfig cfg;
     private final Sink sink;
+    private final long maxGapMs;
     private final double period;   // ms between samples
     private short[] buf;
     private int count;             // samples in buf
@@ -26,8 +29,13 @@ public final class ChunkBuilder {
     private double lastX, lastY, lastZ;   // in g
 
     public ChunkBuilder(WatchConfig cfg, Sink sink) {
+        this(cfg, sink, MAX_GAP_MS);
+    }
+
+    public ChunkBuilder(WatchConfig cfg, Sink sink, long maxGapMs) {
         this.cfg = cfg;
         this.sink = sink;
+        this.maxGapMs = maxGapMs;
         this.period = 1000.0 / cfg.rateHz;
         this.buf = new short[cfg.samplesPerChunk() * 3];
     }
@@ -35,7 +43,7 @@ public final class ChunkBuilder {
     /** One sensor event: epoch milliseconds (fractions allowed) and m/s² on each axis. */
     public void add(double tMs, double x, double y, double z) {
         double gx = x / STANDARD_GRAVITY, gy = y / STANDARD_GRAVITY, gz = z / STANDARD_GRAVITY;
-        if (Double.isNaN(lastT) || tMs - lastT > MAX_GAP_MS) {
+        if (Double.isNaN(lastT) || tMs - lastT > maxGapMs) {
             flush();
             startAt(tMs);
             set(tMs, gx, gy, gz);

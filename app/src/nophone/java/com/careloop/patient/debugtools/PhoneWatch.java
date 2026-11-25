@@ -9,4 +9,5 @@ public final class PhoneWatch {
     public static boolean isOn(Context ctx) { return false; }
     public static String set(Context ctx, boolean on) { return "Not available in release builds"; }
     public static String poke(Context ctx) { return null; }
+    public static void open(Context ctx) {}
 }

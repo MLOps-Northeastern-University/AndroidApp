@@ -77,6 +77,12 @@ android {
     // Staging uses the release stubs of the demo tools and the main (HTTPS only) network config.
     sourceSets.getByName("staging").java.srcDir("src/release/java")
 
+    // The phone's own movement recorder and its screens (src/phone) are in debug and staging builds only. A release
+    // build gets the stub (src/nophone): no sensor service, no foreground-service permission, no screens.
+    sourceSets.getByName("debug").java.srcDir("src/phone/java")
+    sourceSets.getByName("staging").java.srcDir("src/phone/java")
+    sourceSets.getByName("release").java.srcDir("src/nophone/java")
+
     buildFeatures {
         viewBinding = true
         buildConfig = true
