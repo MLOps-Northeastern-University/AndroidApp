@@ -165,7 +165,7 @@ The Parkinson's demo (DEMO-PARK):
 - The watch seals each chunk with its own Keystore key and sends a few at a time to the phone over the Wearable
   Data Layer. The watch has no network permission.
 - The phone checks each chunk, seals it in a file, and queues it. The sync sends it to `/v1/me/watch-chunks`
-  and then deletes the file. The phone deletes chunks that it cannot send within 3 days.
+  and then deletes the file. The phone deletes chunks that it cannot send within 7 days.
 - A chunk counts as not worn when more than 95% of its seconds are still.
 - The watch shows its state, the wrist, and a Pause button. At the end of monitoring the phone tells the watch
   to stop and delete everything.

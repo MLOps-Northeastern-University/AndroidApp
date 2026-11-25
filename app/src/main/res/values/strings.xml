@@ -626,6 +626,8 @@
     <string name="debug_phone_watch_channel">Phone recording (demo)</string>
     <string name="debug_phone_watch_note_title">This phone is recording as the watch</string>
     <string name="debug_phone_watch_note_on">Recording wrist movement. Turn it off in You, Demo tools.</string>
+    <string name="debug_phone_watch_note_stopgap">Raw gravity altered, test patient only.</string>
+    <string name="debug_phone_tools">Phone movement tools</string>
     <string name="debug_phone_watch_note_waiting">Waiting for the recording hours.</string>
     <string name="debug_server">What the care team does (demo server)</string>
     <string name="debug_sim_prescription">Change the prescription</string>

@@ -49,6 +49,10 @@ public class YouFragment extends Fragment {
         bindAppearance();
         binding.debugTools.setVisibility(DemoSeeder.isAvailable() ? View.VISIBLE : View.GONE);
         binding.debugTools.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.debugToolsFragment));
+        // Debug and staging builds only (the release stub says no): the phone's own movement tools.
+        binding.phoneTools.setVisibility(com.careloop.patient.debugtools.PhoneWatch.isAvailable(requireContext())
+                ? View.VISIBLE : View.GONE);
+        binding.phoneTools.setOnClickListener(v -> com.careloop.patient.debugtools.PhoneWatch.open(requireContext()));
         binding.youVersion.setText(getString(R.string.you_version, BuildConfig.VERSION_NAME, BuildConfig.API_MODE));
         vm.plan().observe(getViewLifecycleOwner(), this::render);
         vm.stopping().observe(getViewLifecycleOwner(), busy -> {

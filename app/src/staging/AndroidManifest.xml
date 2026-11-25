@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Staging: the phone's own movement recorder and its screens (src/phone), for a test patient. Same permissions
+         as the debug build's: the health foreground service type needs one of them, and HIGH_SAMPLING_RATE_SENSORS is a
+         normal permission, so recording never waits on a prompt. Release builds have none of this. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application>
+        <service
+            android:name="com.careloop.patient.debugtools.PhoneWatchService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+        <activity android:name="com.careloop.patient.debugtools.PhoneToolsActivity" android:exported="false" />
+        <activity android:name="com.careloop.patient.debugtools.OrientationCheckActivity" android:exported="false" />
+        <activity android:name="com.careloop.patient.debugtools.MovementDemoActivity" android:exported="false" />
+    </application>
+</manifest>

@@ -51,7 +51,7 @@ public final class WatchChunks {
     private static final String STATE_EPOCHS = "watch_epochs";
     private static final Duration EPOCHS_KEPT = Duration.ofMinutes(90);
     /** Chunks the API does not take yet (the Backend has no watch call) wait this long, then go. */
-    public static final Duration KEEP_UNSENT = Duration.ofDays(3);
+    public static final Duration KEEP_UNSENT = Duration.ofDays(7);
 
     private WatchChunks() {}
 

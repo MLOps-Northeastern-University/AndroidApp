@@ -186,10 +186,14 @@ for, and "Your readings" lists the last 8 days (the newest 300 of a kind). Value
 **Snooze.** A dose reminder can be pushed back 10 minutes. It has its own alarm kind, so the 15-minute refresh
 of the dose alarms keeps it.
 
-**Phone as the watch** (debug builds). For a demo without a Wear OS watch, Demo tools can record the phone's
-own accelerometer the way the watch app does: the plan's rate and hours, the same ChunkBuilder, a foreground
-service of the health type, and chunks saved as the watch's are. The chunks carry nothing that says they came from
-the phone, so the Backend scores them as wrist data: strap the phone to the wrist.
+**Phone as the watch** (debug and staging builds, never release; You, Phone movement tools). For a test patient, the
+phone records its own accelerometer the way the watch app does: the plan's rate and hours (or "record now"), the same
+ChunkBuilder, a foreground service of the health type, and chunks saved as the watch's are. The chunks carry nothing
+that says they came from the phone, so the Backend scores them as wrist data: strap the phone to the back of the hand
+the condition affects more, screen out, top edge toward the fingers. Differences from the watch: the phone's axes are
+turned into the model's by `core/watch/AxisRemap` (a rotation, never a mirror); chunks end at a gap over 50 ms; a wall
+clock shift over 20 ms ends a chunk; the achieved rate and chunks an hour are logged. The same screen has the
+orientation check and a 2-minute movement demo that never sends anything.
 
 ## Pack fields the app reads
 
@@ -285,7 +289,7 @@ POST /v1/me/watch-chunks
 -> 201 {"id": "...", "client_id": "..."}
 ```
 
-One chunk per call, about 250 KB of base64 for 10 minutes. A 404 keeps the chunks (up to 3 days) and stops
+One chunk per call, about 250 KB of base64 for 10 minutes. A 404 keeps the chunks (up to 7 days) and stops
 watch uploads for that sync; other errors follow the outbox rules. The demo server checks the sha256, the
 sample count, and the client id.
 
