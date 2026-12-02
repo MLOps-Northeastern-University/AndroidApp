@@ -30,7 +30,7 @@
     <string name="consent_who_title">Who sees it</string>
     <string name="consent_who_body">Only the care team at the clinic that gave you your code. The next screens show their names.</string>
     <string name="consent_until_title">Until when</string>
-    <string name="consent_until_body">Until the end date your clinic set, which you will see after you enter the code. You can stop sharing at any time in You. When sharing ends, the app deletes what it saved on this phone.</string>
+    <string name="consent_until_body">Until the end date your clinic set, which you will see after you enter the code. You can stop sharing at any time in You. When sharing ends, the app deletes what it saved on this phone, except a few totals (dates, doses, wear time) you can look back at.</string>
     <string name="consent_not_title">What the app does not do</string>
     <string name="consent_not_body">It does not diagnose, change your medicines, or show you a risk score. It is not an emergency service.</string>
     <string name="consent_agree">I agree</string>
@@ -653,8 +653,23 @@
     <string name="ended_title">Monitoring has ended</string>
     <string name="ended_body_window">Your monitoring period is over, or your care team ended it.</string>
     <string name="ended_body_stopped">You stopped sharing.</string>
-    <string name="ended_deleted">What this app saved was deleted from this phone, and it no longer reads Health Connect.</string>
-    <string name="ended_uninstall">You can uninstall the app now.</string>
+    <string name="ended_deleted">Your readings, movement, and messages were deleted from this phone, and the app no longer reads Health Connect. A few totals are kept so you can look back.</string>
+    <string name="ended_uninstall">Uninstalling the app deletes the totals too.</string>
+    <string name="ended_banner">You are not sending any data to your care team</string>
+    <string name="ended_banner_body">Nothing is recorded or shared from this phone. To start again, ask your clinic for a new code.</string>
+    <string name="ended_view">View my data</string>
+    <string name="ended_hide">Hide my data</string>
+    <string name="ended_none">No totals were kept for this monitoring period.</string>
+    <string name="ended_period">Monitoring</string>
+    <string name="ended_period_value">%1$s to %2$s (%3$d days)</string>
+    <string name="ended_team">Care team</string>
+    <string name="ended_doses">Doses</string>
+    <string name="ended_doses_value">%1$d taken, %2$d skipped, %3$d missed</string>
+    <string name="ended_wear">Watch worn</string>
+    <string name="ended_wear_value">%1$s over %2$d days</string>
+    <string name="ended_messages">Messages</string>
+    <string name="ended_last_sync">Last sent to your care team</string>
+    <string name="ended_never">Never</string>
     <string name="ended_close">Close app</string>
 
     <!-- Health Connect rationale (shown from the Health Connect app) -->

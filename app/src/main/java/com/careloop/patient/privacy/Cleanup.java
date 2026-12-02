@@ -49,7 +49,9 @@ public final class Cleanup {
         CleanupHooks.beforeDelete(app);
         Notifications.cancelAll(app);
 
-        // 2. Crypto-shred: without the key, nothing sealed can be read again. Then delete the files.
+        // 2. At a real end (not a sign-in to redo), keep a few totals the patient can look back at (EndSummary).
+        //    Then crypto-shred: without the key, nothing sealed can be read again. Then delete the files.
+        if (!Prefs.ENDED_SIGNED_OUT.equals(reason) && !Prefs.FORGOT_CODE.equals(reason)) EndSummary.capture(app);
         try {
             VaultCipher.destroyKey();
         } catch (RuntimeException e) {

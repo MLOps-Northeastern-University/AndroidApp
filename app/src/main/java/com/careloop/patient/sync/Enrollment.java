@@ -47,6 +47,7 @@ public final class Enrollment {
         PatientAuth.enrolled(app, token);
         LocalStore.get(app).saveCarePlan(f.body, f.etag);
         Prefs.get(app).setEnrolled(plan.monitoring.startDate, plan.monitoring.endDate);
+        com.careloop.patient.privacy.EndSummary.clear(app);
         return plan;
     }
 }
