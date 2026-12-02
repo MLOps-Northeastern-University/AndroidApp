@@ -15,13 +15,12 @@ import com.careloop.patient.data.LocalStore;
  * records its own accelerometer the way the watch app does (PhoneWatchService): the plan's rate and hours, the same
  * ChunkBuilder, chunks saved through WatchChunks as if the watch had sent them. Strap the phone to the wrist: the
  * model learned from wrist movement, and a phone in a pocket moves differently. For a test patient only: the server
- * scores this as wrist data. Two debug switches: record now (ignore the plan's hours) and the orientation stopgap.
+ * scores this as wrist data. One debug switch: record now (ignore the plan's hours).
  */
 public final class PhoneWatch {
     private static final String FILE = "careloop_debug";
     private static final String K_ON = "phone_as_watch";
     private static final String K_NOW = "phone_record_now";
-    private static final String K_STOPGAP = "phone_orientation_stopgap";
 
     private PhoneWatch() {}
 
@@ -38,14 +37,6 @@ public final class PhoneWatch {
 
     public static String setRecordNow(Context ctx, boolean on) {
         prefs(ctx).edit().putBoolean(K_NOW, on).commit();
-        return poke(ctx);
-    }
-
-    /** Adds {@link com.careloop.patient.core.watch.AxisRemap#STOPGAP_BIAS_X_G} to model X: raw gravity is altered. */
-    public static boolean isStopgapOn(Context ctx) { return prefs(ctx).getBoolean(K_STOPGAP, false); }
-
-    public static String setStopgap(Context ctx, boolean on) {
-        prefs(ctx).edit().putBoolean(K_STOPGAP, on).commit();
         return poke(ctx);
     }
 

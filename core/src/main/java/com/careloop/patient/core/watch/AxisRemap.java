@@ -18,13 +18,6 @@ public final class AxisRemap {
             {0, 0, 1},
     };
 
-    /**
-     * A stopgap for the server's per-bout "turned round" test (X mean above 0 g flips X and Y): a constant added to
-     * model X, which the pipeline's per-window mean removal then drops from the signal. It falsifies raw gravity, so
-     * it is a test-patient-only switch, off unless asked for.
-     */
-    public static final double STOPGAP_BIAS_X_G = -1.0;
-
     public static final AxisRemap PHONE = new AxisRemap(PHONE_BACK_OF_HAND);
 
     private final double[][] m;

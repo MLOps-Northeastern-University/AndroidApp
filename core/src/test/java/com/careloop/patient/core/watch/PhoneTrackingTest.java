@@ -202,31 +202,6 @@ public class PhoneTrackingTest {
         assertEquals(Math.sqrt(0.09 + 0.25 + 0.66), Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), 1e-5);
     }
 
-    // ---- the server's orientation rule ----
-
-    @Test public void theServersRuleCallsAlongArmAboveZeroTurnedRound() {
-        assertTrue(OrientationCheck.turnedRound(0.01));
-        assertFalse(OrientationCheck.turnedRound(0.0));
-        assertFalse(OrientationCheck.turnedRound(-0.4));
-    }
-
-    @Test public void anArmHangingWithFingersDownReadsNotTurned() {
-        OrientationCheck.Pose hanging = new OrientationCheck.Pose();
-        for (int i = 0; i < 100; i++) hanging.add(0.02, -0.98, 0.05);   // top edge down: phone y reads -1 g
-        assertEquals(-0.98, hanging.modelMean(AxisRemap.PHONE)[0], 1e-9);
-        assertFalse(hanging.serverSaysTurned(AxisRemap.PHONE));
-        assertEquals(100, hanging.samples());
-    }
-
-    @Test public void aLevelHandDecidesOnNoise() {
-        OrientationCheck.Pose a = new OrientationCheck.Pose(), b = new OrientationCheck.Pose();
-        a.add(0, 0.004, 1);
-        b.add(0, -0.004, 1);
-        assertTrue(a.serverSaysTurned(AxisRemap.PHONE));
-        assertFalse(b.serverSaysTurned(AxisRemap.PHONE));
-        assertNotNull(a.phoneMean());
-    }
-
     // ---- rate meter ----
 
     @Test public void theRateMeterReportsTheAchievedRateAndChunksInTheLastHour() {
@@ -242,67 +217,6 @@ public class PhoneTrackingTest {
         m.chunk(3_700_000);
         assertEquals(1, m.chunksInLastHour(3_700_000 + 1000));
         assertEquals(1, m.chunksInLastHour(3_700_000 + 3_000_000));
-    }
-
-    // ---- the demo's numbers ----
-
-    private static MovementMetrics.Result last(double hz, double amplitudeG, int seconds) {
-        MovementMetrics m = new MovementMetrics();
-        MovementMetrics.Result r = null;
-        for (int i = 0; i < seconds * 100; i++) {
-            double t = i * 10.0;
-            double a = amplitudeG * Math.sin(2 * Math.PI * hz * t / 1000.0);
-            MovementMetrics.Result x = m.add(T0 + t, a, 0, 1.0);
-            if (x != null) r = x;
-        }
-        return r;
-    }
-
-    @Test public void aSixHertzTremorIsHighBandAndATwoHertzSwingIsLowBand() {
-        MovementMetrics.Result tremor = last(6, 0.1, 12), swing = last(2, 0.1, 12);
-        assertNotNull(tremor);
-        assertNotNull(swing);
-        assertTrue(tremor.highPower > 10 * tremor.lowPower);
-        assertTrue(swing.lowPower > 10 * swing.highPower);
-        assertTrue(tremor.ratio < 0.1);
-        assertTrue(swing.ratio > 10);
-        assertTrue(tremor.entropy < 0.5);
-    }
-
-    @Test public void aStillPhoneReadsNearZero() {
-        MovementMetrics.Result r = last(5, 0.0, 12);
-        assertNotNull(r);
-        assertTrue(r.index < 1);
-        assertTrue(r.jerkRms < 0.01);
-        assertTrue(Double.isNaN(r.ratio));
-    }
-
-    @Test public void jerkAndTheIndexGrowWithMovement() {
-        MovementMetrics.Result small = last(6, 0.02, 12), big = last(6, 0.2, 12);
-        assertTrue(big.jerkRms > 5 * small.jerkRms);
-        assertTrue(big.index > 5 * small.index);
-        assertTrue(big.index <= 100);
-    }
-
-    @Test public void theDemoNumbersWaitForTheFiltersAndDoNotBridgeGaps() {
-        MovementMetrics m = new MovementMetrics();
-        int results = 0;
-        for (int i = 0; i < 500; i++) if (m.add(T0 + i * 10.0, 0.1 * Math.sin(i), 0, 1) != null) results++;
-        assertEquals("not before 6 s", 0, results);
-        m.add(T0 + 5000 + 500, 0, 0, 1);   // a 500 ms gap empties the window
-        assertNull(m.add(T0 + 5510, 0, 0, 1));
-    }
-
-    @Test public void gyroIsHeldAtTheLatestReading() {
-        MovementMetrics m = new MovementMetrics();
-        m.setGyro(3, 4, 0);   // magnitude 5 rad/s
-        MovementMetrics.Result r = null;
-        for (int i = 0; i < 1200; i++) {
-            MovementMetrics.Result x = m.add(T0 + i * 10.0, 0, 0, 1);
-            if (x != null) r = x;
-        }
-        assertNotNull(r);
-        assertEquals(5.0, r.gyroRms, 1e-9);
     }
 
     private static byte[] gunzip(byte[] in) throws Exception {

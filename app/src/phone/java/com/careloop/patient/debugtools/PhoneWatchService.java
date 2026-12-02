@@ -69,7 +69,6 @@ public final class PhoneWatchService extends Service {
     private final ClockOffset clock = new ClockOffset();   // event times to epoch milliseconds
     private final RateMeter meter = new RateMeter();
     private final double[] model = new double[3];
-    private boolean bias;           // the orientation stopgap, as it was when the sensor started
     private long lastClockNanos, lastLogNanos;
     private Boolean shown;          // what the notification says now: recording or waiting
     private volatile boolean destroyed;
@@ -89,7 +88,6 @@ public final class PhoneWatchService extends Service {
             }
             meter.sample(t);
             AxisRemap.PHONE.apply(e.values[0], e.values[1], e.values[2], model);
-            if (bias) model[0] += AxisRemap.STOPGAP_BIAS_X_G * ChunkBuilder.STANDARD_GRAVITY;
             builder.add(clock.wallMs(t), model[0], model[1], model[2]);
             if (t - lastLogNanos >= 60_000_000_000L) report(t);
         }
@@ -144,7 +142,7 @@ public final class PhoneWatchService extends Service {
         }
         CarePlan plan = LocalStore.get(this).carePlan();
         WatchConfig cfg = plan.settings.watch;
-        String key = key(cfg) + "/" + PhoneWatch.isStopgapOn(this);
+        String key = key(cfg);
         boolean inHours = PhoneWatch.isRecordNow(this) || cfg.recordsAt(LocalTime.now());
         if (listeningWith != null && (!inHours || !listeningWith.equals(key))) stopListening();
         if (inHours && listeningWith == null) startListening(cfg, key);
@@ -171,13 +169,12 @@ public final class PhoneWatchService extends Service {
             return;
         }
         builder = new ChunkBuilder(cfg, this::chunk, ChunkBuilder.PHONE_MAX_GAP_MS);
-        bias = PhoneWatch.isStopgapOn(this);
         meter.restart();
         lastLogNanos = 0;
         sensors.registerListener(listener, s, 1_000_000 / cfg.rateHz, MAX_LATENCY_US, handler);
         listeningWith = key;
         Log.i(TAG, "recording at " + cfg.rateHz + " Hz" + (s.isWakeUpSensor() ? "" : " with a wake lock")
-                + ", axes " + AxisRemap.PHONE.describe() + (bias ? ", ORIENTATION STOPGAP ON: raw gravity altered" : ""));
+                + ", axes " + AxisRemap.PHONE.describe());
     }
 
     /** Each minute, on the sensor thread: what the sensor really delivers, and how often the recording was cut. */
@@ -222,8 +219,7 @@ public final class PhoneWatchService extends Service {
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_careloop)
                 .setContentTitle(getString(R.string.debug_phone_watch_note_title))
-                .setContentText(getString(!recording ? R.string.debug_phone_watch_note_waiting
-                        : PhoneWatch.isStopgapOn(this) ? R.string.debug_phone_watch_note_stopgap : R.string.debug_phone_watch_note_on))
+                .setContentText(getString(recording ? R.string.debug_phone_watch_note_on : R.string.debug_phone_watch_note_waiting))
                 .setContentIntent(open)
                 .setOngoing(true)
                 .build();

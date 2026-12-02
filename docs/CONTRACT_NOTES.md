@@ -192,8 +192,10 @@ ChunkBuilder, a foreground service of the health type, and chunks saved as the w
 that says they came from the phone, so the Backend scores them as wrist data: strap the phone to the back of the hand
 the condition affects more, screen out, top edge toward the fingers. Differences from the watch: the phone's axes are
 turned into the model's by `core/watch/AxisRemap` (a rotation, never a mirror); chunks end at a gap over 50 ms; a wall
-clock shift over 20 ms ends a chunk; the achieved rate and chunks an hour are logged. The same screen has the
-orientation check and a 2-minute movement demo that never sends anything.
+clock shift over 20 ms ends a chunk; the achieved rate and chunks an hour are logged. The same screen has "Stream 2
+hours of COPS data to the server": two real hours of one COPS participant's wrist (`assets/cops_2h.bin`, made by
+`tools/make_cops_stream.py`), replayed through ChunkBuilder with the times shifted to end now, for any enrolled
+patient whatever the plan.
 
 ## Pack fields the app reads
 
