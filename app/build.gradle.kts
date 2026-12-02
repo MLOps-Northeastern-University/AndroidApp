@@ -82,6 +82,9 @@ android {
     sourceSets.getByName("debug").java.srcDir("src/phone/java")
     sourceSets.getByName("staging").java.srcDir("src/phone/java")
     sourceSets.getByName("release").java.srcDir("src/nophone/java")
+    // The COPS replay data for "Stream 2 hours of COPS data" (src/phone/assets) ships in the same two builds.
+    sourceSets.getByName("debug").assets.srcDir("src/phone/assets")
+    sourceSets.getByName("staging").assets.srcDir("src/phone/assets")
 
     buildFeatures {
         viewBinding = true

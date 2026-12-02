@@ -56,12 +56,20 @@ public final class WatchChunks {
     private WatchChunks() {}
 
     /** Blocking. Saves and queues one encoded chunk; returns its client id. */
-    public static synchronized String save(Context ctx, byte[] encoded) throws IOException {
+    public static String save(Context ctx, byte[] encoded) throws IOException {
+        return save(ctx, encoded, false);
+    }
+
+    /**
+     * As {@link #save(Context, byte[])}; with {@code anyPlan} the plan need not record the watch (the COPS replay in
+     * the test tools works for any enrolled patient, whatever the plan).
+     */
+    public static synchronized String save(Context ctx, byte[] encoded, boolean anyPlan) throws IOException {
         Context app = ctx.getApplicationContext();
         Prefs prefs = Prefs.get(app);
         LocalStore store = LocalStore.get(app);
         CarePlan plan = store.carePlan();
-        if (!prefs.isEnrolled() || prefs.isEnded() || plan == null || !plan.wantsWatch()) {
+        if (!prefs.isEnrolled() || prefs.isEnded() || plan == null || (!anyPlan && !plan.wantsWatch())) {
             throw new IOException("this enrollment does not record the watch");
         }
         AccelChunk c = AccelChunk.decode(encoded);
