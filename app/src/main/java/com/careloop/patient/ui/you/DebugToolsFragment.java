@@ -202,10 +202,13 @@ public class DebugToolsFragment extends Fragment {
         CareLoopApp.io(() -> {
             boolean allowed = PhoneWatch.isBackgroundAllowed(app);
             String sent = PhoneWatch.status(app);
-            String line = PhoneWatch.isOn(app)
-                    ? (sent != null ? sent : "On. The first chunk is sent when it ends ("
-                    + (PhoneWatch.isLive(app) ? "1 minute" : "10 minutes") + ").")
-                    : (sent != null ? "Off. " + sent : "Off.");
+            String paused = PhoneWatch.pausedReason(app);
+            String line = !PhoneWatch.isOn(app)
+                    ? (sent != null ? "Off. " + sent : "Off.")
+                    : paused != null
+                    ? paused + (sent != null ? "\n" + sent : "")
+                    : (sent != null ? sent : "On. The first chunk is sent when it ends ("
+                    + (PhoneWatch.isLive(app) ? "1 minute" : "10 minutes") + ").");
             CareLoopApp.main(() -> {
                 if (binding == null) return;
                 binding.debugPhoneBackground.setText(allowed ? R.string.debug_phone_allowed : R.string.debug_phone_not_allowed);

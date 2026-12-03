@@ -126,15 +126,33 @@ public final class PhoneWatch {
         com.careloop.patient.CareLoopApp.notifyChanged();   // Demo tools shows it
     }
 
-    /** "12 chunks saved, the last at 14:05:01", or null before the first. */
+    /**
+     * Why it isn't recording right now although it's on: outside the plan's hours, as
+     * "Paused: outside the recording hours (06:00 to 23:00)". Null when it is recording, or is off.
+     */
+    public static String pausedReason(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        if (!isOn(app) || isRecordNow(app)) return null;
+        CarePlan plan = LocalStore.get(app).carePlan();
+        if (plan == null || !plan.wantsWatch()) return null;
+        WatchConfig w = plan.settings.watch;
+        if (w.recordsAt(java.time.LocalTime.now())) return null;
+        return "Paused: outside the recording hours (" + w.from + " to " + w.to
+                + "). Turn on Record at any hour to keep going.";
+    }
+
+    /** When the last recording was handed over for sending (epoch ms), or 0 before the first. */
+    public static long lastSentMs(Context ctx) { return prefs(ctx).getLong(K_LAST, 0); }
+
+    /** "Sent 12 times, last at 2:05 pm.", or null before the first. */
     public static String status(Context ctx) {
         SharedPreferences p = prefs(ctx);
         int n = p.getInt(K_SENT, 0);
         long last = p.getLong(K_LAST, 0);
         if (n == 0 || last == 0) return null;
-        String at = java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-                .withNano(0).toString();
-        return n + (n == 1 ? " chunk" : " chunks") + " saved for sending, the last at " + at + ".";
+        String at = com.careloop.patient.ui.Format.time(java.time.Instant.ofEpochMilli(last)
+                .atZone(java.time.ZoneId.systemDefault()).toLocalTime());
+        return "Sent " + n + (n == 1 ? " time" : " times") + ", last at " + at + ".";
     }
 
     /** On while the switch is on, the patient is enrolled and monitored, and the plan records the watch. */

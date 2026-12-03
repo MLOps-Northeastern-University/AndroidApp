@@ -15,6 +15,7 @@ public final class PhoneWatch {
     public static boolean isLive(Context ctx) { return false; }
     public static String setLive(Context ctx, boolean live) { return null; }
     public static String status(Context ctx) { return null; }
+    public static String pausedReason(Context ctx) { return null; }
     public static boolean isBackgroundAllowed(Context ctx) { return false; }
     public static void askBackgroundAllowed(Context ctx) {}
 }

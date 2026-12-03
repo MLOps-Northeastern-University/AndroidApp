@@ -218,9 +218,23 @@ public final class PhoneWatchService extends Service {
     private Notification note(boolean recording) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        String text = getString(recording ? R.string.debug_phone_watch_note_on : R.string.debug_phone_watch_note_waiting);
-        String sent = recording ? PhoneWatch.status(this) : null;
-        if (sent != null) text = (PhoneWatch.isLive(this) ? "Live. " : "") + sent;
+        String text;
+        if (recording) {
+            // "Sending to your care team every minute · last sent 2:05 pm"
+            String every = PhoneWatch.isLive(this) ? "every minute" : "every 10 minutes";
+            long last = PhoneWatch.lastSentMs(this);
+            text = getString(R.string.debug_phone_watch_note_on, every)
+                    + (last > 0 ? " · " + getString(R.string.debug_phone_watch_note_last,
+                    com.careloop.patient.ui.Format.time(java.time.Instant.ofEpochMilli(last)
+                            .atZone(java.time.ZoneId.systemDefault()).toLocalTime())) : "");
+        } else {
+            // "Paused until 6 am"
+            CarePlan plan = LocalStore.get(this).carePlan();
+            text = plan != null && plan.wantsWatch()
+                    ? getString(R.string.debug_phone_watch_note_waiting,
+                    com.careloop.patient.ui.Format.time(plan.settings.watch.from))
+                    : getString(R.string.debug_phone_watch_note_starting);
+        }
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_careloop)
                 .setContentTitle(getString(R.string.debug_phone_watch_note_title))

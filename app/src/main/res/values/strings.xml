@@ -640,11 +640,13 @@
     <string name="debug_watch_synthetic">Make 2 hours of watch data</string>
     <string name="debug_phone_watch">Use this phone as the watch</string>
     <string name="debug_phone_watch_body">For a demo without a watch. The phone records its motion in the plan\'s hours and at its rate, and sends it as the watch would, so the care team\'s timeline fills in. It keeps going in the background, with a notification. Strap the phone to the back of the hand, screen out: the model learned from wrist movement. Uses more battery.</string>
-    <string name="debug_phone_watch_channel">Phone recording (demo)</string>
-    <string name="debug_phone_watch_note_title">This phone is recording as the watch</string>
-    <string name="debug_phone_watch_note_on">Recording wrist movement. Turn it off in You, Demo tools.</string>
+    <string name="debug_phone_watch_channel">Movement tracking</string>
+    <string name="debug_phone_watch_note_title">Tracking your movement</string>
+    <string name="debug_phone_watch_note_on">Sending to your care team %1$s</string>
+    <string name="debug_phone_watch_note_last">last sent %1$s</string>
+    <string name="debug_phone_watch_note_starting">Starting…</string>
     <string name="debug_phone_tools">Phone movement tools</string>
-    <string name="debug_phone_watch_note_waiting">Waiting for the recording hours.</string>
+    <string name="debug_phone_watch_note_waiting">Paused until %1$s</string>
     <string name="debug_server">What the care team does (demo server)</string>
     <string name="debug_sim_prescription">Change the prescription</string>
     <string name="debug_sim_appointment">Move an appointment</string>
