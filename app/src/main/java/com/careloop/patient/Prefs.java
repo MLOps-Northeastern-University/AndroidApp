@@ -95,6 +95,16 @@ public final class Prefs {
         sp.edit().clear().putBoolean(K_ENDED, true).putString(K_ENDED_REASON, reason).commit();
     }
 
+    /**
+     * After a real end (Stop sharing, or the care team or the window ended it): the patient has a new code and starts
+     * again from Welcome. Everything else was already deleted at the end; this drops the ended marker. The totals
+     * EndSummary kept stay until the new enrollment replaces them.
+     */
+    @SuppressLint("ApplySharedPref")
+    public void clearEndedForNewEnrollment() {
+        sp.edit().clear().commit();
+    }
+
     /** After a 401 UNAUTHORIZED, or a wrong code, the patient can enroll again from the start. */
     @SuppressLint("ApplySharedPref")
     public void clearForReenroll(String reason) {

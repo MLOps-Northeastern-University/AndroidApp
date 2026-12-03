@@ -49,6 +49,10 @@ public class EndedFragment extends Fragment {
             binding.endedSummary.setVisibility(show ? View.VISIBLE : View.GONE);
             binding.endedView.setText(show ? R.string.ended_hide : R.string.ended_view);
         });
+        binding.endedAgain.setOnClickListener(v -> {
+            Prefs.get(requireContext()).clearEndedForNewEnrollment();
+            androidx.navigation.fragment.NavHostFragment.findNavController(this).navigate(R.id.action_global_welcome);
+        });
         binding.endedClose.setOnClickListener(v -> requireActivity().finishAndRemoveTask());
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { requireActivity().finishAndRemoveTask(); }
