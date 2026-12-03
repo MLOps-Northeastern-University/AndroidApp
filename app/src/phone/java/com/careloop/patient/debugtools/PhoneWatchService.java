@@ -141,7 +141,7 @@ public final class PhoneWatchService extends Service {
             return;
         }
         CarePlan plan = LocalStore.get(this).carePlan();
-        WatchConfig cfg = plan.settings.watch;
+        WatchConfig cfg = PhoneWatch.config(this, plan.settings.watch);   // Live: 1-minute chunks
         String key = key(cfg);
         boolean inHours = PhoneWatch.isRecordNow(this) || cfg.recordsAt(LocalTime.now());
         if (listeningWith != null && (!inHours || !listeningWith.equals(key))) stopListening();
@@ -205,6 +205,8 @@ public final class PhoneWatchService extends Service {
             try {
                 WatchChunks.save(this, c.encode());
                 WorkScheduler.syncNow(this, WorkScheduler.REASON_ACTION, false, false);
+                PhoneWatch.chunkSaved(this, System.currentTimeMillis());
+                if (!destroyed) getSystemService(NotificationManager.class).notify(NOTE_ID, note(true));
             } catch (IOException e) {
                 Log.w(TAG, "chunk not saved: " + e.getClass().getSimpleName());
             }
@@ -216,10 +218,13 @@ public final class PhoneWatchService extends Service {
     private Notification note(boolean recording) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        String text = getString(recording ? R.string.debug_phone_watch_note_on : R.string.debug_phone_watch_note_waiting);
+        String sent = recording ? PhoneWatch.status(this) : null;
+        if (sent != null) text = (PhoneWatch.isLive(this) ? "Live. " : "") + sent;
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_careloop)
                 .setContentTitle(getString(R.string.debug_phone_watch_note_title))
-                .setContentText(getString(recording ? R.string.debug_phone_watch_note_on : R.string.debug_phone_watch_note_waiting))
+                .setContentText(text)
                 .setContentIntent(open)
                 .setOngoing(true)
                 .build();

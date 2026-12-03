@@ -10,4 +10,11 @@ public final class PhoneWatch {
     public static String set(Context ctx, boolean on) { return "Not available in release builds"; }
     public static String poke(Context ctx) { return null; }
     public static void open(Context ctx) {}
+    public static boolean isRecordNow(Context ctx) { return false; }
+    public static String setRecordNow(Context ctx, boolean on) { return null; }
+    public static boolean isLive(Context ctx) { return false; }
+    public static String setLive(Context ctx, boolean live) { return null; }
+    public static String status(Context ctx) { return null; }
+    public static boolean isBackgroundAllowed(Context ctx) { return false; }
+    public static void askBackgroundAllowed(Context ctx) {}
 }

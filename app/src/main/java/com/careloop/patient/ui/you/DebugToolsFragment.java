@@ -76,12 +76,61 @@ public class DebugToolsFragment extends Fragment {
         binding.debugUnseed.setOnClickListener(v -> removeLauncher.launch(DemoSeeder.writePermissions()));
         binding.debugWatchSynthetic.setEnabled(SyntheticWatch.isAvailable());
         binding.debugWatchSynthetic.setOnClickListener(v -> watch(binding.debugWatchSynthetic, () -> SyntheticWatch.run(app)));
-        binding.debugPhoneWatch.setEnabled(PhoneWatch.isAvailable(app));
+        // Staging has only the phone's own tools: hide the cards of tools this build doesn't have, and their chips.
+        boolean seeder = DemoSeeder.isAvailable();
+        binding.debugCardHc.setVisibility(seeder ? View.VISIBLE : View.GONE);
+        binding.debugJumpHc.setVisibility(seeder ? View.VISIBLE : View.GONE);
+        binding.debugWatchSynthetic.setVisibility(SyntheticWatch.isAvailable() ? View.VISIBLE : View.GONE);
+        boolean fakeServer = ApiProvider.fake(app) != null;
+        binding.debugCardServer.setVisibility(fakeServer || seeder ? View.VISIBLE : View.GONE);
+        binding.debugJumpServer.setVisibility(fakeServer || seeder ? View.VISIBLE : View.GONE);
+
+        // The chips jump to their card.
+        jump(binding.debugJumpPhone, binding.debugCardPhone);
+        jump(binding.debugJumpReplay, binding.debugCardReplay);
+        jump(binding.debugJumpSync, binding.debugCardSync);
+        jump(binding.debugJumpHc, binding.debugCardHc);
+        jump(binding.debugJumpServer, binding.debugCardServer);
+
+        // The phone as the watch: on or off, Live (1-minute chunks), any hour, and running in the background.
+        boolean phone = PhoneWatch.isAvailable(app);
+        binding.debugPhoneWatch.setEnabled(phone);
+        binding.debugPhoneLive.setEnabled(phone);
+        binding.debugPhoneNow.setEnabled(phone);
+        binding.debugPhoneAllow.setEnabled(phone);
         binding.debugPhoneWatch.setChecked(PhoneWatch.isOn(app));
+        binding.debugPhoneLive.setChecked(PhoneWatch.isLive(app));
+        binding.debugPhoneNow.setChecked(PhoneWatch.isRecordNow(app));
         binding.debugPhoneWatch.setOnCheckedChangeListener((b, on) -> CareLoopApp.io(() -> {
             String problem = PhoneWatch.set(app, on);
             if (problem != null) say(problem);
+            phoneStatus();
         }));
+        binding.debugPhoneLive.setOnCheckedChangeListener((b, on) -> CareLoopApp.io(() -> {
+            String problem = PhoneWatch.setLive(app, on);
+            if (problem != null) say(problem);
+        }));
+        binding.debugPhoneNow.setOnCheckedChangeListener((b, on) -> CareLoopApp.io(() -> {
+            String problem = PhoneWatch.setRecordNow(app, on);
+            if (problem != null) say(problem);
+        }));
+        binding.debugPhoneAllow.setOnClickListener(v -> PhoneWatch.askBackgroundAllowed(requireContext()));
+
+        // Recorded COPS movement (Ayush's 2-hour replay).
+        binding.debugCopsStream.setEnabled(phone);
+        binding.debugCopsStream.setOnClickListener(v -> {
+            v.setEnabled(false);
+            binding.debugCopsStatus.setText("Reading the COPS data...");
+            CareLoopApp.io(() -> {
+                String done = com.careloop.patient.debugtools.CopsStream.run(app,
+                        line -> CareLoopApp.main(() -> { if (binding != null) binding.debugCopsStatus.setText(line); }));
+                CareLoopApp.main(() -> {
+                    if (binding == null) return;
+                    binding.debugCopsStatus.setText(done);
+                    v.setEnabled(true);
+                });
+            });
+        });
         binding.debugLocal.setOnClickListener(v -> CareLoopApp.io(() ->
                 say(getString(R.string.debug_local_done, SyncEngine.runLocal(app)))));
         binding.debugSync.setOnClickListener(v -> WorkScheduler.syncNow(app, WorkScheduler.REASON_MANUAL, true, true));
@@ -120,6 +169,7 @@ public class DebugToolsFragment extends Fragment {
             binding.debugSimList.addView(b, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
         }
+        binding.debugServerNote.setText(fake != null ? R.string.debug_server_note_fake : R.string.debug_server_note_real);
         binding.debugOffline.setEnabled(fake != null);
         binding.debugErrors.setEnabled(fake != null);
         if (fake != null) {
@@ -128,13 +178,41 @@ public class DebugToolsFragment extends Fragment {
             binding.debugOffline.setOnCheckedChangeListener((c, on) -> fake.setOffline(on));
             binding.debugErrors.setOnCheckedChangeListener((c, on) -> fake.setServerErrors(on));
         }
-        CareLoopApp.CHANGED.observe(getViewLifecycleOwner(), t -> status());
+        CareLoopApp.CHANGED.observe(getViewLifecycleOwner(), t -> {
+            status();
+            phoneStatus();
+        });
     }
 
     @Override
     public void onResume() {
         super.onResume();
         status();
+        phoneStatus();
+    }
+
+    /** Scrolls the page so the card is at the top. */
+    private void jump(View chip, View card) {
+        chip.setOnClickListener(v -> binding.debugScroll.smoothScrollTo(0, card.getTop()));
+    }
+
+    /** Whether the phone may run in the background, and what it has recorded so far. */
+    private void phoneStatus() {
+        Context app = requireContext().getApplicationContext();
+        CareLoopApp.io(() -> {
+            boolean allowed = PhoneWatch.isBackgroundAllowed(app);
+            String sent = PhoneWatch.status(app);
+            String line = PhoneWatch.isOn(app)
+                    ? (sent != null ? sent : "On. The first chunk is sent when it ends ("
+                    + (PhoneWatch.isLive(app) ? "1 minute" : "10 minutes") + ").")
+                    : (sent != null ? "Off. " + sent : "Off.");
+            CareLoopApp.main(() -> {
+                if (binding == null) return;
+                binding.debugPhoneBackground.setText(allowed ? R.string.debug_phone_allowed : R.string.debug_phone_not_allowed);
+                binding.debugPhoneAllow.setVisibility(allowed ? View.GONE : View.VISIBLE);
+                binding.debugPhoneStatus.setText(line);
+            });
+        });
     }
 
     private void seed() {
