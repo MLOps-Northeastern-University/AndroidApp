@@ -19,6 +19,11 @@ android {
         val apiBaseUrl = (project.findProperty("careloopApiBaseUrl") as String?) ?: "https://api.careloop.invalid"
         buildConfigField("String", "API_MODE", "\"$apiMode\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        // The demo patient replay (debug and staging tools): the public folder with manifest.json and the day files.
+        // The phone tools screen can change it, for a laptop folder served over http.
+        val replayBaseUrl = (project.findProperty("careloopReplayBaseUrl") as String?)
+            ?: "https://storage.googleapis.com/mednova-demo-replays/v1/"
+        buildConfigField("String", "REPLAY_BASE_URL", "\"$replayBaseUrl\"")
         // Push is off until these are set (-P, gradle.properties, or the git-ignored local.properties, where a
         // laptop keeps its Firebase client settings). No google-services.json is needed in the build.
         val laptopProps = Properties().apply {
@@ -85,6 +90,11 @@ android {
     // The COPS replay data for "Stream 2 hours of COPS data" (src/phone/assets) ships in the same two builds.
     sourceSets.getByName("debug").assets.srcDir("src/phone/assets")
     sourceSets.getByName("staging").assets.srcDir("src/phone/assets")
+    // The demo mode's screens and cards (the live demo patient replay) are in the same two builds.
+    sourceSets.getByName("debug").res.srcDir("src/phone/res")
+    sourceSets.getByName("staging").res.srcDir("src/phone/res")
+    // Unit tests of the phone tools (the replay format, clock and download) run with the debug unit tests.
+    sourceSets.getByName("testDebug").java.srcDir("src/testPhone/java")
 
     buildFeatures {
         viewBinding = true
@@ -126,6 +136,8 @@ dependencies {
     // Wrist movement chunks from the paired Wear OS watch (the :wear module), over the Wearable Data Layer.
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
     testImplementation("junit:junit:4.13.2")
+    // The real org.json for the JVM unit tests (the platform ships it on the phone, as core does).
+    testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.work:work-testing:2.12.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

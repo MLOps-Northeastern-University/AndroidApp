@@ -53,6 +53,7 @@ public class CareLoopApp extends Application {
         // and a changed token is sent at the next sync (saveToken skips one the Backend has).
         if (p.isEnrolled() && !p.isEnded()) PushSetup.start(this);
         io(() -> com.careloop.patient.debugtools.PhoneWatch.poke(this));   // debug builds' "phone as the watch"; release: nothing
+        com.careloop.patient.debugtools.DemoMode.init(this);   // debug and staging: the demo patient replay; release: nothing
         if (p.isEnrolled() && p.isOnboardingDone() && !p.isEnded()) {
             WorkScheduler.ensurePeriodic(this);   // UPDATE keeps the schedule when nothing changed
         }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Demo mode (debug and staging builds only): the live demo patient replay. -->
+<resources>
+    <string name="demo_live">Live demo</string>
+    <string name="demo_live_feed">Live feed</string>
+    <string name="demo_stop">Stop</string>
+    <string name="demo_loading">Loading the demo patients…</string>
+    <string name="demo_advanced">Advanced</string>
+    <string name="demo_url_hint">Replay files URL (empty: the team\'s bucket)</string>
+    <string name="demo_url_note">A laptop folder: run python -m http.server 8080 in it, then adb reverse tcp:8080 tcp:8080, and use http://127.0.0.1:8080/ (debug builds only).</string>
+    <string name="demo_reload">Reload the list</string>
+    <string name="demo_delete_all">Delete all demo data</string>
+    <string name="demo_delete">Delete downloaded data</string>
+    <string name="demo_before">Before you start: register the patient in the care portal with these medicines and this side, and enroll this phone with its code.</string>
+    <string name="demo_feed_title">Live feed</string>
+    <string name="demo_feed_chunks">Chunks today</string>
+    <string name="demo_feed_minutes">Minutes sent</string>
+    <string name="demo_feed_doses">Doses</string>
+    <string name="demo_feed_checkins">Check-ins</string>
+    <string name="demo_feed_latest">Latest</string>
+    <string name="demo_feed_empty">Nothing yet. Each chunk, dose and check-in shows here as it is sent, with the server\'s answer.</string>
+    <string name="demo_sync_now">Sync now</string>
+    <string name="demo_stop_replay">Stop the replay</string>
+</resources>

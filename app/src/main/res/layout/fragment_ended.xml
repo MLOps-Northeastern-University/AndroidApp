@@ -97,11 +97,21 @@
             android:layout_weight="1"
             android:minHeight="24dp" />
 
+        <!-- A new monitoring period: the clinic gives a new code, and the app starts again from Welcome. -->
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/ended_close"
+            android:id="@+id/ended_again"
             style="@style/Widget.CareLoop.Button.Primary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:text="@string/ended_again" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ended_close"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
             android:text="@string/ended_close" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

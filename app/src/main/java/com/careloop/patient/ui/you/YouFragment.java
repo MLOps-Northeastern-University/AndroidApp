@@ -47,12 +47,12 @@ public class YouFragment extends Fragment {
         binding.openNotifications.setOnClickListener(v -> Links.notificationSettings(this));
         binding.stopSharing.setOnClickListener(v -> confirmStop());
         bindAppearance();
-        binding.debugTools.setVisibility(DemoSeeder.isAvailable() ? View.VISIBLE : View.GONE);
+        // One entry for every demo tool: debug builds have them all; staging has the phone's own movement tools
+        // (the phone as the watch, the COPS replay); release has none.
+        boolean demo = DemoSeeder.isAvailable() || com.careloop.patient.debugtools.PhoneWatch.isAvailable(requireContext());
+        binding.debugTools.setVisibility(demo ? View.VISIBLE : View.GONE);
         binding.debugTools.setOnClickListener(v -> NavHostFragment.findNavController(this).navigate(R.id.debugToolsFragment));
-        // Debug and staging builds only (the release stub says no): the phone's own movement tools.
-        binding.phoneTools.setVisibility(com.careloop.patient.debugtools.PhoneWatch.isAvailable(requireContext())
-                ? View.VISIBLE : View.GONE);
-        binding.phoneTools.setOnClickListener(v -> com.careloop.patient.debugtools.PhoneWatch.open(requireContext()));
+        binding.phoneTools.setVisibility(View.GONE);   // now a card on Demo tools
         binding.youVersion.setText(getString(R.string.you_version, BuildConfig.VERSION_NAME, BuildConfig.API_MODE));
         vm.plan().observe(getViewLifecycleOwner(), this::render);
         vm.stopping().observe(getViewLifecycleOwner(), busy -> {

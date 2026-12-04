@@ -16,12 +16,21 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- "Let it run in the background": asks Android to leave the recorder running with the screen off. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application>
         <service
             android:name="com.careloop.patient.debugtools.PhoneWatchService"
             android:exported="false"
             android:foregroundServiceType="health" />
+        <!-- "Replay a demo patient (live)": plays a downloaded COPS demo patient back as the watch. -->
+        <service
+            android:name="com.careloop.patient.debugtools.DemoReplayService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
         <activity android:name="com.careloop.patient.debugtools.PhoneToolsActivity" android:exported="false" />
+        <!-- Demo mode's live feed: what the replay sends and what the server answered. -->
+        <activity android:name="com.careloop.patient.debugtools.LiveFeedActivity" android:exported="false" />
     </application>
 </manifest>

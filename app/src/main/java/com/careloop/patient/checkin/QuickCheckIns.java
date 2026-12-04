@@ -88,6 +88,27 @@ public final class QuickCheckIns {
         return hits;
     }
 
+    /**
+     * A replayed answer (the demo patient replay in the debug tools): saved and sent as the patient's own would be,
+     * answered at {@code answeredAt}, but never checked against the safety rules, never kept for them, and it answers
+     * no care team request. Returns its client_id, or null when it could not be saved. Blocking.
+     */
+    public static String submitReplayed(Context ctx, QuickCheckIn quick, Answers answers, Instant hour, Instant answeredAt,
+                                         String trigger) {
+        Context app = ctx.getApplicationContext();
+        if (answers.asMap().isEmpty()) return null;
+        String id = ClientIds.random();
+        try {
+            LocalStore.get(app).enqueue(Outbox.RESPONSE, id, CheckInResponse.item(id, quick.pack, answeredAt, trigger, answers, hour));
+        } catch (JSONException | IllegalArgumentException e) {
+            Log.w(Config.TAG, "replayed check-in not saved: " + e.getClass().getSimpleName());
+            return null;
+        }
+        Prefs.get(app).setQuickHour(hour);   // Today does not ask about an hour the replay answered
+        WorkScheduler.syncNow(app, WorkScheduler.REASON_ACTION, false, false);
+        return id;
+    }
+
     /** After a dose was logged: the movement question as a notification, unless this hour is answered. Blocking. */
     public static void askAfterDose(Context ctx) {
         Context app = ctx.getApplicationContext();

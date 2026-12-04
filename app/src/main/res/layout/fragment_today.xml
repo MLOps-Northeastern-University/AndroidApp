@@ -83,6 +83,13 @@
                     android:text="@string/today_sync_now" />
             </LinearLayout>
 
+            <!-- Demo mode: a demo patient replayed live as the watch (debug and staging tools only). -->
+            <FrameLayout
+                android:id="@+id/today_demo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+
             <!-- How has your movement been? One question at a time, at the top: the thing to do now. -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/quick_card"
