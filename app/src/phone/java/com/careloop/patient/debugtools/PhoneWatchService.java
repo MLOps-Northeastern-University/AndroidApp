@@ -100,7 +100,9 @@ public final class PhoneWatchService extends Service {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL,
                 getString(R.string.debug_phone_watch_channel), NotificationManager.IMPORTANCE_LOW));
-        startForeground(NOTE_ID, note(false), ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);
+        // No database read here (the main thread): check() swaps in the real text at once, on the recorder thread.
+        startForeground(NOTE_ID, built(getString(R.string.debug_phone_watch_note_starting)),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);
         sensors = getSystemService(SensorManager.class);
         alarms = getSystemService(AlarmManager.class);
         wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "careloop:phone-watch");
@@ -214,10 +216,8 @@ public final class PhoneWatchService extends Service {
         handler.post(this::check);
     }
 
-    /** Recording now, or waiting for the plan's hours. Tapping it opens the app. */
+    /** Recording now, or waiting for the plan's hours (reads the plan: never on the main thread). */
     private Notification note(boolean recording) {
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         String text;
         if (recording) {
             // "Sending to your care team every minute · last sent 2:05 pm"
@@ -235,6 +235,13 @@ public final class PhoneWatchService extends Service {
                     com.careloop.patient.ui.Format.time(plan.settings.watch.from))
                     : getString(R.string.debug_phone_watch_note_starting);
         }
+        return built(text);
+    }
+
+    /** The notification with this text. Tapping it opens the app. */
+    private Notification built(String text) {
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_careloop)
                 .setContentTitle(getString(R.string.debug_phone_watch_note_title))
