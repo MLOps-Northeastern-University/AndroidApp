@@ -29,8 +29,11 @@ def text(p):
     return p.read_text(encoding="utf-8")
 
 
-# 1. Only HttpTransport opens network connections; the app talks only to our API (and Firebase).
-openers = [p.name for p in JAVA if re.search(r"openConnection\(|new Socket\(|OkHttp|HttpClient", text(p))]
+# 1. Only HttpTransport opens network connections; the app talks only to our API (and Firebase). The one other is
+#    the debug and staging tools' ReplayDownloader (src/phone, never in release), which reads the public demo replay
+#    files with no sign-in.
+REPLAY = APP / "phone" / "java" / "com" / "careloop" / "patient" / "debugtools" / "ReplayDownloader.java"
+openers = [p.name for p in JAVA if p != REPLAY and re.search(r"openConnection\(|new Socket\(|OkHttp|HttpClient", text(p))]
 check("only net/HttpTransport opens a connection", openers == ["HttpTransport.java"], str(openers))
 
 # 2. Every API path is /v1/enroll or under /v1/me, with no patient id in the path.

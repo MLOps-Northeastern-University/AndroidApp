@@ -46,6 +46,8 @@ public class TodayViewModel extends AndroidViewModel {
         public LocalTime checkInTime;
         /** The movement check-in, or null when the plan has none or monitoring is not on today. */
         public com.careloop.patient.core.pack.QuickCheckIn quick;
+        /** A demo replay is on: it answers the check-ins itself, so none is asked. */
+        public boolean demoReplay;
         public Instant quickHour;          // the hour it asks about now
         public boolean quickAnswered;      // and that hour is told already
         public List<LocalStore.MessageEntry> messages = Collections.emptyList();
@@ -57,6 +59,8 @@ public class TodayViewModel extends AndroidViewModel {
         public boolean watch;            // the plan records the watch's wrist movement
         public int watchWornMinutes;     // today
         public Instant watchLastEnd;     // the newest chunk's end, or null
+        /** Demo mode: the replayed demo patient stands in for the watch ("Demo watch: COPS-41 ..."), else null. */
+        public String demoWatch;
     }
 
     private final MutableLiveData<State> state = new MutableLiveData<>();
@@ -85,7 +89,8 @@ public class TodayViewModel extends AndroidViewModel {
             s.checkInAsked = CheckInResponse.TRIGGER_CARE_TEAM.equals(p.pendingCheckInTrigger());
             s.checkInDone = CheckIns.doneToday(app) && !s.checkInAsked;
             s.checkInTime = CheckIns.dailyTime(s.plan);
-            if (s.plan.monitoring.state(today) == com.careloop.patient.core.plan.Monitoring.STATE_ACTIVE) {
+            s.demoReplay = com.careloop.patient.debugtools.DemoMode.isReplaying(app);
+            if (!s.demoReplay && s.plan.monitoring.state(today) == com.careloop.patient.core.plan.Monitoring.STATE_ACTIVE) {
                 s.quick = com.careloop.patient.checkin.QuickCheckIns.of(s.plan);
             }
             s.quickHour = com.careloop.patient.checkin.QuickCheckIns.hourNow();
@@ -99,7 +104,8 @@ public class TodayViewModel extends AndroidViewModel {
             if (s.plan.metrics().contains(Metric.HEART_RATE) || s.plan.metrics().contains(Metric.STEPS)) {
                 s.day = DaySummary.of(recent, now, zone);
             }
-            s.watch = s.plan.wantsWatch();
+            s.demoWatch = com.careloop.patient.debugtools.DemoMode.watchLine(app);   // release: always null
+            s.watch = s.plan.wantsWatch() || s.demoWatch != null;
             if (s.watch) {
                 s.watchWornMinutes = WatchChunks.wornMinutesOn(app, today);
                 s.watchLastEnd = WatchChunks.lastChunkEnd(app);

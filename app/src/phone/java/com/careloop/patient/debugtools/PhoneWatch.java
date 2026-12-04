@@ -56,10 +56,20 @@ public final class PhoneWatch {
         ctx.startActivity(new Intent(ctx, PhoneToolsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
-    /** Off the main thread: turn it on or off, then start or stop the recorder. Returns why it didn't start, or null. */
+    /**
+     * Off the main thread: turn it on or off, then start or stop the recorder. Turning it on stops a demo patient
+     * replay (one watch at a time). Returns why it didn't start, or what it stopped, or null.
+     */
     public static String set(Context ctx, boolean on) {
+        String stopped = null;
+        String replaying = on ? DemoReplay.replayingId(ctx) : null;
+        if (replaying != null) {
+            DemoReplay.stop(ctx);
+            stopped = "The live replay of " + replaying + " stopped: this phone is the watch now (one at a time).";
+        }
         prefs(ctx).edit().putBoolean(K_ON, on).commit();
-        return poke(ctx);
+        String problem = poke(ctx);
+        return problem != null ? problem : stopped;
     }
 
     /** Off the main thread: starts or stops the recorder to match the switch and the plan. Returns why not, or null. */

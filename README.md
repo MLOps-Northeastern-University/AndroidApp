@@ -183,6 +183,9 @@ Open **You > Demo tools**. You can:
   levodopa dose).
 - Use this phone as the watch: the phone records its own accelerometer all day, in the plan's hours and at its
   rate, and sends it as the watch would. For a demo without a Wear OS watch: strap the phone to the wrist.
+- Demo patients (live): tap one of the 6 COPS demo patients to download it and play it back in real time as the
+  watch, with its doses and hourly check-ins, so the care portal fills in like a real patient. Today then shows a
+  demo card, and the live feed shows each chunk, dose and check-in with the server's answer (docs/DEMO.md).
 - End monitoring, or turn off the connection.
 
 ## How the app connects
@@ -307,6 +310,7 @@ adb reverse tcp:8000 tcp:8000
 | `careloopApiMode` | `fake` (the default, the demo server) or `http`. |
 | `careloopApiBaseUrl` | The API base URL. Emulator: `http://10.0.2.2:8000`. Phone on USB: `http://127.0.0.1:8000`, with `adb reverse tcp:8000 tcp:8000`. Cloud: the Cloud Run `https://` URL. |
 | `careloopDevAuth` | `true` in a debug build with `http` and no Firebase values: the app signs in as `dev-<random id>`, which a local Backend with `DEV_AUTH` on accepts. Release and staging builds ignore it. |
+| `careloopReplayBaseUrl` | Debug and staging: the public folder of the demo patient replay files (default `https://storage.googleapis.com/mednova-demo-replays/v1/`). The phone tools screen can change it. |
 | `careloopFirebaseAppId`, `careloopFirebaseApiKey`, `careloopFirebaseProjectId`, `careloopFirebaseSenderId` | The Firebase project of the Backend. They turn on the sign-in and push messages. In `http` mode the sign-in needs them, so enroll fails without them. You do not need `google-services.json`. |
 
 Only debug builds can use plain HTTP, and only to local hosts.
@@ -347,7 +351,7 @@ python3 tools/check_contract.py
 
 `check_contract.py` makes sure that:
 
-- Only one class opens a network connection.
+- Only one class opens a network connection (besides the debug and staging tools' replay download).
 - Each path is `/v1/enroll` or starts with `/v1/me`.
 - Log calls show no values.
 - Each notification has a lock screen version.
@@ -387,7 +391,7 @@ ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest
 | Test set | Count |
 |---|---|
 | Core JVM tests | 143 |
-| App unit tests | 8 |
+| App unit tests | 42 |
 | Instrumented tests | 52 |
 
 ## Make the demo files

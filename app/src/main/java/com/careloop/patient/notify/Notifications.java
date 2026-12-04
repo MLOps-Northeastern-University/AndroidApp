@@ -84,6 +84,7 @@ public final class Notifications {
     }
 
     public static void showCheckIn(Context ctx, boolean careTeamAsked) {
+        if (com.careloop.patient.debugtools.DemoMode.isReplaying(ctx)) return;   // the replay answers them
         NotificationCompat.Builder b = base(ctx, Config.CH_CHECKIN, Config.NOTIF_CHECKIN, Config.OPEN_CHECKIN,
                 ctx.getString(careTeamAsked ? R.string.notif_checkin_asked_title : R.string.notif_checkin_title),
                 ctx.getString(R.string.notif_checkin_body))
@@ -99,6 +100,7 @@ public final class Notifications {
      * Stiff or slow and Extra movement open the check-in to ask how much. After a dose it starts "Dose noted".
      */
     public static void showQuickCheckIn(Context ctx, java.time.Instant hour, String trigger) {
+        if (com.careloop.patient.debugtools.DemoMode.isReplaying(ctx)) return;   // the replay answers them
         boolean afterDose = CheckInResponse.TRIGGER_AFTER_DOSE.equals(trigger);
         String body = ctx.getString(R.string.quick_notif_body, Format.hourSpan(ctx, hour));
         NotificationCompat.Builder b = base(ctx, Config.CH_CHECKIN, Config.NOTIF_QUICK, Config.OPEN_QUICK,
@@ -171,6 +173,7 @@ public final class Notifications {
 
     /** "Time for Metformin", with Taken and Skip. The medicine name is hidden on the lock screen. */
     public static void showDose(Context ctx, String clientId, Medicine m) {
+        if (com.careloop.patient.debugtools.DemoMode.isReplaying(ctx)) return;   // the replay logs the diary's doses
         int id = doseId(ctx, clientId);
         String body = m.instructions == null ? m.dose : ctx.getString(R.string.notif_dose_body, m.dose, m.instructions);
         NotificationCompat.Builder b = base(ctx, Config.CH_DOSES, id, Config.OPEN_MEDICINES,

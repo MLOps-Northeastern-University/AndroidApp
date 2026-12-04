@@ -109,6 +109,54 @@ access is revoked when the app closes, and the old sign-in now gets 403 "Monitor
 from the demo server, as from the Backend. The watch gets a message to stop and to delete its chunks and its
 key. (Demo tools > **End monitoring** shows the care-team side.)
 
+## A live demo patient (real API)
+
+For a demo against the real Backend and care portal with no watch, the phone plays back one of the 6 COPS demo
+patients (never used to train the model) in real time, as if the watch were recording now: the wrist movement,
+the diary's doses, and its hourly check-ins. The Backend scores it live, and the portal's timeline, doses and
+check-ins fill in like a real patient's. Debug and staging builds only.
+
+1. Build with the real API (see the README), for example `./gradlew :app:installDebug -PcareloopApiMode=http
+   -PcareloopApiBaseUrl=https://<the Cloud Run URL>`, or the staging build.
+2. Open **You > Demo tools**. The first card, **Demo patients (live)**, lists the demo patients as presets: the
+   id, a summary, "8 days, 95 MB", and whether it is on the phone. Under each it says what to set in the portal.
+3. In the care portal, register a test patient with Parkinson's, **with that side**, and set **those medicines**
+   in its prescription, so the doses the phone logs match them. Make the clinic code, and enroll the phone with it.
+4. Back in Demo tools, **tap the preset**. It downloads the patient's files when they are not on the phone yet
+   (with progress; each file is checked against its sha256, and a stopped download goes on where it was), then
+   starts the replay. The recording's first sample (when the patient put the watch on) plays the moment you tap,
+   whatever the hour, and everything after it (movement, doses, check-ins, the next days) follows at real speed, at
+   the same distance from that sample. The chunks carry the phone's time now, so the Backend sees live data. At the
+   end of the recording it plays again from the first sample, until you stop it.
+5. The app is now in demo mode. **Today** starts with a "Live demo" card: the patient, the recording's own clock
+   ("Recording day 1 of 8, 4:42 PM", not the phone's), and the watch (connected, recording or off the wrist),
+   with **Live feed** and **Stop**. The watch card says the demo patient is the watch.
+6. **Live feed** (from the Today card or Demo tools) shows the transfer as it happens: each chunk (its time span,
+   samples and size), each dose logged and each check-in sent, with the server's answer as the sync reports it
+   (Waiting, Accepted, Retrying, Rejected), today's counts, the last accepted upload, and what waits in the
+   outbox. Event times are the recording's ("Day 1, 4:42:10 PM"). It reads again every few seconds; **Sync now**
+   sends at once.
+
+Each minute the movement whose time has come goes through the watch's chunking and each finished chunk is sent; a
+diary dose is logged as taken at its time, and a diary hour's answers are sent as the movement check-in about that
+hour (never with the safety screens). A check-in is sent about the clock hour nearest its shifted diary hour, as
+the Backend's hours are whole.
+
+The phone is one enrolled patient, so one replay plays at a time: tapping another preset during a replay asks
+"COPS-41 is playing. Stop it and start COPS-50?". Use this phone as the watch and a replay never run together:
+starting one stops the other, and the app says so. The other patients (the manifest's "test" group) run on the
+server simulator (`tools/sim`), one patient per enrollment, each on its own time-of-day mapping.
+
+**Delete downloaded data** under a preset removes its files, after asking (when it is the one playing, it stops it
+first). **Delete all demo data**, under the presets with the room the demo files take, asks first, stops any replay,
+removes every downloaded replay and the live feed, and demo mode ends; it says how many MB it freed. Data already
+sent to the Backend stays there. **Advanced** has the replay files URL. They come from
+`careloopReplayBaseUrl` (the team's bucket by default; `tools/make_demo_replays.py` makes them; only the
+manifest's "demo" group is offered, as the "test" group is replayed by the server's simulator). To test with a
+laptop folder: run `python -m http.server 8080` in it, `adb reverse tcp:8080 tcp:8080`, put
+`http://127.0.0.1:8080/` in the URL field and tap **Reload the list** (debug builds only; staging needs https).
+Turn off **Use this phone as the watch** during a replay, or both send movement.
+
 ## Afterwards
 
 If you used **Write demo readings**, remove those records: Demo tools >

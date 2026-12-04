@@ -1,0 +1,17 @@
+[Unit]
+Description=MedNova simulated patients (COPS replays against the Backend)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=sim
+WorkingDirectory=/opt/patient-sim
+# API_URL and FIREBASE_WEB_API_KEY (root-readable only)
+EnvironmentFile=/etc/patient-sim.env
+Environment=SIM_STATE=/opt/patient-sim/sim_state.json SIM_CACHE=/opt/patient-sim/replay_cache
+ExecStart=/usr/bin/python3 /opt/patient-sim/patient_simulator.py run
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

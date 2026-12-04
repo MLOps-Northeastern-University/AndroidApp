@@ -74,6 +74,28 @@ public final class SyncEngine {
     private static final int MAX_CALLS_PER_TYPE = 20;
     private static final int MAX_MESSAGE_PAGES = 5;
 
+    /** What became of an outbox item: the API took it, rejected it, it was dropped, it waits to retry, or it is kept. */
+    public static final String ITEM_SENT = "sent", ITEM_REJECTED = "rejected", ITEM_DROPPED = "dropped",
+            ITEM_RETRY = "retry", ITEM_KEPT = "kept";
+
+    /** Hears what became of each watch chunk and batch item (the debug tools' live feed). Codes only, no values. */
+    public interface ItemListener { void item(String type, String clientId, String outcome, String code); }
+
+    /** Set by the debug and staging tools; null in release builds. */
+    public static volatile ItemListener itemListener;
+
+    private static void tell(String type, List<LocalStore.Item> items, String outcome, String code) {
+        ItemListener l = itemListener;
+        if (l == null) return;
+        for (LocalStore.Item it : items) {
+            try {
+                l.item(type, it.clientId, outcome, code);
+            } catch (RuntimeException e) {
+                Log.w(Config.TAG, "item listener failed: " + e.getClass().getSimpleName());
+            }
+        }
+    }
+
     public static final class Options {
         public String reason = WorkScheduler.REASON_MANUAL;
         public boolean models;   // after a model_available push
@@ -292,30 +314,36 @@ public final class SyncEngine {
         byte[] chunk = WatchChunks.read(app, it.body);
         if (chunk == null) {
             store.removeFromOutbox(one);   // its file is gone or cannot be opened
+            tell(Outbox.WATCH, one, ITEM_DROPPED, "file gone");
             return 0;
         }
         try {
             api.uploadWatchChunk(token, WatchUpload.body(it.body, chunk));
             store.removeFromOutbox(one);
             WatchChunks.delete(app, it.body);
+            tell(Outbox.WATCH, one, ITEM_SENT, null);
             return 1;
         } catch (JSONException | IllegalArgumentException e) {
             store.removeFromOutbox(one);
             WatchChunks.delete(app, it.body);
             Log.w(Config.TAG, "watch chunk dropped: bad shape");
+            tell(Outbox.WATCH, one, ITEM_DROPPED, "bad shape");
             return 0;
         } catch (ApiException e) {
             if (e.status == 404 && ApiError.NOT_FOUND.equals(e.code)) {
                 Log.w(Config.TAG, "watch chunks kept: the API has no watch call");
+                tell(Outbox.WATCH, one, ITEM_KEPT, "no watch call");
                 return -1;
             }
             if (e.outcome() == CallOutcome.DROP || e.outcome() == CallOutcome.SPLIT) {
                 store.removeFromOutbox(one);
                 WatchChunks.delete(app, it.body);
                 Log.w(Config.TAG, "watch chunk dropped: " + e.brief());
+                tell(Outbox.WATCH, one, ITEM_DROPPED, e.brief());
                 return 0;
             }
             store.retryLater(one);
+            tell(Outbox.WATCH, one, ITEM_RETRY, e.brief());
             throw stop(app, e);
         }
     }
@@ -333,6 +361,16 @@ public final class SyncEngine {
                 for (UploadResult.Rejection x : r.rejected) codes.append(' ').append(x.code);
                 Log.w(Config.TAG, type + ": " + r.rejected.size() + " rejected:" + codes);
             }
+            if (itemListener != null) {
+                List<LocalStore.Item> took = new ArrayList<>(batch);
+                for (UploadResult.Rejection x : r.rejected) {
+                    LocalStore.Item hit = null;
+                    for (LocalStore.Item it : batch) if (it.clientId.equals(x.clientId)) hit = it;
+                    if (hit == null && x.clientId == null && x.index >= 0 && x.index < batch.size()) hit = batch.get(x.index);
+                    if (hit != null && took.remove(hit)) tell(type, java.util.Collections.singletonList(hit), ITEM_REJECTED, x.code);
+                }
+                tell(type, took, ITEM_SENT, null);
+            }
             return batch.size();
         } catch (ApiException e) {
             int outcome = e.outcome();
@@ -344,9 +382,11 @@ public final class SyncEngine {
             if (outcome == CallOutcome.DROP || outcome == CallOutcome.SPLIT) {
                 store.removeFromOutbox(batch);
                 Log.w(Config.TAG, type + ": " + batch.size() + " dropped: " + e.brief());
+                tell(type, batch, ITEM_DROPPED, e.brief());
                 return 0;
             }
             store.retryLater(batch);
+            tell(type, batch, ITEM_RETRY, e.brief());
             throw stop(app, e);
         }
     }

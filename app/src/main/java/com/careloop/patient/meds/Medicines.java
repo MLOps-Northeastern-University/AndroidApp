@@ -104,9 +104,10 @@ public final class Medicines {
 
     /**
      * Logs a dose outside the schedule. It is sent as a taken dose with no scheduled_for, so the model and the
-     * care team's timeline see it at its time, and kept on the phone (sealed) for the week's history.
+     * care team's timeline see it at its time, and kept on the phone (sealed) for the week's history. Returns its
+     * client_id, or null when it could not be saved.
      */
-    public static synchronized void logExtra(Context ctx, String medicineId, Instant takenAt) {
+    public static synchronized String logExtra(Context ctx, String medicineId, Instant takenAt) {
         Context app = ctx.getApplicationContext();
         LocalStore store = LocalStore.get(app);
         Instant now = Instant.now();
@@ -124,10 +125,11 @@ public final class Medicines {
             kept.put(json(new Extra(clientId, medicineId, taken)));
             store.setSealedState(EXTRA_STATE, new JSONObject().put("doses", kept));
         } catch (JSONException ex) {
-            return;
+            return null;
         }
         WorkScheduler.syncNow(app, WorkScheduler.REASON_ACTION, false, false);
         CareLoopApp.notifyChanged();
+        return clientId;
     }
 
     /** Extra doses taken from {@code from} until {@code to}, oldest first. */

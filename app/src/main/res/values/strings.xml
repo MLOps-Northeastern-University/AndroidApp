@@ -615,6 +615,9 @@
     <string name="debug_open">Demo tools</string>
     <string name="debug_title">Demo tools</string>
     <string name="debug_intro">For a test patient only: everything here is sent and scored as this patient\'s data. Tap a chip to jump to its tools.</string>
+    <string name="debug_jump_demo">Demo patients</string>
+    <string name="debug_demo_card">Demo patients (live)</string>
+    <string name="debug_demo_body">A real Parkinson\'s patient from the COPS dataset, never used to train the model, played back live as the watch: the wrist movement, the diary\'s doses, and its hourly check-ins. Tap one to start.</string>
     <string name="debug_jump_phone">Phone as watch</string>
     <string name="debug_jump_replay">Recorded data</string>
     <string name="debug_jump_sync">Sync</string>

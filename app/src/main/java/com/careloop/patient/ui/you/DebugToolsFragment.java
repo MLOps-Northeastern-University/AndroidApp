@@ -36,6 +36,7 @@ import java.util.Map;
 /** Debug builds only: demo readings, care team actions on the demo server, and network switches. */
 public class DebugToolsFragment extends Fragment {
     private FragmentDebugToolsBinding binding;
+    private boolean syncingSwitch;
     private ActivityResultLauncher<String[]> writeLauncher;
     private ActivityResultLauncher<String[]> removeLauncher;
 
@@ -85,7 +86,14 @@ public class DebugToolsFragment extends Fragment {
         binding.debugCardServer.setVisibility(fakeServer || seeder ? View.VISIBLE : View.GONE);
         binding.debugJumpServer.setVisibility(fakeServer || seeder ? View.VISIBLE : View.GONE);
 
+        // Demo patients replayed live (debug and staging tools; release builds have no Demo tools at all).
+        boolean demo = com.careloop.patient.debugtools.DemoMode.isAvailable();
+        binding.debugCardDemo.setVisibility(demo ? View.VISIBLE : View.GONE);
+        binding.debugJumpDemo.setVisibility(demo ? View.VISIBLE : View.GONE);
+        com.careloop.patient.debugtools.DemoMode.presets(this, binding.debugDemoSlot);
+
         // The chips jump to their card.
+        jump(binding.debugJumpDemo, binding.debugCardDemo);
         jump(binding.debugJumpPhone, binding.debugCardPhone);
         jump(binding.debugJumpReplay, binding.debugCardReplay);
         jump(binding.debugJumpSync, binding.debugCardSync);
@@ -101,11 +109,14 @@ public class DebugToolsFragment extends Fragment {
         binding.debugPhoneWatch.setChecked(PhoneWatch.isOn(app));
         binding.debugPhoneLive.setChecked(PhoneWatch.isLive(app));
         binding.debugPhoneNow.setChecked(PhoneWatch.isRecordNow(app));
-        binding.debugPhoneWatch.setOnCheckedChangeListener((b, on) -> CareLoopApp.io(() -> {
-            String problem = PhoneWatch.set(app, on);
-            if (problem != null) say(problem);
-            phoneStatus();
-        }));
+        binding.debugPhoneWatch.setOnCheckedChangeListener((b, on) -> {
+            if (syncingSwitch) return;   // set from the state, not by a tap
+            CareLoopApp.io(() -> {
+                String problem = PhoneWatch.set(app, on);   // on: stops a demo patient replay (one watch at a time)
+                if (problem != null) say(problem);
+                phoneStatus();
+            });
+        });
         binding.debugPhoneLive.setOnCheckedChangeListener((b, on) -> CareLoopApp.io(() -> {
             String problem = PhoneWatch.setLive(app, on);
             if (problem != null) say(problem);
@@ -201,6 +212,7 @@ public class DebugToolsFragment extends Fragment {
         Context app = requireContext().getApplicationContext();
         CareLoopApp.io(() -> {
             boolean allowed = PhoneWatch.isBackgroundAllowed(app);
+            boolean phoneOn = PhoneWatch.isOn(app);   // a demo patient replay turns it off
             String sent = PhoneWatch.status(app);
             String paused = PhoneWatch.pausedReason(app);
             String line = !PhoneWatch.isOn(app)
@@ -214,6 +226,11 @@ public class DebugToolsFragment extends Fragment {
                 binding.debugPhoneBackground.setText(allowed ? R.string.debug_phone_allowed : R.string.debug_phone_not_allowed);
                 binding.debugPhoneAllow.setVisibility(allowed ? View.GONE : View.VISIBLE);
                 binding.debugPhoneStatus.setText(line);
+                if (binding.debugPhoneWatch.isChecked() != phoneOn) {
+                    syncingSwitch = true;
+                    binding.debugPhoneWatch.setChecked(phoneOn);
+                    syncingSwitch = false;
+                }
             });
         });
     }

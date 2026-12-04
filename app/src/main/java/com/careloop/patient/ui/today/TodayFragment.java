@@ -136,6 +136,7 @@ public class TodayFragment extends Fragment {
         renderSleep(s.sleep);
         renderDay(s.plan, s.day);
         renderWatch(s);
+        com.careloop.patient.debugtools.DemoMode.today(this, binding.todayDemo);   // debug and staging: demo mode
         binding.todayMessages.setVisibility(s.messages.isEmpty() ? View.GONE : View.VISIBLE);
         binding.todayMessagesList.removeAllViews();
         for (LocalStore.MessageEntry e : s.messages) {
@@ -194,7 +195,7 @@ public class TodayFragment extends Fragment {
         else if (s.checkInDone) binding.checkinText.setText(R.string.today_checkin_done);
         else if (s.checkInTime != null) binding.checkinText.setText(getString(R.string.today_checkin_at, Format.time(s.checkInTime)));
         else binding.checkinText.setText(R.string.today_checkin_any);
-        binding.checkinNow.setVisibility(hasQuestions && !s.checkInDone ? View.VISIBLE : View.GONE);
+        binding.checkinNow.setVisibility(hasQuestions && !s.checkInDone && !s.demoReplay ? View.VISIBLE : View.GONE);
     }
 
     /**
@@ -205,10 +206,12 @@ public class TodayFragment extends Fragment {
         boolean on = s.quick != null;
         binding.quickCard.setVisibility(on ? View.VISIBLE : View.GONE);
         // The daily check-in card is for the other packs; with the movement check-in it keeps only Add a reading.
-        binding.checkinTitle.setVisibility(on ? View.GONE : View.VISIBLE);
-        binding.checkinText.setVisibility(on ? View.GONE : View.VISIBLE);
-        if (on) binding.checkinNow.setVisibility(View.GONE);
-        binding.checkinCard.setVisibility(on && binding.addReading.getVisibility() != View.VISIBLE ? View.GONE : View.VISIBLE);
+        // A demo replay asks nothing either: it sends the diary's check-ins itself.
+        boolean noAsk = on || s.demoReplay;
+        binding.checkinTitle.setVisibility(noAsk ? View.GONE : View.VISIBLE);
+        binding.checkinText.setVisibility(noAsk ? View.GONE : View.VISIBLE);
+        if (noAsk) binding.checkinNow.setVisibility(View.GONE);
+        binding.checkinCard.setVisibility(noAsk && binding.addReading.getVisibility() != View.VISIBLE ? View.GONE : View.VISIBLE);
         if (!on) {
             quick = null;
             return;
@@ -350,15 +353,17 @@ public class TodayFragment extends Fragment {
         binding.watchCard.setVisibility(s.watch ? View.VISIBLE : View.GONE);
         if (!s.watch) return;
         String wrist = Format.wrist(requireContext(), s.plan.settings.watch.wrist);
+        String last;
         if (s.watchLastEnd == null) {
             binding.watchWorn.setText(getString(R.string.watch_none_yet, wrist));
-            binding.watchLast.setText(getString(R.string.watch_hours, Format.time(s.plan.settings.watch.from),
-                    Format.time(s.plan.settings.watch.to)));
-            return;
+            last = getString(R.string.watch_hours, Format.time(s.plan.settings.watch.from), Format.time(s.plan.settings.watch.to));
+        } else {
+            binding.watchWorn.setText(getString(R.string.watch_worn_today, Format.duration(requireContext(), s.watchWornMinutes)));
+            last = getString(R.string.watch_last_data,
+                    Format.time(s.watchLastEnd.atZone(java.time.ZoneId.systemDefault()).toLocalTime()));
         }
-        binding.watchWorn.setText(getString(R.string.watch_worn_today, Format.duration(requireContext(), s.watchWornMinutes)));
-        binding.watchLast.setText(getString(R.string.watch_last_data,
-                Format.time(s.watchLastEnd.atZone(java.time.ZoneId.systemDefault()).toLocalTime())));
+        // Demo mode: the replayed patient is the watch
+        binding.watchLast.setText(s.demoWatch == null ? last : s.demoWatch + "\n" + last);
     }
 
     private void renderDay(CarePlan plan, DaySummary d) {
