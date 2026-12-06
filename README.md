@@ -391,7 +391,7 @@ ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest
 | Test set | Count |
 |---|---|
 | Core JVM tests | 143 |
-| App unit tests | 42 |
+| App unit tests | 44 |
 | Instrumented tests | 52 |
 
 ## Make the demo files
@@ -445,7 +445,7 @@ its commits. `main-backup` keeps `main` as it was before the 2026-10-25 work.
 
 | Date | Who | What changed | PR |
 |---|---|---|---|
-| 2026-12-04 | Sam Selvaraj | Demo patients for a demo without a watch: Demo tools downloads one of the 16 COPS patients the model never trains on (`tools/make_demo_replays.py`, published to a public bucket) and replays it live from its first sample: the wrist movement, the diary's doses and its check-ins, with a live feed of what was sent and accepted. One patient at a time, deletable, and no prompts while it plays. `tools/sim/` simulates the others against the Backend from a small VM. Phone as the watch no longer crashes on start | (this PR) |
+| 2026-12-04 | Sam Selvaraj | Demo patients for a demo without a watch: Demo tools downloads one of the 16 COPS patients the model never trains on (`tools/make_demo_replays.py`, published to a public bucket) and replays it live on the phone's clock (each recording day at its own time of day): the wrist movement, the diary's doses and its check-ins, with a live feed of what was sent and accepted. One patient at a time, deletable, and no prompts while it plays. `tools/sim/` simulates the others against the Backend from a small VM. Phone as the watch no longer crashes on start | (this PR) |
 | 2026-10-25 | Ayush Varma | Staging build against the Cloud Run Backend, CI builds of the watch app and staging, and release signing in CI from repository secrets | None (`651ea31`) |
 | 2026-10-25 | Ayush Varma | Phone model for Parkinson's: feature spec 3 from the last hour of wrist movement (MLModel's features ported to Java and matched to its own code to 1e-9), and demo models with rollout and rollback on DEMO-PARK | None (`974e33e`, `651ea31`) |
 | 2026-10-25 | Ayush Varma | Watch path: the Wear OS app (`wear`), chunks sealed on the watch and the phone and sent over the Data Layer, upload to `/v1/me/watch-chunks`, wear time on Today, the wrist and hours from the care plan, and synthetic and phone-sensor test paths in Demo tools | None (`974e33e`, `791b78c`, `651ea31`) |

@@ -51,7 +51,9 @@ public final class DemoMode {
     /** "connected, recording", "connected, off the wrist", or "not connected". */
     static String watchState(Context ctx) {
         if (!DemoReplay.isConnected(ctx)) return "not connected (open CareLoop)";
-        return DemoReplay.isWorn(ctx) ? "connected, recording" : "connected, off the wrist";
+        if (DemoReplay.isWorn(ctx)) return "connected, recording";
+        String next = DemoReplay.nextData(ctx);   // off the main thread, as every caller is
+        return "connected, off the wrist" + (next == null ? "" : ", " + next);
     }
 
     /** Today's demo card: shown while a replay runs, hidden otherwise. On the main thread. */

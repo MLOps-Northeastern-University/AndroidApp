@@ -197,12 +197,13 @@ hours of COPS data to the server": two real hours of one COPS participant's wris
 `tools/make_cops_stream.py`), replayed through ChunkBuilder with the times shifted to end now, for any enrolled
 patient whatever the plan. Demo tools' "Demo patients (live)" (`debugtools/DemoReplay`, the manifest's "demo" group)
 downloads one of the 6 COPS demo patients from a public folder (`careloopReplayBaseUrl`, files checked by sha256; `ReplayDownloader` is the one class
-besides HttpTransport that opens a connection, and sends no sign-in) and plays it at real speed from Start: its first
-sample plays at the moment Start is pressed and the rest at the same distance from it (looping at the end), at the
-phone's time now, its 50 Hz movement fed through the plan's ChunkBuilder each minute (a gap is not worn, so
+besides HttpTransport that opens a connection, and sends no sign-in) and plays it on the phone's clock from Start, each
+time of day kept as tools/sim does (the recording day worn at that time of day plays today, else the first full day;
+the next day tomorrow; the first day again after the last; nothing before Start), its 50 Hz movement fed through the
+plan's ChunkBuilder each minute (a gap is not worn, so
 nothing is sent and the chunk ends), the diary's doses as taken extra doses matched to the prescription by name, and
-its hourly answers as quick check-ins (trigger `random_prompt`, about the clock hour nearest the shifted diary hour,
-never checked against the safety rules). One replay at a time, never with the phone as the watch. While it runs,
+its hourly answers as quick check-ins (trigger `random_prompt`, about the diary's hour on the phone's clock, never
+checked against the safety rules). One replay at a time, never with the phone as the watch. While it runs,
 Today shows a demo card and the watch card counts the replay as the watch; the live feed reads each item's fate from
 `SyncEngine.itemListener` (sent, rejected, dropped, retry, kept: codes only, set in debug and staging builds, null in
 release).

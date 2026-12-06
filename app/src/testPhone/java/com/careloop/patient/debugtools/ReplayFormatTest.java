@@ -280,87 +280,126 @@ public class ReplayFormatTest {
         assertNull(ReplayFormat.nextDose(c, p.doses, ms(START.plusDays(1), 9, 0, 0)));
     }
 
-    // ---- the live replay: the first sample plays when Start is pressed ----
+    // ---- the live replay: on the phone's clock, each time of day kept ----
 
-    /** Day 0 worn from 16:42 (the watch was put on then), a full day 1, a dose 2 h in, a check-in before the watch. */
-    private static ReplayFormat.Patient liveManifest() throws Exception {
+    /**
+     * Days 1 to 3: day 1 worn from 14:39 (the watch was put on then), a full day 2 from 06:05, a short day 3. A 06:30
+     * dose on day 2, a check-in about 06:00 to 07:00 on day 2, and one about day 3's 23:00 answered after midnight.
+     */
+    private static ReplayFormat.Patient wallManifest() throws Exception {
         JSONObject p = new JSONObject().put("id", "COPS-41").put("days", new JSONArray()
-                        .put(new JSONObject().put("day", 0).put("file", "d0").put("bytes", 1).put("sha256", "a"))
-                        .put(new JSONObject().put("day", 1).put("file", "d1").put("bytes", 1).put("sha256", "b")))
-                .put("doses", new JSONArray().put(new JSONObject().put("day", 0).put("second", 18 * 3600 + 42 * 60)
+                        .put(new JSONObject().put("day", 1).put("file", "d1").put("bytes", 1).put("sha256", "a").put("worn_minutes", 440))
+                        .put(new JSONObject().put("day", 2).put("file", "d2").put("bytes", 1).put("sha256", "b").put("worn_minutes", 985))
+                        .put(new JSONObject().put("day", 3).put("file", "d3").put("bytes", 1).put("sha256", "c").put("worn_minutes", 360)))
+                .put("doses", new JSONArray().put(new JSONObject().put("day", 2).put("second", 6 * 3600 + 30 * 60)
                         .put("drug", "Levodopa").put("mg", 100)))
                 .put("check_ins", new JSONArray()
-                        .put(new JSONObject().put("day", 0).put("second", 16 * 3600 + 5 * 60).put("hour_second", 15 * 3600)
-                                .put("kinesia_score", 0).put("asleep", false))
-                        .put(new JSONObject().put("day", 0).put("second", 18 * 3600 + 5 * 60).put("hour_second", 17 * 3600)
-                                .put("kinesia_score", -1).put("asleep", false)));
+                        .put(new JSONObject().put("day", 2).put("second", 7 * 3600 + 5 * 60).put("hour_second", 6 * 3600)
+                                .put("kinesia_score", -1).put("asleep", false))
+                        .put(new JSONObject().put("day", 4).put("second", 5 * 60).put("hour_second", 23 * 3600)
+                                .put("kinesia_score", JSONObject.NULL).put("asleep", true)));
         return ReplayFormat.parseManifest(new JSONObject().put("format", "CRP1").put("patients", new JSONArray().put(p))).get(0);
     }
 
-    @Test public void theFirstSamplePlaysWhenStartIsPressed() throws Exception {
-        ReplayFormat.Patient p = liveManifest();
+    /** The days' segments: day 1 14:39 to 22:00, day 2 06:05 to 22:30, day 3 06:00 to 12:00 (a few samples each). */
+    private static Map<Integer, List<ReplayFormat.Segment>> wallDays() throws Exception {
         Map<Integer, List<ReplayFormat.Segment>> days = new HashMap<>();
-        days.put(0, segments(50, new long[][]{{sec(16, 42, 0), 50 * 3600}}));   // 16:42 to 17:42
-        days.put(1, segments(50, new long[][]{{sec(7, 0, 0), 500}}));
-        long first = ReplayFormat.firstSampleRec(p, d -> {
+        days.put(1, segments(50, new long[][]{{sec(14, 39, 0), 50 * (7 * 3600 + 21 * 60)}}));
+        days.put(2, segments(50, new long[][]{{sec(6, 5, 0), 50 * (16 * 3600 + 25 * 60)}}));
+        days.put(3, segments(50, new long[][]{{sec(6, 0, 0), 50 * 6 * 3600}}));
+        return days;
+    }
+
+    private static ReplayFormat.SpanLoader spansOf(Map<Integer, List<ReplayFormat.Segment>> days) {
+        return d -> {
             List<long[]> out = new ArrayList<>();
             for (ReplayFormat.Segment s : days.get(d)) out.add(new long[]{s.startMs, s.endMs()});
             return out;
-        });
-        assertEquals(sec(16, 42, 0), first);
-        long start = ms(START, 2, 12, 0);   // pressed at 02:12 at night: it plays at once anyway
-        ReplayFormat.Clock c = ReplayFormat.Clock.live(p, start, first, ZONE);
-        List<Double> times = new ArrayList<>();
-        ReplayFormat.samplesBetween(c, start - 1, start + 1000, days::get, (t, x, y, z, cpg) -> times.add(t));
-        assertEquals(start, times.get(0), 1e-6);              // the first sample, now
-        assertEquals(51, times.size());                       // and a second of them at 50 Hz
-        assertEquals(1, c.dayAt(start) + 1);                  // recording day 1 ...
-        assertEquals("recording day 1, 16:42", ReplayFormat.recordingLabel(c.recAt(start),
-                ReplayFormat.recordingTime(c.recAt(start)).toString()));
-        // day 1's 07:00 plays 14 h 18 min after the start
-        List<Double> later = new ArrayList<>();
-        long day1 = start + (24 * 60 - 16 * 60 - 42 + 7 * 60) * 60_000L;
-        ReplayFormat.samplesBetween(c, day1 - 1, day1, days::get, (t, x, y, z, cpg) -> later.add(t));
-        assertEquals(1, later.size());
-        assertEquals(day1, later.get(0), 1e-6);
+        };
     }
 
-    @Test public void aDoseTwoHoursIntoTheRecordingFiresTwoHoursAfterStart() throws Exception {
-        ReplayFormat.Patient p = liveManifest();
-        long start = ms(START, 2, 12, 0);
-        ReplayFormat.Clock c = ReplayFormat.Clock.live(p, start, sec(16, 42, 0), ZONE);
-        long twoHours = start + 2 * 3_600_000L;
-        assertTrue(ReplayFormat.dosesDue(c, p.doses, start, twoHours - 1).isEmpty());
-        List<ReplayFormat.Due<ReplayFormat.ReplayDose>> due = ReplayFormat.dosesDue(c, p.doses, twoHours - 1, twoHours);
+    @Test public void theStartDayIsTheOneWornAtThisTimeOfDay() throws Exception {
+        ReplayFormat.Patient p = wallManifest();
+        ReplayFormat.SpanLoader spans = spansOf(wallDays());
+        assertEquals(2, ReplayFormat.chooseStartDay(p, spans, sec(10, 0, 0)));   // day 1 is off at 10:00, day 2 on
+        assertEquals(1, ReplayFormat.chooseStartDay(p, spans, sec(14, 30, 0)));  // day 1 starts within 15 minutes
+        assertEquals(1, ReplayFormat.chooseStartDay(p, spans, sec(20, 0, 0)));
+        // 00:11: nobody wore it; the first full day (the most worn after the lowest)
+        assertEquals(2, ReplayFormat.chooseStartDay(p, spans, sec(0, 11, 0)));
+    }
+
+    @Test public void startedAtNightTheFirstDataPlaysAtItsOwnTimeOfDay() throws Exception {
+        ReplayFormat.Patient p = wallManifest();
+        Map<Integer, List<ReplayFormat.Segment>> days = wallDays();
+        long start = ms(START, 0, 11, 0);
+        int startDay = ReplayFormat.chooseStartDay(p, spansOf(days), sec(0, 11, 0));
+        ReplayFormat.Clock c = new ReplayFormat.Clock(START, startDay, p.firstDay(), p.lastDay(), ZONE);
+        assertEquals(ms(START, 6, 5, 0), ReplayFormat.nextDataMs(c, spansOf(days), start));   // "next data at 06:05"
+        List<Double> times = new ArrayList<>();
+        assertEquals(0, ReplayFormat.samplesBetween(c, start, ms(START, 6, 4, 59), days::get, (t, x, y, z, cpg) -> {}));
+        ReplayFormat.samplesBetween(c, start, ms(START, 6, 5, 1), days::get, (t, x, y, z, cpg) -> times.add(t));
+        assertEquals(ms(START, 6, 5, 0), times.get(0), 1e-6);
+        assertEquals(51, times.size());
+        assertEquals("recording day 2, 06:05", ReplayFormat.recordingLabel(c.recAt(ms(START, 6, 5, 0)),
+                ReplayFormat.recordingTime(c.recAt(ms(START, 6, 5, 0))).toString()));
+    }
+
+    @Test public void startedInTheAfternoonDayOnePlaysFrom1439() throws Exception {
+        ReplayFormat.Patient p = wallManifest();
+        Map<Integer, List<ReplayFormat.Segment>> days = wallDays();
+        int startDay = ReplayFormat.chooseStartDay(p, spansOf(days), sec(14, 30, 0));
+        ReplayFormat.Clock c = new ReplayFormat.Clock(START, startDay, p.firstDay(), p.lastDay(), ZONE);
+        List<Double> times = new ArrayList<>();
+        ReplayFormat.samplesBetween(c, ms(START, 14, 30, 0), ms(START, 14, 39, 0), days::get, (t, x, y, z, cpg) -> times.add(t));
+        assertEquals(1, times.size());
+        assertEquals(ms(START, 14, 39, 0), times.get(0), 1e-6);   // the same day, at 14:39
+        assertEquals(1, c.dayAt(ms(START, 14, 39, 0)));
+        assertEquals(2, c.dayAt(ms(START.plusDays(1), 6, 0, 0)));   // day 2 tomorrow
+    }
+
+    @Test public void aDoseAt0630PlaysAt0630AndCheckInsAreAboutTheirHour() throws Exception {
+        ReplayFormat.Patient p = wallManifest();
+        long start = ms(START, 0, 11, 0);
+        ReplayFormat.Clock c = new ReplayFormat.Clock(START, 2, p.firstDay(), p.lastDay(), ZONE);
+        List<ReplayFormat.Due<ReplayFormat.ReplayDose>> due = ReplayFormat.dosesDue(c, p.doses, start, ms(START, 23, 0, 0));
         assertEquals(1, due.size());
-        assertEquals(twoHours, due.get(0).atMs);
-        // the check-in of 15:00 to 16:00 came before the watch was on: it never plays; the 17:00 one at 18:05 does
-        List<ReplayFormat.Due<ReplayFormat.CheckIn>> answers = ReplayFormat.checkInsDue(c, p.checkIns, start, twoHours);
+        assertEquals(ms(START, 6, 30, 0), due.get(0).atMs);
+        List<ReplayFormat.Due<ReplayFormat.CheckIn>> answers = ReplayFormat.checkInsDue(c, p.checkIns, start, ms(START, 23, 0, 0));
         assertEquals(1, answers.size());
-        assertEquals(start + (83 * 60_000L), answers.get(0).atMs);          // 18:05 is 1 h 23 min after 16:42
-        assertEquals(answers.get(0).atMs - 65 * 60_000L, answers.get(0).hourMs);
-        assertEquals(Integer.valueOf(-1), answers.get(0).item.kinesia);
+        assertEquals(ms(START, 7, 5, 0), answers.get(0).atMs);
+        assertEquals(ms(START, 6, 0, 0), answers.get(0).hourMs);   // a whole clock hour
+        assertEquals(answers.get(0).hourMs, ReplayFormat.nearestHour(answers.get(0).hourMs));
+        // day 3's 23:00 hour is answered at 00:05 after it, on the date the lowest day plays next
+        List<ReplayFormat.Due<ReplayFormat.CheckIn>> night = ReplayFormat.checkInsDue(c, p.checkIns,
+                ms(START.plusDays(1), 23, 30, 0), ms(START.plusDays(2), 0, 10, 0));
+        assertEquals(1, night.size());
+        assertEquals(ms(START.plusDays(2), 0, 5, 0), night.get(0).atMs);
+        assertEquals(ms(START.plusDays(1), 23, 0, 0), night.get(0).hourMs);
+        // nothing from before Start
+        assertTrue(ReplayFormat.dosesDue(c, p.doses, start, ms(START, 6, 29, 59)).isEmpty());
+        assertTrue(ReplayFormat.checkInsDue(c, p.checkIns, ms(START, 0, 0, 0) - 1, start).isEmpty());
     }
 
-    @Test public void atTheEndItPlaysAgainFromTheFirstSample() throws Exception {
-        ReplayFormat.Patient p = liveManifest();
-        long start = ms(START, 2, 12, 0);
-        long first = sec(16, 42, 0);
-        ReplayFormat.Clock c = ReplayFormat.Clock.live(p, start, first, ZONE);
-        assertEquals(2 * ReplayFormat.Clock.DAY_MS - first, c.cycleMs);   // to the end of day 1
-        assertEquals(Long.MAX_VALUE, c.endMs(p));                         // it loops for as long as it runs
-        long again = start + c.cycleMs;
-        assertEquals(1, c.cycleAt(again));
-        assertEquals(first, c.recAt(again));
-        List<ReplayFormat.Due<ReplayFormat.ReplayDose>> due = ReplayFormat.dosesDue(c, p.doses, again, again + 2 * 3_600_000L);
-        assertEquals(1, due.size());
-        assertEquals(again + 2 * 3_600_000L, due.get(0).atMs);
-        Map<Integer, List<ReplayFormat.Segment>> days = new HashMap<>();
-        days.put(0, segments(50, new long[][]{{first, 500}}));
+    @Test public void afterTheLastDayTheLowestPlaysNextAndItKeepsGoing() throws Exception {
+        ReplayFormat.Patient p = wallManifest();
+        Map<Integer, List<ReplayFormat.Segment>> days = wallDays();
+        ReplayFormat.Clock c = new ReplayFormat.Clock(START, 2, p.firstDay(), p.lastDay(), ZONE);
+        assertEquals(2, c.dayAt(ms(START, 12, 0, 0)));
+        assertEquals(3, c.dayAt(ms(START.plusDays(1), 12, 0, 0)));
+        assertEquals(1, c.dayAt(ms(START.plusDays(2), 12, 0, 0)));   // wrapped
+        assertEquals(2, c.dayAt(ms(START.plusDays(3), 12, 0, 0)));
+        assertEquals(0, c.cycleAt(ms(START.plusDays(1), 12, 0, 0)));
+        assertEquals(1, c.cycleAt(ms(START.plusDays(2), 12, 0, 0)));
+        assertEquals(Long.MAX_VALUE, c.endMs(p));
+        // day 1's 14:39 plays on the third date, then day 2's dose again the day after
         List<Double> times = new ArrayList<>();
-        ReplayFormat.samplesBetween(c, again - 1, again + 100, days::get, (t, x, y, z, cpg) -> times.add(t));
-        assertEquals(again, times.get(0), 1e-6);
-        assertEquals(again + 2 * 3_600_000L, ReplayFormat.nextDose(c, p.doses, again).atMs);
+        ReplayFormat.samplesBetween(c, ms(START.plusDays(2), 14, 38, 0), ms(START.plusDays(2), 14, 39, 0), days::get,
+                (t, x, y, z, cpg) -> times.add(t));
+        assertEquals(1, times.size());
+        assertEquals(ms(START.plusDays(2), 14, 39, 0), times.get(0), 1e-6);
+        assertEquals(ms(START.plusDays(3), 6, 30, 0), ReplayFormat.nextDose(c, p.doses, ms(START, 7, 0, 0)).atMs);
+        assertEquals(ms(START.plusDays(2), 14, 39, 0),
+                ReplayFormat.nextDataMs(c, spansOf(days), ms(START.plusDays(1), 13, 0, 0)));
     }
 
     @Test public void aReplayedCheckInIsAboutTheNearestWholeHour() {

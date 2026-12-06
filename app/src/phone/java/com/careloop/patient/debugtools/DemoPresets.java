@@ -183,7 +183,7 @@ final class DemoPresets {
             new MaterialAlertDialogBuilder(f.requireContext())
                     .setTitle(switchQuestion(replaying, p.id))
                     .setMessage("This phone is one enrolled patient, so one replay plays at a time. " + p.id
-                            + " starts at its first sample now. What " + replaying + " sent stays in the Backend.")
+                            + " starts now, on the phone's clock. What " + replaying + " sent stays in the Backend.")
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton("Stop and start", (d, w) -> go(p, true))
                     .show();
@@ -225,7 +225,7 @@ final class DemoPresets {
                 }
                 boolean phoneWatch = PhoneWatch.isOn(app);
                 String problem = DemoReplay.start(app);
-                result = problem != null ? problem : p.id + " is replaying live from its first sample."
+                result = problem != null ? problem : p.id + " is replaying live, on the phone's clock."
                         + (phoneWatch ? " Use this phone as the watch is off now (one watch at a time)." : "");
             } catch (Exception e) {
                 result = "Download stopped: " + e.getMessage() + ". Tap " + p.id + " again to go on.";

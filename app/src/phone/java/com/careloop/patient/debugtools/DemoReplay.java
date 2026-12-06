@@ -19,16 +19,16 @@ import java.util.Map;
 
 /**
  * Debug and staging builds only: a demo patient replayed live as the watch. One of the COPS demo patients the model
- * never trained on is downloaded (ReplayDownloader) and played back at real speed by DemoReplayService: the
- * recording's first sample plays the moment Start is pressed, and everything after it (the wrist movement as watch
- * chunks, the diary's doses as taken doses, its hourly answers as quick check-ins) follows at its own distance from
- * that sample, at the phone's time now, so the Backend scores it live. At the end it plays again from the first
- * sample. The phone is one enrolled patient, so one replay at a time, and never with "Use this phone as the watch".
+ * never trained on is downloaded (ReplayDownloader) and played back by DemoReplayService on the phone's clock, each
+ * time of day kept, as the server's simulator does: the recording day that covers the time Start is pressed plays
+ * today, the next one tomorrow, and the lowest again after the last (ReplayFormat.Clock). The wrist movement goes as
+ * watch chunks at the phone's time, the diary's doses as taken doses at their times (a 06:30 dose at 06:30), and its
+ * hourly answers as quick check-ins about their hours, so the Backend scores it live. Nothing from before Start is
+ * sent. The phone is one enrolled patient, so one replay at a time, and never with "Use this phone as the watch".
  * Test patient only.
  *
- * The state lives in prefs, so the service picks up where it was after a restart: the patient, the origin (the wall
- * time Start was pressed and the recording time of the first sample) and the loop length, how far the movement was
- * saved, and how far the doses and check-ins were sent.
+ * The state lives in prefs, so the service picks up where it was after a restart: the patient, the start date and the
+ * day that played on it, how far the movement was saved, and how far the doses and check-ins were sent.
  */
 public final class DemoReplay {
     private static final String FILE = "careloop_debug";
@@ -36,9 +36,11 @@ public final class DemoReplay {
     private static final String K_CHOSEN = "replay_chosen";
     private static final String K_ON = "replay_on";
     private static final String K_PATIENT = "replay_patient";
-    private static final String K_ORIGIN_WALL = "replay_origin_wall_ms";   // when Start was pressed
-    private static final String K_ORIGIN_REC = "replay_origin_rec_ms";     // the recording time of the first sample
-    private static final String K_CYCLE = "replay_cycle_ms";               // one play of the recording
+    private static final String K_STARTED_MS = "replay_started_ms";       // when Start was pressed
+    private static final String K_FIRST_DATE = "replay_first_date";        // the local date Start was pressed
+    private static final String K_START_DAY = "replay_start_day";          // the recording day that played on it
+    private static final String K_LOWEST_DAY = "replay_lowest_day";        // the recording's days, lowest and last
+    private static final String K_LAST_DAY = "replay_last_day";
     private static final String K_SAVED_TO = "replay_saved_to_ms";         // movement saved as chunks up to here
     private static final String K_EVENTS_TO = "replay_events_to_ms";       // doses and check-ins sent up to here
     private static final String K_CHUNKS = "replay_chunks";
@@ -96,7 +98,8 @@ public final class DemoReplay {
     public static String replayingId(Context ctx) { return isOn(ctx) ? patientId(ctx) : null; }
 
     /**
-     * Off the main thread: starts replaying the chosen patient, its first sample now. A replay already running and
+     * Off the main thread: starts replaying the chosen patient on the phone's clock, from now (the recording day that
+     * covers this time of day plays today; see ReplayFormat.chooseStartDay). A replay already running and
      * "Use this phone as the watch" stop first (one patient, one watch). Returns why it could not start, or null.
      */
     public static String start(Context ctx) {
@@ -108,19 +111,22 @@ public final class DemoReplay {
         ReplayFormat.Patient patient = patient(app, chosen(app));
         if (patient == null) return "Load the list and choose a patient first.";
         if (!ReplayDownloader.isDownloaded(dir(app), patient)) return "Download " + patient.id + " first.";
-        long first;
+        long now = System.currentTimeMillis();
+        ZoneId zone = ZoneId.systemDefault();
+        java.time.LocalDate today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate();
+        long msOfDay = now - today.atStartOfDay(zone).toInstant().toEpochMilli();
+        int startDay;
         try {
-            first = ReplayFormat.firstSampleRec(patient, d -> spans(app, patient, d));
+            startDay = ReplayFormat.chooseStartDay(patient, d -> spans(app, patient, d), msOfDay);
         } catch (IOException e) {
             return "A day file of " + patient.id + " is damaged. Delete its data and download it again.";
         }
-        if (first < 0) return patient.id + " has no wrist movement to replay.";
         if (isOn(app)) stop(app);
         if (PhoneWatch.isOn(app)) PhoneWatch.set(app, false);
-        long now = System.currentTimeMillis();
-        ReplayFormat.Clock clock = ReplayFormat.Clock.live(patient, now, first, ZoneId.systemDefault());
+        ReplayFormat.Clock clock = new ReplayFormat.Clock(today, startDay, patient.firstDay(), patient.lastDay(), zone);
         prefs(app).edit().putBoolean(K_ON, true).putString(K_PATIENT, patient.id)
-                .putLong(K_ORIGIN_WALL, now).putLong(K_ORIGIN_REC, first).putLong(K_CYCLE, clock.cycleMs)
+                .putLong(K_STARTED_MS, now).putString(K_FIRST_DATE, today.toString()).putInt(K_START_DAY, startDay)
+                .putInt(K_LOWEST_DAY, patient.firstDay()).putInt(K_LAST_DAY, patient.lastDay())
                 .putInt(K_DAYS, patient.dayCount())
                 .putLong(K_SAVED_TO, now).putLong(K_EVENTS_TO, now)
                 .putInt(K_CHUNKS, 0).putInt(K_DOSES, 0).putInt(K_DOSES_SKIPPED, 0).putInt(K_CHECKINS, 0)
@@ -131,7 +137,8 @@ public final class DemoReplay {
             prefs(app).edit().putBoolean(K_ON, false).commit();
             return problem;
         }
-        Feed.add(app, shifted(FeedLog.info(now, "Replay of " + patient.id + " started at its first sample"), clock));
+        Feed.add(app, shifted(FeedLog.info(now, "Replay of " + patient.id + " started: recording day "
+                + (startDay - patient.firstDay() + 1) + " plays today, at the phone's times of day"), clock));
         return null;
     }
 
@@ -182,18 +189,19 @@ public final class DemoReplay {
     public static boolean isDownloaded(Context ctx, ReplayFormat.Patient p) { return ReplayDownloader.isDownloaded(dir(ctx), p); }
 
     private static void clearState(Context app) {
-        prefs(app).edit().remove(K_PATIENT).remove(K_ORIGIN_WALL).remove(K_ORIGIN_REC).remove(K_CYCLE).remove(K_DAYS)
+        prefs(app).edit().remove(K_PATIENT).remove(K_STARTED_MS).remove(K_FIRST_DATE).remove(K_START_DAY)
+                .remove(K_LOWEST_DAY).remove(K_LAST_DAY).remove(K_DAYS)
                 .remove(K_SAVED_TO).remove(K_EVENTS_TO).remove(K_CHUNKS).remove(K_DOSES).remove(K_DOSES_SKIPPED)
                 .remove(K_CHECKINS).remove(K_NOTE).remove(K_TICK_MS).remove(K_WORN).commit();
     }
 
     /**
-     * The clock of the recording now, from prefs only (the main thread may ask): "recording day 1 of 8, 16:42",
+     * The clock of the recording now, from prefs only (the main thread may ask): "Recording day 3 of 8, 6:42 AM",
      * with "(loop 2)" once it plays again. Null when no replay runs.
      */
     public static String recordingNow(Context ctx) {
         if (!isOn(ctx)) return null;
-        ReplayFormat.Clock c = clock(ctx, 0);
+        ReplayFormat.Clock c = clock(ctx);
         if (c == null) return null;
         long now = System.currentTimeMillis();
         long rec = c.recAt(now);
@@ -243,17 +251,44 @@ public final class DemoReplay {
 
     static String patientId(Context ctx) { return prefs(ctx).getString(K_PATIENT, null); }
 
-    /** When Start was pressed (the first sample's wall time), or 0. */
-    static long originWall(Context ctx) { return prefs(ctx).getLong(K_ORIGIN_WALL, 0); }
+    /** When Start was pressed, or 0. */
+    static long originWall(Context ctx) { return prefs(ctx).getLong(K_STARTED_MS, 0); }
+
+    /** The replay's clock, from prefs only, or null before a start. */
+    static ReplayFormat.Clock clock(Context ctx) {
+        SharedPreferences s = prefs(ctx);
+        String first = s.getString(K_FIRST_DATE, null);
+        if (first == null || !s.contains(K_START_DAY)) return null;
+        return new ReplayFormat.Clock(java.time.LocalDate.parse(first), s.getInt(K_START_DAY, 0), s.getInt(K_LOWEST_DAY, 0),
+                s.getInt(K_LAST_DAY, 0), ZoneId.systemDefault());
+    }
 
     /** The replay's clock for this patient, or null before a start. */
-    static ReplayFormat.Clock clock(Context ctx, ReplayFormat.Patient p) { return clock(ctx, p.firstDay()); }
+    static ReplayFormat.Clock clock(Context ctx, ReplayFormat.Patient p) { return clock(ctx); }
 
-    private static ReplayFormat.Clock clock(Context ctx, int lowestDay) {
-        SharedPreferences s = prefs(ctx);
-        if (!s.contains(K_ORIGIN_WALL)) return null;
-        return new ReplayFormat.Clock(lowestDay, s.getLong(K_ORIGIN_WALL, 0), s.getLong(K_ORIGIN_REC, 0),
-                s.getLong(K_CYCLE, 0), ZoneId.systemDefault());
+    /**
+     * When the replayed watch next has movement ("next data at 6:05 AM"), or null when it is on now or unknown. Off
+     * the main thread (it may read a day file's segment list once).
+     */
+    public static String nextData(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        ReplayFormat.Patient p = patient(app, replayingId(app));
+        ReplayFormat.Clock c = clock(app);
+        if (p == null || c == null) return null;
+        long now = System.currentTimeMillis();
+        long next;
+        try {
+            next = ReplayFormat.nextDataMs(c, d -> spans(app, p, d), now);
+        } catch (IOException e) {
+            return null;
+        }
+        if (next <= now) return null;
+        java.time.ZonedDateTime at = java.time.Instant.ofEpochMilli(next).atZone(c.zone);
+        String time = com.careloop.patient.ui.Format.time(at.toLocalTime());
+        java.time.LocalDate today = java.time.LocalDate.now(c.zone);
+        if (at.toLocalDate().equals(today)) return "next data at " + time;
+        if (at.toLocalDate().equals(today.plusDays(1))) return "next data tomorrow at " + time;
+        return "next data on " + at.toLocalDate() + " at " + time;
     }
 
     /** The event with the recording's clock beside the phone's, so the feed shows recording times. */
