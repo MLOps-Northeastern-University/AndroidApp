@@ -391,7 +391,7 @@ ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest
 | Test set | Count |
 |---|---|
 | Core JVM tests | 143 |
-| App unit tests | 42 |
+| App unit tests | 44 |
 | Instrumented tests | 52 |
 
 ## Make the demo files

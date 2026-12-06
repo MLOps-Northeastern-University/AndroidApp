@@ -31,8 +31,8 @@ import java.util.zip.GZIPInputStream;
  * midnight) and sample count, then int16 x, y, z per sample. A segment is continuous wrist movement at the rate; a gap
  * between segments is the watch not worn.
  *
- * The manifest's first day plays on the date the replay starts, the next day on the next date, and so on, each at its
- * own times of day (see {@link Clock}).
+ * The recording plays on the phone's clock with each time of day kept: the day worn at the time of day Start is
+ * pressed plays that date, the next day the next date, and the lowest again after the last (see {@link Clock}).
  */
 public final class ReplayFormat {
     public static final String MAGIC = "CRP1";
@@ -291,120 +291,127 @@ public final class ReplayFormat {
     // ---- the replay clock -------------------------------------------------------------------------------------
 
     /**
-     * Maps recording time to the phone's clock. Recording time is ms after the midnight of the patient's lowest day
-     * (its day d at ms m is (d - lowest) days + m). It plays at real speed from an origin: recording time
-     * {@code originRecMs} plays at {@code originWallMs}. The live replay ({@link #live}) puts the recording's first
-     * sample at the moment Start was pressed and, at the end of the recording, plays it again from that first sample
-     * ({@code cycleMs} later), for as long as it runs. The other constructor keeps each time of day on the phone's
-     * dates, with no loop.
+     * Maps the recording onto the phone's calendar with each time of day kept, as the server's simulator (tools/sim)
+     * does: the start day ({@link #chooseStartDay}) plays on {@code firstDate} (the local date Start was pressed), the
+     * next manifest day on the next date, and after the last day the lowest day again, for as long as it runs. A dose
+     * at 06:30 plays at 06:30 and a check-in about 14:00 is about 14:00. A day just outside the manifest's (a check-in
+     * answered after the last day's midnight, an hour before the lowest day) is the day it touches in that order. Times
+     * are counted from each local midnight, so on a daylight saving day the hours after the change move by an hour.
+     * Recording time ({@link #recAt}) is ms after the lowest day's midnight, for the displays.
      */
     public static final class Clock {
         public static final long DAY_MS = 86_400_000L;
-        public final int lowestDay;
-        public final long originWallMs, originRecMs;
-        public final long cycleMs;   // the length of one play of the recording; 0: plays once
+        public final LocalDate firstDate;
+        public final int startDay, lowestDay, lastDay;
         public final ZoneId zone;
+        public final boolean loops;
+        private final int n;   // days in one play, the gaps included
 
-        public Clock(int lowestDay, long originWallMs, long originRecMs, long cycleMs, ZoneId zone) {
-            this.lowestDay = lowestDay;
-            this.originWallMs = originWallMs;
-            this.originRecMs = originRecMs;
-            this.cycleMs = Math.max(0, cycleMs);
-            this.zone = zone;
+        /** The live replay: {@code startDay} today, then on, wrapping to the lowest day after the last. */
+        public Clock(LocalDate firstDate, int startDay, int lowestDay, int lastDay, ZoneId zone) {
+            this(firstDate, startDay, lowestDay, Math.max(lastDay, lowestDay), zone, true);
         }
 
-        /** Time of day on dates: {@code firstDay} plays on {@code firstDate}, each later day on its own date, once. */
+        /** Plays once: {@code firstDay} on {@code firstDate} and each later day on its own later date. */
         public Clock(LocalDate firstDate, int firstDay, ZoneId zone) {
-            this(firstDay, firstDate.atStartOfDay(zone).toInstant().toEpochMilli(), 0, 0, zone);
+            this(firstDate, firstDay, firstDay, firstDay + 36_500, zone, false);
         }
 
-        /** The live replay: the first sample ({@code firstSampleRecMs}) plays at {@code startWallMs}, then on, looping. */
-        public static Clock live(Patient p, long startWallMs, long firstSampleRecMs, ZoneId zone) {
-            long cycle = recordingEndMs(p) - firstSampleRecMs;
-            return new Clock(p.firstDay(), startWallMs, firstSampleRecMs, Math.max(DAY_MS / 24, cycle), zone);
+        private Clock(LocalDate firstDate, int startDay, int lowestDay, int lastDay, ZoneId zone, boolean loops) {
+            this.firstDate = firstDate;
+            this.startDay = startDay;
+            this.lowestDay = lowestDay;
+            this.lastDay = lastDay;
+            this.zone = zone;
+            this.loops = loops;
+            this.n = lastDay - lowestDay + 1;
         }
 
-        /** Recording time of a manifest day and ms after its midnight. */
-        public long rec(int day, long msOfDay) { return (day - lowestDay) * DAY_MS + msOfDay; }
-
-        /** The wall time a recording time plays at, in play {@code cycle} (0 the first). */
-        public long wall(long rec, long cycle) { return originWallMs + (rec - originRecMs) + cycle * cycleMs; }
-
-        /** Which play of the recording an instant is in (0 before the first loop). */
-        public long cycleAt(long wallMs) {
-            return cycleMs == 0 ? 0 : Math.floorDiv(wallMs - originWallMs, cycleMs);
+        /** Dates after {@code firstDate} of an instant (0 on the start date; negative before it). */
+        public int positionAt(long epochMs) {
+            return (int) ChronoUnit.DAYS.between(firstDate, Instant.ofEpochMilli(epochMs).atZone(zone).toLocalDate());
         }
 
-        /** The recording time playing at an instant. */
-        public long recAt(long wallMs) {
-            return wallMs - (originWallMs + cycleAt(wallMs) * cycleMs) + originRecMs;
+        /** The manifest day that plays on a date, or Integer.MIN_VALUE before the start (or after a single play). */
+        public int dayAtPosition(int p) {
+            if (p < 0) return Integer.MIN_VALUE;
+            if (!loops) return startDay + p <= lastDay ? startDay + p : Integer.MIN_VALUE;
+            return lowestDay + Math.floorMod(startDay - lowestDay + p, n);
         }
 
-        /** The manifest day playing at an instant (may be before the first or past the last). */
-        public int dayAt(long wallMs) { return lowestDay + (int) Math.floorDiv(recAt(wallMs), DAY_MS); }
+        /** The manifest day playing at an instant, or Integer.MIN_VALUE. */
+        public int dayAt(long epochMs) { return dayAtPosition(positionAt(epochMs)); }
 
-        /** True when a recording time is played: each loop plays from the first sample to the end of the recording. */
-        public boolean plays(long rec) {
-            return cycleMs == 0 || (rec >= originRecMs && rec < originRecMs + cycleMs);
+        /** Which play of the recording an instant is in: 0, then 1 after the first wrap, and so on. */
+        public long cycleAt(long epochMs) {
+            return loops ? Math.floorDiv(startDay - lowestDay + positionAt(epochMs), n) : 0;
         }
 
-        /** Epoch ms of a manifest day's midnight, in the first play. */
-        public long dayStartMs(int day) { return wall(rec(day, 0), 0); }
+        /** The recording time playing at an instant: its manifest day (after the lowest) and its time of day. */
+        public long recAt(long epochMs) {
+            int p = positionAt(epochMs);
+            int day = dayAtPosition(p);
+            if (day == Integer.MIN_VALUE) day = startDay + p;
+            return (day - lowestDay) * DAY_MS + (epochMs - dateStartMs(p));
+        }
 
-        public long doseMs(ReplayDose d) { return wall(doseRec(d), 0); }
+        long dateStartMs(int p) {
+            return firstDate.plusDays(p).atStartOfDay(zone).toInstant().toEpochMilli();
+        }
 
-        /** When the check-in is answered, in the first play. */
-        public long checkInMs(CheckIn c) { return wall(answerRec(c), 0); }
+        /** The day as it plays in the cycle: a day past the last is the lowest again, and so on. */
+        private int inCycle(int day) {
+            return loops ? lowestDay + Math.floorMod(day - lowestDay, n) : day;
+        }
 
-        /** The start of the hour the check-in describes, in the first play. */
-        public long hourMs(CheckIn c) { return wall(hourRec(c), 0); }
+        /** Epoch ms of a manifest day's midnight, the first time it plays (on or after the start date). */
+        public long dayStartMs(int day) {
+            return dateStartMs(loops ? Math.floorMod(inCycle(day) - startDay, n) : day - startDay);
+        }
 
-        long doseRec(ReplayDose d) { return rec(d.day, d.secondOfDay * 1000L); }
+        public long doseMs(ReplayDose d) { return dayStartMs(d.day) + d.secondOfDay * 1000L; }
 
-        long answerRec(CheckIn c) { return rec(c.day, c.secondOfDay * 1000L); }
+        /** When the check-in is answered, the first time. */
+        public long checkInMs(CheckIn c) { return dayStartMs(c.day) + c.secondOfDay * 1000L; }
 
-        long hourRec(CheckIn c) { return rec(c.hourDay(), c.hourSecond * 1000L); }
+        /** The start of the hour the check-in describes, for its first answer: a fixed time before it. */
+        public long hourMs(CheckIn c) { return checkInMs(c) - hourBefore(c); }
 
-        /** Every wall time a recording time plays at in (fromMs, toMs]. */
-        List<Long> occurrences(long rec, long fromMs, long toMs) {
+        /** Every wall time a manifest day's time of day plays at in (fromMs, toMs]. */
+        List<Long> occurrences(int day, long msOfDay, long fromMs, long toMs) {
             List<Long> out = new ArrayList<>();
-            if (!plays(rec)) return out;
-            long first = wall(rec, 0);
-            if (cycleMs == 0) {
-                if (first > fromMs && first <= toMs) out.add(first);
-                return out;
-            }
-            for (long k = Math.max(0, Math.floorDiv(fromMs - first, cycleMs) + 1); ; k++) {
-                long t = first + k * cycleMs;
-                if (t > toMs) break;
-                if (t > fromMs) out.add(t);
+            int want = inCycle(day);
+            for (int p = Math.max(0, positionAt(fromMs) - 1), last = positionAt(toMs) + 1; p <= last; p++) {
+                if (dayAtPosition(p) != want) continue;
+                long t = dateStartMs(p) + msOfDay;
+                if (t > fromMs && t <= toMs) out.add(t);
             }
             return out;
         }
 
-        /** When a replay that plays once is over: after its last day, or its last dose or check-in. Never when it loops. */
+        /** When a single play is over (after its last day, or a later dose or check-in). Never when it loops. */
         public long endMs(Patient p) {
-            return cycleMs > 0 ? Long.MAX_VALUE : wall(recordingEndMs(p) - (p.firstDay() - lowestDay) * DAY_MS, 0);
+            if (loops) return Long.MAX_VALUE;
+            long end = dayStartMs(p.lastDay() + 1);
+            for (ReplayDose d : p.doses) end = Math.max(end, doseMs(d) + 1000);
+            for (CheckIn c : p.checkIns) end = Math.max(end, checkInMs(c) + 1000);
+            return end;
         }
     }
 
-    /** The end of the recording, in recording time: the end of its last day, or after a later dose or check-in. */
-    public static long recordingEndMs(Patient p) {
-        Clock c = new Clock(p.firstDay(), 0, 0, 0, ZoneId.of("UTC"));
-        long end = (p.lastDay() - p.firstDay() + 1) * Clock.DAY_MS;
-        for (ReplayDose d : p.doses) end = Math.max(end, c.doseRec(d) + 1000);
-        for (CheckIn ci : p.checkIns) end = Math.max(end, c.answerRec(ci) + 1000);
-        return end;
-    }
-
-    /** "recording day 1, 16:42": a recording time as the replay shows it (the clock of the recording, not the phone's). */
-    public static String recordingLabel(long rec, String timeOfDay) {
-        return "recording day " + (Math.floorDiv(rec, Clock.DAY_MS) + 1) + ", " + timeOfDay;
+    /** How long before its answer a check-in's hour starts (65 minutes for the diary's hours). */
+    static long hourBefore(CheckIn c) {
+        return (c.day - c.hourDay()) * Clock.DAY_MS + (c.secondOfDay - c.hourSecond) * 1000L;
     }
 
     /** The time of day of a recording time. */
     public static java.time.LocalTime recordingTime(long rec) {
         return java.time.LocalTime.ofNanoOfDay(Math.floorMod(rec, Clock.DAY_MS) * 1_000_000L);
+    }
+
+    /** "recording day 1, 16:42": a recording time as the replay shows it. */
+    public static String recordingLabel(long rec, String timeOfDay) {
+        return "recording day " + (Math.floorDiv(rec, Clock.DAY_MS) + 1) + ", " + timeOfDay;
     }
 
     /** When the watch was on in a day file: [start, end) ms after midnight per segment, with no samples kept. */
@@ -437,18 +444,60 @@ public final class ReplayFormat {
     /** A day's spans ({@link #readSpans}), or null when there is no file for that day. */
     public interface SpanLoader { List<long[]> spans(int day) throws IOException; }
 
+    /** "Has movement now or soon": a span on at the time of day, or starting within this long after it. */
+    public static final long START_WITHIN_MS = 15 * 60_000L;
+
     /**
-     * The recording time of the recording's first sample: the first segment of the lowest day (or, when that day has
-     * none, of the first day that has one). -1 when no day has movement.
+     * Which manifest day plays today when the replay starts at {@code msOfDay} (ms after local midnight): the first
+     * day whose file has movement then or within {@link #START_WITHIN_MS}, so the watch records from the moment Start
+     * is pressed. When none has (at night nobody wore it), the first full day: the day with the most worn minutes
+     * after the lowest (the lowest is often only an evening), and the replay waits until its data starts.
      */
-    public static long firstSampleRec(Patient p, SpanLoader spans) throws IOException {
-        for (int d = p.firstDay(); d <= p.lastDay(); d++) {
-            if (p.day(d) == null) continue;
+    public static int chooseStartDay(Patient p, SpanLoader spans, long msOfDay) throws IOException {
+        List<Integer> withFiles = new ArrayList<>();
+        for (int d = p.firstDay(); d <= p.lastDay(); d++) if (p.day(d) != null) withFiles.add(d);
+        java.util.Map<Integer, Long> worn = new java.util.HashMap<>();
+        for (int d : withFiles) {
             List<long[]> on = spans.spans(d);
-            if (on == null || on.isEmpty()) continue;
-            long first = Long.MAX_VALUE;
-            for (long[] s : on) first = Math.min(first, s[0]);
-            return (d - p.firstDay()) * Clock.DAY_MS + first;
+            long total = 0;
+            if (on != null) {
+                for (long[] s : on) {
+                    if (s[0] <= msOfDay + START_WITHIN_MS && s[1] > msOfDay) return d;
+                    total += s[1] - s[0];
+                }
+            }
+            int fromManifest = p.day(d).wornMinutes;
+            worn.put(d, fromManifest >= 0 ? fromManifest * 60_000L : total);
+        }
+        int best = p.firstDay();
+        long bestWorn = -1;
+        for (int d : withFiles) {
+            if (d == p.firstDay() && withFiles.size() > 1) continue;
+            long w = worn.get(d);
+            if (w > bestWorn) {
+                best = d;
+                bestWorn = w;
+            }
+        }
+        return best;
+    }
+
+    /** When the replayed watch next has movement after {@code nowMs} (looking a whole play ahead), or -1. */
+    public static long nextDataMs(Clock clock, SpanLoader spans, long nowMs) throws IOException {
+        int p0 = Math.max(0, clock.positionAt(nowMs));
+        for (int p = p0; p <= p0 + clock.n; p++) {
+            int day = clock.dayAtPosition(p);
+            if (day == Integer.MIN_VALUE) continue;
+            List<long[]> on = spans.spans(day);
+            if (on == null) continue;
+            long base = clock.dateStartMs(p);
+            long best = -1;
+            for (long[] s : on) {
+                long a = base + s[0], b = base + s[1];
+                if (a <= nowMs && b > nowMs) return nowMs;   // on now
+                if (a > nowMs && (best < 0 || a < best)) best = a;
+            }
+            if (best > 0) return best;
         }
         return -1;
     }
@@ -460,44 +509,35 @@ public final class ReplayFormat {
     public interface DayLoader { List<Segment> load(int day) throws IOException; }
 
     /**
-     * Feeds, in time order, every sample whose wall time is in (fromMs, toMs], at that wall time (so the server sees
-     * them as recorded now). Days are loaded one at a time, in order, so an interval across midnight reads the next
-     * day's file after the first, and an interval across the end of a loop reads the end and then the first day again.
-     * A gap between segments gives no samples. Returns how many samples were fed.
+     * Feeds, in time order, every sample whose wall time is in (fromMs, toMs], at that time. Days are loaded one at a
+     * time, in order, so an interval across midnight reads the next date's day after the first (the lowest day again
+     * after the last). A gap between segments gives no samples. Returns how many samples were fed.
      */
     public static int samplesBetween(Clock clock, long fromMs, long toMs, DayLoader loader, SampleSink sink) throws IOException {
         if (toMs <= fromMs) return 0;
         int fed = 0;
-        for (long k = clock.cycleAt(fromMs), lastK = clock.cycleAt(toMs); k <= lastK; k++) {
-            if (k < 0) continue;
-            long zero = clock.wall(0, k);   // wall time of recording time 0 in this play
-            long recFrom = fromMs - zero, recTo = toMs - zero;
-            if (clock.cycleMs > 0) {
-                recFrom = Math.max(recFrom, clock.originRecMs - 1);
-                recTo = Math.min(recTo, clock.originRecMs + clock.cycleMs - 1);
-            }
-            if (recTo <= recFrom) continue;
-            for (long q = Math.floorDiv(recFrom, Clock.DAY_MS), lastQ = Math.floorDiv(recTo, Clock.DAY_MS); q <= lastQ; q++) {
-                List<Segment> segs = loader.load(clock.lowestDay + (int) q);
-                if (segs == null) continue;
-                long base = zero + q * Clock.DAY_MS;   // wall time of this day's midnight
-                for (Segment s : segs) {
-                    long relFrom = recFrom + zero - base - s.startMs, relTo = recTo + zero - base - s.startMs;
-                    if (relTo < 0) continue;
-                    // The first sample after relFrom and the last at or before relTo, i * 1000 / rate after the start
-                    int lo = relFrom < 0 ? 0 : (int) Math.min(Integer.MAX_VALUE, relFrom * s.rateHz / 1000 + 1);
-                    int hi = (int) Math.min(s.samples() - 1L, relTo * s.rateHz / 1000);
-                    for (int i = lo; i <= hi; i++) {
-                        sink.sample(base + s.timeMs(i), s.xyz[3 * i], s.xyz[3 * i + 1], s.xyz[3 * i + 2], s.countsPerG);
-                        fed++;
-                    }
+        for (int p = clock.positionAt(fromMs), last = clock.positionAt(toMs); p <= last; p++) {
+            int day = clock.dayAtPosition(p);
+            if (day == Integer.MIN_VALUE) continue;   // before the start date
+            List<Segment> segs = loader.load(day);
+            if (segs == null) continue;
+            long base = clock.dateStartMs(p);
+            for (Segment s : segs) {
+                long relFrom = fromMs - base - s.startMs, relTo = toMs - base - s.startMs;
+                if (relTo < 0) continue;
+                // The first sample after relFrom and the last at or before relTo, i * 1000 / rate after the start
+                int lo = relFrom < 0 ? 0 : (int) Math.min(Integer.MAX_VALUE, relFrom * s.rateHz / 1000 + 1);
+                int hi = (int) Math.min(s.samples() - 1L, relTo * s.rateHz / 1000);
+                for (int i = lo; i <= hi; i++) {
+                    sink.sample(base + s.timeMs(i), s.xyz[3 * i], s.xyz[3 * i + 1], s.xyz[3 * i + 2], s.countsPerG);
+                    fed++;
                 }
             }
         }
         return fed;
     }
 
-    /** A dose or check-in that comes due, at its wall time ({@code hourMs}: a check-in's hour, at the same shift). */
+    /** A dose or check-in that comes due, at its wall time ({@code hourMs}: a check-in's hour). */
     public static final class Due<T> {
         public final T item;
         public final long atMs, hourMs;
@@ -512,7 +552,9 @@ public final class ReplayFormat {
     /** The doses that play in (fromMs, toMs], in time order. */
     public static List<Due<ReplayDose>> dosesDue(Clock clock, List<ReplayDose> doses, long fromMs, long toMs) {
         List<Due<ReplayDose>> out = new ArrayList<>();
-        for (ReplayDose d : doses) for (long t : clock.occurrences(clock.doseRec(d), fromMs, toMs)) out.add(new Due<>(d, t, t));
+        for (ReplayDose d : doses) {
+            for (long t : clock.occurrences(d.day, d.secondOfDay * 1000L, fromMs, toMs)) out.add(new Due<>(d, t, t));
+        }
         out.sort((a, b) -> Long.compare(a.atMs, b.atMs));
         return out;
     }
@@ -521,21 +563,21 @@ public final class ReplayFormat {
     public static List<Due<CheckIn>> checkInsDue(Clock clock, List<CheckIn> checkIns, long fromMs, long toMs) {
         List<Due<CheckIn>> out = new ArrayList<>();
         for (CheckIn c : checkIns) {
-            long back = clock.answerRec(c) - clock.hourRec(c);
-            for (long t : clock.occurrences(clock.answerRec(c), fromMs, toMs)) out.add(new Due<>(c, t, t - back));
+            long back = hourBefore(c);
+            for (long t : clock.occurrences(c.day, c.secondOfDay * 1000L, fromMs, toMs)) out.add(new Due<>(c, t, t - back));
         }
         out.sort((a, b) -> Long.compare(a.atMs, b.atMs));
         return out;
     }
 
-    /** The next dose to play after an instant (looking a whole loop ahead), or null. */
+    /** The next dose to play after an instant (looking a whole play ahead), or null. */
     public static Due<ReplayDose> nextDose(Clock clock, List<ReplayDose> doses, long afterMs) {
-        long horizon = clock.cycleMs > 0 ? clock.cycleMs : 3650L * Clock.DAY_MS;
+        long horizon = clock.loops ? (clock.n + 1) * Clock.DAY_MS : 3650L * Clock.DAY_MS;
         List<Due<ReplayDose>> due = dosesDue(clock, doses, afterMs, afterMs + horizon);
         return due.isEmpty() ? null : due.get(0);
     }
 
-    /** The hour a replayed check-in is about: its shifted hour, to the nearest clock hour (the Backend's hours are whole). */
+    /** A check-in's hour as a whole clock hour (it is one already when the zone's offset is whole hours). */
     public static long nearestHour(long hourWallMs) {
         return Math.floorDiv(hourWallMs + 1_800_000L, 3_600_000L) * 3_600_000L;
     }

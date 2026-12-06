@@ -141,7 +141,8 @@ public final class DemoReplayService extends Service {
             patient = DemoReplay.patient(this, DemoReplay.patientId(this));
             clock = patient == null ? null : DemoReplay.clock(this, patient);
             if (clock == null) {
-                finish("Stopped: the patient is not in the downloaded list. Load the list and download again.", false);
+                finish(patient == null ? "Stopped: the patient is not in the downloaded list. Load the list and download again."
+                        : "Stopped: this replay was started by an older version. Start it again.", false);
                 return;
             }
         }
@@ -163,7 +164,7 @@ public final class DemoReplayService extends Service {
             fedTo = DemoReplay.savedTo(this) - 1;   // the samples of a chunk not saved yet are fed again
             lastSampleMs = Double.NaN;
         }
-        long loopBefore = clock.cycleAt(Math.max(fedTo, clock.originWallMs));
+        long loopBefore = clock.cycleAt(Math.max(fedTo, DemoReplay.originWall(this)));
         try {
             if (to > fedTo) {
                 ReplayFormat.samplesBetween(clock, fedTo, to, this::day, this::sample);
@@ -182,8 +183,8 @@ public final class DemoReplayService extends Service {
         sendEvents(plan, DemoReplay.eventsTo(this), to);
         long loopNow = clock.cycleAt(to);
         if (loopNow > loopBefore) {
-            Feed.add(this, DemoReplay.shifted(FeedLog.info(clock.wall(clock.originRecMs, loopNow),
-                    "The recording ended: playing it again from its first sample (loop " + (loopNow + 1) + ")"), clock));
+            Feed.add(this, DemoReplay.shifted(FeedLog.info(to,
+                    "The recording's last day is over: its first day plays today (loop " + (loopNow + 1) + ")"), clock));
         }
 
         if (to >= end) {
@@ -229,7 +230,7 @@ public final class DemoReplayService extends Service {
             if (quick == null) continue;
             Answers a = quick.answers(ReplayFormat.reply(dc.item));
             if (a.asMap().isEmpty()) continue;
-            // The shifted hour, to the nearest whole hour (the Backend's hours are whole)
+            // The diary's hour on the phone's clock: a whole hour already (rounded only in a zone of half hours)
             long hour = Math.min(ReplayFormat.nearestHour(dc.hourMs), dc.atMs);
             String id = QuickCheckIns.submitReplayed(this, quick, a, Instant.ofEpochMilli(hour),
                     Instant.ofEpochMilli(dc.atMs), CheckInResponse.TRIGGER_PROMPT);

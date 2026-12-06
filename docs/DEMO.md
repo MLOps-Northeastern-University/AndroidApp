@@ -124,13 +124,15 @@ check-ins fill in like a real patient's. Debug and staging builds only.
    in its prescription, so the doses the phone logs match them. Make the clinic code, and enroll the phone with it.
 4. Back in Demo tools, **tap the preset**. It downloads the patient's files when they are not on the phone yet
    (with progress; each file is checked against its sha256, and a stopped download goes on where it was), then
-   starts the replay. The recording's first sample (when the patient put the watch on) plays the moment you tap,
-   whatever the hour, and everything after it (movement, doses, check-ins, the next days) follows at real speed, at
-   the same distance from that sample. The chunks carry the phone's time now, so the Backend sees live data. At the
-   end of the recording it plays again from the first sample, until you stop it.
+   starts the replay on the phone's clock, each time of day kept, as the server simulator does: a 06:30 dose plays
+   at 06:30, a check-in about 2 to 3 PM is about 2 to 3 PM. The recording day whose watch data covers the time you
+   tap (or starts within 15 minutes) plays today, the next recording day tomorrow, and after the last day the first
+   one again, until you stop it. At night, when no day was worn at that hour, the first full day plays today and the
+   replay waits until its data starts ("off the wrist, next data at 6:05 AM"). Nothing from before the tap is sent,
+   and the chunks carry the phone's time, so the Backend sees live data.
 5. The app is now in demo mode. **Today** starts with a "Live demo" card: the patient, the recording's own clock
-   ("Recording day 1 of 8, 4:42 PM", not the phone's), and the watch (connected, recording or off the wrist),
-   with **Live feed** and **Stop**. The watch card says the demo patient is the watch.
+   ("Recording day 3 of 8, 6:42 AM"; the time of day is the phone's), and the watch (connected, recording, or off
+   the wrist with when its next data comes), with **Live feed** and **Stop**. The watch card says the demo patient is the watch.
 6. **Live feed** (from the Today card or Demo tools) shows the transfer as it happens: each chunk (its time span,
    samples and size), each dose logged and each check-in sent, with the server's answer as the sync reports it
    (Waiting, Accepted, Retrying, Rejected), today's counts, the last accepted upload, and what waits in the
@@ -139,8 +141,7 @@ check-ins fill in like a real patient's. Debug and staging builds only.
 
 Each minute the movement whose time has come goes through the watch's chunking and each finished chunk is sent; a
 diary dose is logged as taken at its time, and a diary hour's answers are sent as the movement check-in about that
-hour (never with the safety screens). A check-in is sent about the clock hour nearest its shifted diary hour, as
-the Backend's hours are whole.
+hour, a whole clock hour (never with the safety screens).
 
 The phone is one enrolled patient, so one replay plays at a time: tapping another preset during a replay asks
 "COPS-41 is playing. Stop it and start COPS-50?". Use this phone as the watch and a replay never run together:
